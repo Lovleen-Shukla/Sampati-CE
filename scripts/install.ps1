@@ -194,6 +194,10 @@ function Write-EnvFile([string]$EnvFile, [string]$InstallRoot, [string]$Selected
             $jwtSecret = Read-PromptSecret "Enter SAMPATI_JWT_SECRET (minimum 32 characters)"
             if ($jwtSecret.Length -lt 32) { Write-Warn "JWT secret must be at least 32 characters." }
         }
+        while ($bootstrapToken.Length -lt 16) {
+            $bootstrapToken = Read-PromptSecret "Enter SAMPATI_BOOTSTRAP_TOKEN (minimum 16 characters)"
+            if ($bootstrapToken.Length -lt 16) { Write-Warn "Bootstrap token must be at least 16 characters." }
+        }
     }
 
     $mktEnabled = "true"
