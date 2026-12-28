@@ -1,6 +1,6 @@
 # 03 — Embedded SQLite Schema, Immutability & Encryption
 
-All persistence lives in [`backend/crates/sampati-core/src/db/schema.sql`](../../backend/crates/sampati-core/src/db/schema.sql), initialized automatically via `rusqlite` (`bundled` SQLite) with:
+Persistence starts with [`schema.sql`](../../backend/crates/sampati-core/src/db/schema.sql) and applies versioned migrations from [`db/mod.rs`](../../backend/crates/sampati-core/src/db/mod.rs). The public integration tables and triggers live in [`integration_v2.sql`](../../backend/crates/sampati-core/src/db/integration_v2.sql). SQLite uses:
 
 - `PRAGMA journal_mode = WAL;`
 - `PRAGMA foreign_keys = ON;`
@@ -28,6 +28,8 @@ All persistence lives in [`backend/crates/sampati-core/src/db/schema.sql`](../..
 17. `posture_snapshots` — Daily per-framework posture (control, pass, fail, partial and unknown counts plus score) written after each evaluation; one row per `(org_id, entity_id, framework, framework_version, snapshot_date)`, where a later evaluation on the same UTC day replaces that day's row. Feeds the dashboard trend chart.
 
 ## Immutability & Tenant Isolation
+
+The v2 migration adds `api_keys`, `webhook_subscriptions`, `webhook_events`, `webhook_deliveries` and `webhook_attempts`. Domain-row triggers insert events and per-subscription deliveries in the same transaction. See [Public API and webhooks](../public-api.md) for retention and delivery behavior.
 
 - **SQLite Triggers (`schema.sql`):** `trg_evidence_no_update`, `trg_evidence_no_delete`, `trg_audit_events_no_update`, and `trg_audit_events_no_delete` invoke `SELECT RAISE(ABORT, ...)` on any `UPDATE` or `DELETE`. Deleting a plugin instance removes its `encrypted_secrets` and `plugin_instances` rows while preserving historical `evidence` (`plugin_instance_id` has no cascading action).
 - **Typed Tenant Scoping:** Queries require `TenantScope { org_id, entity_id }` in [`db/mod.rs`](../../backend/crates/sampati-core/src/db/mod.rs) and [`core/crypto.rs`](../../backend/crates/sampati-core/src/core/crypto.rs).

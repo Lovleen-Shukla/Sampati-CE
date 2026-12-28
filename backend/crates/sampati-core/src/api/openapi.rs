@@ -832,18 +832,26 @@ fn schemas_demo() -> Value {
     })
 }
 
+fn integration_spec() -> Value {
+    serde_json::from_str(include_str!("integration_openapi.json"))
+        .expect("checked integration OpenAPI fragment")
+}
+
 pub fn generate_openapi_spec() -> Value {
     let mut paths = Map::new();
     insert_all(&mut paths, paths_health_and_auth());
     insert_all(&mut paths, paths_overview_and_plugins());
     insert_all(&mut paths, paths_evidence_findings_ai());
     insert_all(&mut paths, paths_demo());
+    let integration = integration_spec();
+    insert_all(&mut paths, integration["paths"].clone());
 
     let mut schemas = Map::new();
     insert_all(&mut schemas, schemas_identity_and_posture());
     insert_all(&mut schemas, schemas_plugins_and_findings());
     insert_all(&mut schemas, schemas_exports_jobs_ai());
     insert_all(&mut schemas, schemas_demo());
+    insert_all(&mut schemas, integration["components"]["schemas"].clone());
 
     json!({
         "openapi": "3.1.0",
@@ -857,7 +865,9 @@ pub fn generate_openapi_spec() -> Value {
         },
         "paths": Value::Object(paths),
         "components": {
-            "schemas": Value::Object(schemas)
+            "schemas": Value::Object(schemas),
+            "securitySchemes": integration["components"]["securitySchemes"].clone(),
+            "responses": integration["components"]["responses"].clone()
         }
     })
 }

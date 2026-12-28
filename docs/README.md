@@ -1,5 +1,7 @@
 # Sampati Community Edition Documentation
 
+[Public API and webhooks](public-api.md) documents scoped keys, subscriptions, retries and signature verification.
+
 Welcome to the documentation hub for **`sampati-ce`** ([`../README.md`](../README.md)).
 
 - **[Engineering Handbook (`handbook/`)](handbook/README.md)** — Deep-dive guides (`01`–`07`) covering the Rust + JS/TS architecture, Docker/env setup, embedded SQLite schema & triggers, Rust API/worker/AI/security, Next.js frontend, `@sampati/sdk` + Rust SDK plugin lifecycle, and test status/roadmap.

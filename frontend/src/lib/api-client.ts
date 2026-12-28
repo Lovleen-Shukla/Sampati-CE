@@ -1,5 +1,6 @@
 import type {
   AIStatus,
+  ApiKeyMetadata,
   AuditEvent,
   AuthStatus,
   Control,
@@ -23,6 +24,11 @@ import type {
   PostureHistory,
   Role,
   User,
+  PublicScope,
+  WebhookAttempt,
+  WebhookDelivery,
+  WebhookEventType,
+  WebhookSubscription,
 } from "./openapi.types";
 import { demoSessionEnded, isDemoMode, labelledFileName, leaveDemo, sessionHeaders } from "./workspace";
 
@@ -96,6 +102,20 @@ export async function downloadWithAuth(path: string, fallbackName: string): Prom
 
 export const api = {
   baseUrl: API_BASE,
+  listApiKeys: () => request<ApiKeyMetadata[]>("/v1/api-keys"),
+  createApiKey: (name: string, scopes: PublicScope[], expires_at?: string) =>
+    request<ApiKeyMetadata & { key: string }>("/v1/api-keys", {
+      method: "POST", body: JSON.stringify({ name, scopes, expires_at: expires_at || null }),
+    }),
+  revokeApiKey: (id: string) => request<void>(`/v1/api-keys/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  listWebhooks: () => request<WebhookSubscription[]>("/v1/webhooks"),
+  createWebhook: (destination_url: string, events: WebhookEventType[]) =>
+    request<WebhookSubscription & { signing_secret: string }>("/v1/webhooks", {
+      method: "POST", body: JSON.stringify({ destination_url, events }),
+    }),
+  disableWebhook: (id: string) => request<void>(`/v1/webhooks/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  webhookDeliveries: (id: string) => request<WebhookDelivery[]>(`/v1/webhooks/${encodeURIComponent(id)}/deliveries`),
+  webhookAttempts: (id: string) => request<WebhookAttempt[]>(`/v1/webhook-deliveries/${encodeURIComponent(id)}/attempts`),
   authStatus: () => request<AuthStatus>("/v1/auth/status"),
   bootstrap: (
     body: {

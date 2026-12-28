@@ -294,29 +294,44 @@ pub async fn collect_for_instance(
     let (status_str, records_stored, errors) = match batch_res {
         Ok(batch) => {
             let conn = db.lock();
-            let mut stored = 0usize;
-            for rec in batch.records {
-                let normalized =
-                    normalize_evidence_record(rec, &instance.plugin_id, &known_secret_refs);
-                persist_evidence_record(&conn, scope, &instance.id, &normalized)?;
-                stored += 1;
-            }
             let st = match batch.status {
                 crate::contracts::CollectionStatus::Complete => "healthy",
                 crate::contracts::CollectionStatus::Partial => "partial",
                 crate::contracts::CollectionStatus::Error => "error",
             };
-            let err_msg = if batch.errors.is_empty() {
-                None
-            } else {
-                Some(batch.errors.join("; "))
-            };
-            conn.execute(
+            conn.execute_batch("BEGIN IMMEDIATE")
+                .map_err(|e| e.to_string())?;
+            let result = (|| -> Result<usize, String> {
+                let mut stored = 0usize;
+                for rec in batch.records {
+                    let normalized =
+                        normalize_evidence_record(rec, &instance.plugin_id, &known_secret_refs);
+                    persist_evidence_record(&conn, scope, &instance.id, &normalized)?;
+                    stored += 1;
+                }
+                let err_msg = if batch.errors.is_empty() {
+                    None
+                } else {
+                    Some(batch.errors.join("; "))
+                };
+                conn.execute(
                 "UPDATE plugin_instances SET status = ?1, last_error = ?2, last_collected_at = ?3, updated_at = ?4 WHERE id = ?5 AND org_id = ?6 AND entity_id = ?7",
                 params![st, &err_msg, &now, &now, &instance.id, &scope.org_id, &scope.entity_id],
             )
             .map_err(|e| format!("Failed updating plugin instance status: {e}"))?;
 
+                Ok(stored)
+            })();
+            let stored = match result {
+                Ok(count) => {
+                    conn.execute_batch("COMMIT").map_err(|e| e.to_string())?;
+                    count
+                }
+                Err(err) => {
+                    let _ = conn.execute_batch("ROLLBACK");
+                    return Err(err);
+                }
+            };
             append_audit_event(
                 &conn,
                 &scope.org_id,
@@ -328,7 +343,7 @@ pub async fn collect_for_instance(
                     "plugin_id": instance.plugin_id,
                     "status": st,
                     "records_stored": stored,
-                    "errors": batch.errors,
+                    "errors": &batch.errors,
                 }),
             )?;
             (st.to_string(), stored, batch.errors)
@@ -746,17 +761,33 @@ pub async fn evaluate_controls_for_tenant(
     }
 
     let conn = db.lock();
-    for (control, res) in pending_writes {
-        let finding = upsert_finding_and_history(&conn, scope, &control, &res, actor)?;
+    conn.execute_batch("BEGIN IMMEDIATE")
+        .map_err(|e| e.to_string())?;
+    let result = (|| -> Result<Vec<(ControlDefinition, FindingRow)>, String> {
+        let mut recorded = Vec::new();
+        for (control, res) in pending_writes {
+            let finding = upsert_finding_and_history(&conn, scope, &control, &res, actor)?;
+            recorded.push((control, finding));
+        }
+        record_posture_snapshot(&conn, scope, now)?;
+        Ok(recorded)
+    })();
+    let recorded = match result {
+        Ok(rows) => {
+            conn.execute_batch("COMMIT").map_err(|e| e.to_string())?;
+            rows
+        }
+        Err(err) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            return Err(err);
+        }
+    };
+    drop(conn);
+    for (control, finding) in recorded {
         extensions.on_finding_recorded(&control, &finding);
     }
 
-    // Keep today's point on the posture trend in step with what was just evaluated.
-    // History is a convenience view: failing to write it must not fail the evaluation.
-    if let Err(err) = record_posture_snapshot(&conn, scope, now) {
-        tracing::warn!(entity_id = %scope.entity_id, error = %err, "Failed recording posture snapshot");
-    }
-
+    let conn = db.lock();
     append_audit_event(
         &conn,
         &scope.org_id,

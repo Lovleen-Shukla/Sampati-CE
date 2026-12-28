@@ -159,6 +159,52 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         )
         .route("/v1/auth/me", get(routes::auth_users::me))
         .route(
+            "/v1/api-keys",
+            get(routes::public::list_keys).post(routes::public::create_key),
+        )
+        .route(
+            "/v1/api-keys/{id}",
+            axum::routing::delete(routes::public::revoke_key),
+        )
+        .route(
+            "/v1/webhooks",
+            get(routes::webhooks::list).post(routes::webhooks::create),
+        )
+        .route(
+            "/v1/webhooks/{id}",
+            axum::routing::delete(routes::webhooks::disable),
+        )
+        .route(
+            "/v1/webhooks/{id}/deliveries",
+            get(routes::webhooks::deliveries),
+        )
+        .route(
+            "/v1/webhook-deliveries/{id}/attempts",
+            get(routes::webhooks::attempts),
+        )
+        .route("/v1/public/controls", get(routes::public::controls))
+        .route("/v1/public/controls/{id}", get(routes::public::control))
+        .route("/v1/public/findings", get(routes::public::findings))
+        .route("/v1/public/findings/{id}", get(routes::public::finding))
+        .route("/v1/public/evidence", get(routes::public::evidence))
+        .route(
+            "/v1/public/evidence/{id}",
+            get(routes::public::evidence_one),
+        )
+        .route(
+            "/v1/public/evidence/manual",
+            get(routes::public::manual_evidence),
+        )
+        .route(
+            "/v1/public/evidence/manual/{id}",
+            get(routes::public::manual_evidence_one),
+        )
+        .route("/v1/public/posture", get(routes::public::posture))
+        .route(
+            "/v1/public/posture/history",
+            get(routes::public::posture_history),
+        )
+        .route(
             "/v1/users",
             get(routes::auth_users::list_users).post(routes::auth_users::create_user),
         )
