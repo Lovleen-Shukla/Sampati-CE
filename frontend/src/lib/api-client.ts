@@ -97,14 +97,24 @@ export async function downloadWithAuth(path: string, fallbackName: string): Prom
 export const api = {
   baseUrl: API_BASE,
   authStatus: () => request<AuthStatus>("/v1/auth/status"),
-  bootstrap: (body: {
-    org_name: string;
-    entity_name: string;
-    industry: string;
-    admin_email: string;
-    admin_name: string;
-    admin_password: string;
-  }) => request<LoginResponse>("/v1/auth/bootstrap", { method: "POST", body: JSON.stringify(body) }),
+  bootstrap: (
+    body: {
+      org_name: string;
+      entity_name: string;
+      industry: string;
+      admin_email: string;
+      admin_name: string;
+      admin_password: string;
+    },
+    bootstrapToken?: string
+  ) =>
+    request<LoginResponse>("/v1/auth/bootstrap", {
+      method: "POST",
+      headers: bootstrapToken?.trim()
+        ? { "X-Bootstrap-Token": bootstrapToken.trim() }
+        : undefined,
+      body: JSON.stringify(body),
+    }),
   login: (email: string, password: string) =>
     request<LoginResponse>("/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   logout: () => request<{ ok: boolean }>("/v1/auth/logout", { method: "POST" }),

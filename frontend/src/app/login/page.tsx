@@ -19,6 +19,7 @@ export default function LoginPage() {
   const [orgName, setOrgName] = useState("");
   const [entityName, setEntityName] = useState("");
   const [industry, setIndustry] = useState("");
+  const [bootstrapToken, setBootstrapToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -40,14 +41,17 @@ export default function LoginPage() {
     try {
       const resp = bootstrapped
         ? await api.login(email, password)
-        : await api.bootstrap({
-            org_name: orgName,
-            entity_name: entityName,
-            industry,
-            admin_email: email,
-            admin_name: fullName,
-            admin_password: password,
-          });
+        : await api.bootstrap(
+            {
+              org_name: orgName,
+              entity_name: entityName,
+              industry,
+              admin_email: email,
+              admin_name: fullName,
+              admin_password: password,
+            },
+            bootstrapToken || undefined
+          );
       setSession(resp.access_token, resp.user);
       router.replace("/");
     } catch (err) {
@@ -163,6 +167,23 @@ export default function LoginPage() {
                       placeholder="Administrator full name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="bootstrapToken"
+                      className="block text-xs font-semibold text-navy-800"
+                    >
+                      Bootstrap token <span className="font-normal text-slate-500">(if enabled)</span>
+                    </label>
+                    <input
+                      id="bootstrapToken"
+                      type="password"
+                      autoComplete="off"
+                      placeholder="From installer .env (SAMPATI_BOOTSTRAP_TOKEN)"
+                      value={bootstrapToken}
+                      onChange={(e) => setBootstrapToken(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
                     />
                   </div>
