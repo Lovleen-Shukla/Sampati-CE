@@ -257,3 +257,9 @@ If Sampati is useful to you, starring the repository helps other teams discover 
 ## License
 
 Sampati Community Edition is licensed under the **GNU Affero General Public License v3.0** — see [`LICENSE`](LICENSE), [`NOTICE`](NOTICE) and [`LICENSES.md`](LICENSES.md) for the full terms and third-party notices. Companion repositories may carry different licenses (see the table above).
+
+## Contributors
+
+Thanks to everyone whose pull request has been merged into this project.
+
+[![Contributors](https://contrib.rocks/image?repo=VayuX-Systems/Sampati-CE)](https://github.com/VayuX-Systems/Sampati-CE/graphs/contributors)
