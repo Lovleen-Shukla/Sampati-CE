@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --max-warnings 0",
     "gen:api": "openapi-typescript ../docs/openapi.json -o src/lib/openapi.generated.d.ts",
+    "test:unit": "node --experimental-strip-types --test tests/unit/*.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

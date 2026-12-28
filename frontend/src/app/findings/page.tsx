@@ -66,7 +66,11 @@ function FindingsWorkbenchInner() {
             <h1 className="text-2xl font-extrabold tracking-tight text-navy-900">
               {t("findings.title")}
             </h1>
-            <span className="tabular-nums rounded-full bg-navy-100 px-2.5 py-0.5 text-xs font-bold text-navy-800">
+            <span
+              aria-live="polite"
+              aria-label={`${findings.length} findings`}
+              className="tabular-nums rounded-full bg-navy-100 px-2.5 py-0.5 text-xs font-bold text-navy-800"
+            >
               {findings.length}
             </span>
           </div>
@@ -77,7 +81,7 @@ function FindingsWorkbenchInner() {
       <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card">
         <div className="relative min-w-[200px] flex-1">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
             aria-hidden="true"
           />
           <input
@@ -180,7 +184,7 @@ function FindingsWorkbenchInner() {
                       {f.control_title}
                     </div>
                   </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
                 </div>
 
                 <div className="mt-2 truncate rounded-md bg-slate-50 px-2 py-1 font-mono text-[11px] text-slate-700">
@@ -204,15 +208,18 @@ function FindingsWorkbenchInner() {
           <div className="mt-5 hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
+                <caption className="sr-only">Compliance findings</caption>
                 <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-navy-700">
                   <tr>
-                    <th className="px-4 py-3.5">Control</th>
-                    <th className="px-4 py-3.5">Resource</th>
-                    <th className="px-4 py-3.5">Status</th>
-                    <th className="px-4 py-3.5">Severity</th>
-                    <th className="px-4 py-3.5">Owner</th>
-                    <th className="px-4 py-3.5">Last seen</th>
-                    <th className="w-8 px-2 py-3.5" aria-hidden="true" />
+                    <th scope="col" className="px-4 py-3.5">Control</th>
+                    <th scope="col" className="px-4 py-3.5">Resource</th>
+                    <th scope="col" className="px-4 py-3.5">Status</th>
+                    <th scope="col" className="px-4 py-3.5">Severity</th>
+                    <th scope="col" className="px-4 py-3.5">Owner</th>
+                    <th scope="col" className="px-4 py-3.5">Last seen</th>
+                    <th scope="col" className="w-8 px-2 py-3.5">
+                      <span className="sr-only">Details</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -220,22 +227,25 @@ function FindingsWorkbenchInner() {
                     <tr
                       key={f.id}
                       onClick={() => setSelectedId(f.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          setSelectedId(f.id);
-                        }
-                      }}
-                      tabIndex={0}
                       className="group cursor-pointer transition hover:bg-navy-50/50"
                     >
                       <td className="px-4 py-3.5">
-                        <div className="font-mono text-xs font-bold text-navy-700">
-                          {f.control_id} · {f.framework}
-                        </div>
-                        <div className="mt-0.5 text-sm font-semibold text-navy-900">
-                          {f.control_title}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedId(f.id);
+                          }}
+                          aria-label={`View details for ${f.control_id} ${f.control_title} on ${f.resource_id}`}
+                          className="block w-full rounded text-left"
+                        >
+                          <div className="font-mono text-xs font-bold text-navy-700">
+                            {f.control_id} · {f.framework}
+                          </div>
+                          <div className="mt-0.5 text-sm font-semibold text-navy-900">
+                            {f.control_title}
+                          </div>
+                        </button>
                       </td>
                       <td className="px-4 py-3.5">
                         <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700">
@@ -254,13 +264,13 @@ function FindingsWorkbenchInner() {
                             {userById.get(f.owner_user_id) || "Assigned"}
                           </span>
                         ) : (
-                          <span className="text-slate-400">Unassigned</span>
+                          <span className="text-slate-600">Unassigned</span>
                         )}
                       </td>
                       <td className="tabular-nums px-4 py-3.5 text-xs text-slate-500">
                         {new Date(f.last_seen).toLocaleString()}
                       </td>
-                      <td className="px-2 py-3.5 text-slate-300 transition group-hover:text-navy-600">
+                      <td className="px-2 py-3.5 text-slate-500 transition group-hover:text-navy-600">
                         <ChevronRight className="h-4 w-4" aria-hidden="true" />
                       </td>
                     </tr>

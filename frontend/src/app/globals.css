@@ -37,8 +37,17 @@ body {
 }
 
 *:focus-visible {
-  outline: 2px solid #f2a33a;
+  outline: 2px solid #1a3a6b;
   outline-offset: 2px;
+}
+
+aside *:focus-visible,
+header *:focus-visible,
+#mobile-nav-drawer *:focus-visible,
+.security-grid-bg *:focus-visible,
+[class*="from-navy-900"] *:focus-visible,
+[class*="from-navy-950"] *:focus-visible {
+  outline-color: #f2a33a;
 }
 
 ::-webkit-scrollbar {
@@ -57,4 +66,19 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

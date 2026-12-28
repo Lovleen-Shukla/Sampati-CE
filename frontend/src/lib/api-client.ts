@@ -3,6 +3,8 @@ import type {
   AuditEvent,
   AuthStatus,
   Control,
+  DemoSession,
+  DemoStatus,
   EvidenceRecord,
   ExplainFindingResponse,
   ExportRecord,
@@ -15,11 +17,14 @@ import type {
   MappingSuggestionResponse,
   MarketplaceFetchResponse,
   Overview,
+  PackApplicability,
   PluginInstance,
   PluginManifest,
+  PostureHistory,
   Role,
   User,
 } from "./openapi.types";
+import { demoSessionEnded, isDemoMode, labelledFileName, leaveDemo, sessionHeaders } from "./workspace";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
@@ -31,14 +36,22 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = typeof window !== "undefined" ? window.localStorage.getItem("sampati_token") : null;
+/** The demo workspace was reset, removed or the session ran out: go back to the real one. */
+function dropEndedDemoSession(status: number, primary: boolean): void {
+  if (primary || typeof window === "undefined") return;
+  if (isDemoMode() && demoSessionEnded(status)) {
+    leaveDemo();
+    window.location.assign("/");
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}, primary = false): Promise<T> {
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type") && init.body && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
+  for (const [name, value] of Object.entries(sessionHeaders(primary))) {
+    headers.set(name, value);
   }
   const resp = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -47,6 +60,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     cache: "no-store",
   });
   if (!resp.ok) {
+    dropEndedDemoSession(resp.status, primary);
     let detail = resp.statusText;
     try {
       const data = await resp.json();
@@ -63,19 +77,19 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function downloadWithAuth(path: string, fallbackName: string): Promise<void> {
-  const token = typeof window !== "undefined" ? window.localStorage.getItem("sampati_token") : null;
   const resp = await fetch(`${API_BASE}${path}`, {
     credentials: "include",
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    headers: sessionHeaders(),
   });
   if (!resp.ok) {
+    dropEndedDemoSession(resp.status, false);
     throw new ApiError(resp.status, `Download failed (${resp.status})`);
   }
   const blob = await resp.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = fallbackName;
+  a.download = labelledFileName(fallbackName, isDemoMode());
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -100,6 +114,11 @@ export const api = {
       body: JSON.stringify({ current_password, new_password }),
     }),
   me: () => request<User>("/v1/auth/me"),
+  // Demo management always talks to the real workspace, with the real session if there is one.
+  demoStatus: () => request<DemoStatus>("/v1/demo", {}, true),
+  demoStart: () => request<DemoSession>("/v1/demo/start", { method: "POST" }, true),
+  demoReset: () => request<DemoSession>("/v1/demo/reset", { method: "POST" }, true),
+  demoRemove: () => request<{ removed: boolean }>("/v1/demo", { method: "DELETE" }, true),
   listUsers: () => request<User[]>("/v1/users"),
   createUser: (body: { email: string; full_name: string; password: string; role: Role }) =>
     request<User>("/v1/users", { method: "POST", body: JSON.stringify(body) }),
@@ -108,6 +127,11 @@ export const api = {
     body: { role?: Role; is_active?: boolean; full_name?: string; new_password?: string }
   ) => request<User>(`/v1/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   overview: () => request<Overview>("/v1/overview"),
+  postureHistory: (range: { from: string; to: string }) =>
+    request<PostureHistory>(
+      `/v1/posture/history?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
+    ),
+  applicabilityPacks: () => request<{ packs: PackApplicability[] }>("/v1/applicability/packs"),
   listControls: (framework?: string) =>
     request<Control[]>(`/v1/controls${framework ? `?framework=${encodeURIComponent(framework)}` : ""}`),
   pluginCatalog: () =>

@@ -6,6 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import type { AIStatus, AuditEvent, Role, User } from "@/lib/openapi.types";
 
 export default function SettingsPage() {
@@ -24,6 +25,10 @@ export default function SettingsPage() {
   const [newPwd, setNewPwd] = useState("");
   const [resetTarget, setResetTarget] = useState<User | null>(null);
   const [resetPasswordVal, setResetPasswordVal] = useState("");
+  const resetDialogRef = useDialogFocus(Boolean(resetTarget), () => {
+    setResetTarget(null);
+    setResetPasswordVal("");
+  });
 
   const [aiProvider, setAiProvider] = useState<"none" | "openai" | "anthropic" | "ollama">("none");
   const [aiModel, setAiModel] = useState("");
@@ -226,13 +231,15 @@ export default function SettingsPage() {
                                 setResetTarget(u);
                                 setResetPasswordVal("");
                               }}
-                              className="rounded-lg border border-saffron-300 bg-saffron-50 px-2.5 py-1 text-[11px] font-semibold text-saffron-800 transition hover:bg-saffron-100"
+                              aria-label={`Reset pwd for ${u.email}`}
+                              className="rounded-lg border border-saffron-300 bg-saffron-50 px-2.5 py-1 text-[11px] font-semibold text-saffron-700 transition hover:bg-saffron-100"
                             >
                               Reset pwd
                             </button>
                             <button
                               type="button"
                               onClick={() => handleToggleUser(u)}
+                              aria-label={`${u.is_active ? "Deactivate" : "Reactivate"} ${u.email}`}
                               className="rounded-lg border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
                             >
                               {u.is_active ? "Deactivate" : "Reactivate"}
@@ -253,14 +260,22 @@ export default function SettingsPage() {
             {hasRole("admin") && (
               <form onSubmit={handleAddUser} className="mt-4 space-y-2.5 border-t border-slate-100 pt-4">
                 <div className="grid gap-2 sm:grid-cols-2">
+                  <label htmlFor="settings-new-user-name" className="sr-only">
+                    Full name
+                  </label>
                   <input
+                    id="settings-new-user-name"
                     required
                     placeholder="Full name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     className="rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
                   />
+                  <label htmlFor="settings-new-user-email" className="sr-only">
+                    Email address
+                  </label>
                   <input
+                    id="settings-new-user-email"
                     required
                     type="email"
                     placeholder="Email"
@@ -270,7 +285,11 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
+                  <label htmlFor="settings-new-user-password" className="sr-only">
+                    Password (10 or more characters)
+                  </label>
                   <input
+                    id="settings-new-user-password"
                     required
                     type="password"
                     minLength={10}
@@ -308,7 +327,11 @@ export default function SettingsPage() {
               <KeyRound className="h-4 w-4 text-navy-600" aria-hidden="true" />
               <h2 className="text-base font-bold tracking-tight text-navy-900">Change password</h2>
             </div>
+            <label htmlFor="settings-current-password" className="sr-only">
+              Current password
+            </label>
             <input
+              id="settings-current-password"
               type="password"
               required
               placeholder="Current password"
@@ -316,7 +339,11 @@ export default function SettingsPage() {
               onChange={(e) => setCurPwd(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
             />
+            <label htmlFor="settings-new-password" className="sr-only">
+              New password (minimum 10 characters)
+            </label>
             <input
+              id="settings-new-password"
               type="password"
               required
               minLength={10}
@@ -370,27 +397,41 @@ export default function SettingsPage() {
                     <option value="anthropic">Anthropic</option>
                     <option value="ollama">Ollama (local)</option>
                   </select>
+                  <label htmlFor="settings-ai-model" className="sr-only">
+                    AI model
+                  </label>
                   <input
+                    id="settings-ai-model"
                     placeholder="Model (e.g. gpt-4o-mini)"
                     value={aiModel}
                     onChange={(e) => setAiModel(e.target.value)}
                     className="rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
                   />
                 </div>
+                <label htmlFor="settings-ai-base-url" className="sr-only">
+                  AI base URL (optional)
+                </label>
                 <input
+                  id="settings-ai-base-url"
                   placeholder="Base URL (optional, e.g. http://localhost:11434)"
                   value={aiBaseUrl}
                   onChange={(e) => setAiBaseUrl(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
                 />
                 {aiProvider !== "none" && aiProvider !== "ollama" && (
-                  <input
-                    type="password"
-                    placeholder="API Key (stored encrypted; leave blank to keep existing)"
-                    value={aiApiKey}
-                    onChange={(e) => setAiApiKey(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
-                  />
+                  <>
+                    <label htmlFor="settings-ai-api-key" className="sr-only">
+                      AI API key
+                    </label>
+                    <input
+                      id="settings-ai-api-key"
+                      type="password"
+                      placeholder="API Key (stored encrypted; leave blank to keep existing)"
+                      value={aiApiKey}
+                      onChange={(e) => setAiApiKey(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
+                    />
+                  </>
                 )}
                 <button
                   type="submit"
@@ -409,7 +450,11 @@ export default function SettingsPage() {
                 {t("settings.piiTesterHeading")}
               </h2>
             </div>
+            <label htmlFor="settings-pii-sample" className="sr-only">
+              Sample text for Indian PII redaction preview
+            </label>
             <textarea
+              id="settings-pii-sample"
               rows={2}
               value={sampleText}
               placeholder="Paste text containing Aadhaar, PAN, GSTIN, email, or Indian phone to verify redaction..."
@@ -447,7 +492,11 @@ export default function SettingsPage() {
             </p>
           </div>
           <div className="flex gap-2">
+            <label htmlFor="settings-audit-filter" className="sr-only">
+              Filter audit events by action
+            </label>
             <input
+              id="settings-audit-filter"
               placeholder="Filter action (e.g. export.create)"
               value={auditFilter}
               onChange={(e) => setAuditFilter(e.target.value)}
@@ -464,12 +513,13 @@ export default function SettingsPage() {
         </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
+            <caption className="sr-only">Append-only audit log</caption>
             <thead className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="py-2.5 pr-4">Timestamp</th>
-                <th className="py-2.5 pr-4">Action</th>
-                <th className="py-2.5 pr-4">Actor</th>
-                <th className="py-2.5">Target</th>
+                <th scope="col" className="py-2.5 pr-4">Timestamp</th>
+                <th scope="col" className="py-2.5 pr-4">Action</th>
+                <th scope="col" className="py-2.5 pr-4">Actor</th>
+                <th scope="col" className="py-2.5">Target</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -493,22 +543,31 @@ export default function SettingsPage() {
       </section>
       {resetTarget && (
         <div
+          ref={resetDialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label={`Reset password for ${resetTarget.email}`}
+          aria-labelledby="reset-password-dialog-title"
         >
           <form
             onSubmit={handleResetUserPassword}
             className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
           >
-            <h2 className="text-lg font-extrabold tracking-tight text-navy-900">
+            <h2
+              id="reset-password-dialog-title"
+              className="text-lg font-extrabold tracking-tight text-navy-900"
+            >
               Reset user password
             </h2>
             <p className="text-xs text-slate-600">
               Set a new temporary password for <strong>{resetTarget.email}</strong> (minimum 10 characters).
             </p>
+            <label htmlFor="settings-reset-password" className="sr-only">
+              New password for {resetTarget.email}
+            </label>
             <input
+              id="settings-reset-password"
               type="password"
               required
               minLength={10}

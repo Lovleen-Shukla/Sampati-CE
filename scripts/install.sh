@@ -184,9 +184,65 @@ read_env_val() {
   printf "%s" "$default_val"
 }
 
+# Replace the value of KEY in an env file, or add the line if it is not there.
+# Every other line, secrets included, is left exactly as it was.
+set_env_val() {
+  local file="$1"
+  local key="$2"
+  local val="$3"
+  local tmp
+  tmp="$(mktemp "${file}.XXXXXX")"
+  awk -v key="$key" -v val="$val" '
+    BEGIN { prefix = key "="; done = 0 }
+    index($0, prefix) == 1 && !done { print prefix val; done = 1; next }
+    { print }
+    END { if (!done) print prefix val }
+  ' "$file" >"$tmp"
+  # Write back through the original file so its permissions and owner stay as they are.
+  cat "$tmp" >"$file"
+  rm -f "$tmp"
+}
+
+require_valid_port() {
+  local label="$1"
+  local port="$2"
+  case "$port" in
+    ''|*[!0-9]*) fail "${label} must be a number between 1 and 65535 (got '${port}')." ;;
+  esac
+  if [ "${#port}" -gt 5 ] || [ "$((10#$port))" -lt 1 ] || [ "$((10#$port))" -gt 65535 ]; then
+    fail "${label} must be a number between 1 and 65535 (got '${port}')."
+  fi
+}
+
+# A kept .env still has to follow SAMPATI_API_PORT when it is given on the command line,
+# otherwise re-running after a "port is already allocated" failure keeps the port that failed.
+apply_api_port_override() {
+  local env_file="$1"
+  local wanted="${SAMPATI_API_PORT:-}"
+  [ -n "$wanted" ] || return 0
+  local current
+  current="$(read_env_val "$env_file" "SAMPATI_API_PORT" "8000")"
+  if [ "$current" = "$wanted" ] && grep -qE "^SAMPATI_API_PORT=" "$env_file"; then
+    return 0
+  fi
+  set_env_val "$env_file" "SAMPATI_API_PORT" "$wanted"
+  # A native install binds the engine on this port, so the two settings derived from it move too.
+  if [ "$(read_env_val "$env_file" "SAMPATI_BIND_ADDR")" = "127.0.0.1:${current}" ]; then
+    set_env_val "$env_file" "SAMPATI_BIND_ADDR" "127.0.0.1:${wanted}"
+  fi
+  if [ "$(read_env_val "$env_file" "SAMPATI_INTERNAL_API_URL")" = "http://127.0.0.1:${current}" ]; then
+    set_env_val "$env_file" "SAMPATI_INTERNAL_API_URL" "http://127.0.0.1:${wanted}"
+  fi
+  ok "Updated SAMPATI_API_PORT in existing .env: ${current} -> ${wanted} (secrets untouched)"
+}
+
 write_env_file() {
   local env_file="$1"
   local keep_existing="false"
+
+  if [ -n "${SAMPATI_API_PORT:-}" ]; then
+    require_valid_port "SAMPATI_API_PORT" "$SAMPATI_API_PORT"
+  fi
 
   if [ -f "$env_file" ]; then
     if prompt_yn "Existing configuration found at $env_file. Keep existing secrets and settings?" "y"; then
@@ -196,6 +252,7 @@ write_env_file() {
 
   if [ "$keep_existing" = "true" ]; then
     ok "Preserving existing .env configuration (secrets untouched)"
+    apply_api_port_override "$env_file"
     return 0
   fi
 
@@ -247,9 +304,12 @@ write_env_file() {
   local cors_origins
   cors_origins="$(prompt_val "Allowed CORS / CSRF Origin(s) (comma-separated)" "$access_url")"
 
-  local api_port="8000"
+  # Honour SAMPATI_API_PORT from the environment so a host that already uses
+  # port 8000 can still install non-interactively (e.g. SAMPATI_API_PORT=8001).
+  local api_port="${SAMPATI_API_PORT:-8000}"
   if [ "$MODE" = "native" ]; then
-    api_port="$(prompt_val "Internal Rust API bind port (localhost only)" "8000")"
+    api_port="$(prompt_val "Internal Rust API bind port (localhost only)" "$api_port")"
+    require_valid_port "API port" "$api_port"
   fi
 
   local enc_keys=""

@@ -47,10 +47,25 @@ impl Database {
         .map_err(|e| format!("Failed configuring SQLite pragmas: {e}"))?;
         conn.execute_batch(SCHEMA_SQL)
             .map_err(|e| format!("Failed initializing SQLite schema: {e}"))?;
-        Self::migrate_installed_plugins_columns(&conn)?;
+        Self::run_migrations(&conn)?;
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
         })
+    }
+
+    pub const CURRENT_SCHEMA_VERSION: i64 = 1;
+
+    fn run_migrations(conn: &Connection) -> Result<(), String> {
+        let current: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(|e| format!("Failed reading SQLite user_version: {e}"))?;
+
+        if current < 1 {
+            Self::migrate_installed_plugins_columns(conn)?;
+            conn.execute_batch("PRAGMA user_version = 1;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 1: {e}"))?;
+        }
+        Ok(())
     }
 
     fn migrate_installed_plugins_columns(conn: &Connection) -> Result<(), String> {

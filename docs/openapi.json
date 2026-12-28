@@ -94,7 +94,17 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "demo_available": {
+            "type": "boolean"
+          },
           "edition": {
+            "type": "string"
+          },
+          "workspace": {
+            "enum": [
+              "primary",
+              "demo"
+            ],
             "type": "string"
           }
         },
@@ -186,6 +196,97 @@
           "citations",
           "remediation",
           "owner_role_hint"
+        ],
+        "type": "object"
+      },
+      "DemoSeedSummary": {
+        "properties": {
+          "controls": {
+            "type": "integer"
+          },
+          "evidence_records": {
+            "type": "integer"
+          },
+          "findings_fail": {
+            "type": "integer"
+          },
+          "findings_partial": {
+            "type": "integer"
+          },
+          "findings_pass": {
+            "type": "integer"
+          },
+          "findings_unknown": {
+            "type": "integer"
+          },
+          "manual_uploads": {
+            "type": "integer"
+          },
+          "packs": {
+            "type": "integer"
+          },
+          "seeded_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seeded_at",
+          "packs",
+          "controls",
+          "evidence_records",
+          "manual_uploads",
+          "findings_pass",
+          "findings_fail",
+          "findings_partial",
+          "findings_unknown"
+        ],
+        "type": "object"
+      },
+      "DemoSession": {
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/DemoSeedSummary"
+          },
+          "token_type": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type",
+          "user",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "DemoStatus": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DemoSeedSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "active"
         ],
         "type": "object"
       },
@@ -724,6 +825,30 @@
         ],
         "type": "object"
       },
+      "OverallPosturePoint": {
+        "properties": {
+          "control_count": {
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "pass_count": {
+            "type": "integer"
+          },
+          "posture_score": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "control_count",
+          "pass_count",
+          "posture_score"
+        ],
+        "type": "object"
+      },
       "Overview": {
         "properties": {
           "edition": {
@@ -787,6 +912,126 @@
           "plugin_counts",
           "frameworks",
           "recent_audit_events"
+        ],
+        "type": "object"
+      },
+      "PackApplicability": {
+        "properties": {
+          "control_count": {
+            "type": "integer"
+          },
+          "framework": {
+            "type": "string"
+          },
+          "framework_version": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "plugin_id": {
+            "type": "string"
+          },
+          "review_status": {
+            "type": "string"
+          },
+          "scope": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PackScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "plugin_id",
+          "name",
+          "framework",
+          "framework_version",
+          "control_count",
+          "review_status",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "PackApplicabilityList": {
+        "properties": {
+          "packs": {
+            "items": {
+              "$ref": "#/components/schemas/PackApplicability"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "packs"
+        ],
+        "type": "object"
+      },
+      "PackScope": {
+        "properties": {
+          "basis": {
+            "type": "string"
+          },
+          "data_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "entity_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "exclusions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "jurisdictions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "size_threshold": {
+            "type": "string"
+          },
+          "triggers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "basis",
+          "jurisdictions",
+          "entity_types",
+          "sectors",
+          "roles",
+          "data_types",
+          "size_threshold",
+          "triggers",
+          "exclusions"
         ],
         "type": "object"
       },
@@ -869,6 +1114,88 @@
           "enabled",
           "created_at",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "PostureHistory": {
+        "properties": {
+          "frameworks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "overall": {
+            "items": {
+              "$ref": "#/components/schemas/OverallPosturePoint"
+            },
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PostureHistoryPoint"
+            },
+            "type": "array"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "frameworks",
+          "points",
+          "overall"
+        ],
+        "type": "object"
+      },
+      "PostureHistoryPoint": {
+        "properties": {
+          "control_count": {
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "fail_count": {
+            "type": "integer"
+          },
+          "framework": {
+            "type": "string"
+          },
+          "framework_version": {
+            "type": "string"
+          },
+          "partial_count": {
+            "type": "integer"
+          },
+          "pass_count": {
+            "type": "integer"
+          },
+          "posture_score": {
+            "type": "number"
+          },
+          "unknown_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "framework",
+          "framework_version",
+          "control_count",
+          "pass_count",
+          "fail_count",
+          "partial_count",
+          "unknown_count",
+          "posture_score"
         ],
         "type": "object"
       },
@@ -1055,6 +1382,23 @@
         "summary": "Suggest control mappings from redacted policy text"
       }
     },
+    "/v1/applicability/packs": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackApplicabilityList"
+                }
+              }
+            },
+            "description": "Pack applicability"
+          }
+        },
+        "summary": "Scope each installed compliance pack declares in its applicability sidecar"
+      }
+    },
     "/v1/audit-events": {
       "get": {
         "responses": {
@@ -1234,6 +1578,105 @@
           }
         },
         "summary": "Get control by ID"
+      }
+    },
+    "/v1/demo": {
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "Removed (or nothing to remove)"
+          },
+          "403": {
+            "description": "Editor role required"
+          },
+          "404": {
+            "description": "Demo mode disabled"
+          },
+          "409": {
+            "description": "SAMPATI_DEMO_DIR overlaps the primary workspace"
+          },
+          "429": {
+            "description": "Too many start, reset and remove calls"
+          }
+        },
+        "summary": "Delete the demo workspace and all of its data"
+      },
+      "get": {
+        "description": "The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with a demo session token to call any other endpoint against it.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoStatus"
+                }
+              }
+            },
+            "description": "Demo status"
+          },
+          "401": {
+            "description": "Sign-in required once the instance is set up"
+          }
+        },
+        "summary": "Whether a demo workspace exists and what it was seeded with"
+      }
+    },
+    "/v1/demo/reset": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoSession"
+                }
+              }
+            },
+            "description": "Session inside the demo workspace"
+          },
+          "403": {
+            "description": "Editor role required"
+          },
+          "404": {
+            "description": "Demo mode disabled"
+          },
+          "409": {
+            "description": "SAMPATI_DEMO_DIR overlaps the primary workspace"
+          },
+          "429": {
+            "description": "Too many start, reset and remove calls"
+          }
+        },
+        "summary": "Discard the demo workspace and seed a fresh one"
+      }
+    },
+    "/v1/demo/start": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoSession"
+                }
+              }
+            },
+            "description": "Session inside the demo workspace"
+          },
+          "403": {
+            "description": "Editor role required to create the workspace"
+          },
+          "404": {
+            "description": "Demo mode disabled"
+          },
+          "409": {
+            "description": "No YAML compliance pack installed to build sample data from, or SAMPATI_DEMO_DIR overlaps the primary workspace"
+          },
+          "429": {
+            "description": "Too many start, reset and remove calls"
+          }
+        },
+        "summary": "Enter the demo workspace, seeding it first if it does not exist"
       }
     },
     "/v1/evidence": {
@@ -1842,6 +2285,56 @@
           }
         },
         "summary": "Discover plugins from directory and reconcile controls and law chunks (admin)"
+      }
+    },
+    "/v1/posture/history": {
+      "get": {
+        "parameters": [
+          {
+            "description": "First day, inclusive (YYYY-MM-DD). Defaults to 30 days ending at 'to'.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last day, inclusive (YYYY-MM-DD, UTC). Defaults to today.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "framework",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostureHistory"
+                }
+              }
+            },
+            "description": "Posture history"
+          },
+          "400": {
+            "description": "Invalid date or range"
+          }
+        },
+        "summary": "Daily posture per framework for the active tenant scope"
       }
     },
     "/v1/users": {

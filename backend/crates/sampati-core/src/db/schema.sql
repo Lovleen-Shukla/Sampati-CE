@@ -192,6 +192,26 @@ CREATE TABLE IF NOT EXISTS finding_history (
 );
 CREATE INDEX IF NOT EXISTS ix_finding_history_finding ON finding_history(org_id, entity_id, finding_id);
 
+-- Daily per-framework posture, written after each evaluation. One row per tenant,
+-- framework and UTC day; a later evaluation on the same day replaces the row.
+CREATE TABLE IF NOT EXISTS posture_snapshots (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    snapshot_date TEXT NOT NULL,
+    framework TEXT NOT NULL,
+    framework_version TEXT NOT NULL,
+    control_count INTEGER NOT NULL DEFAULT 0,
+    pass_count INTEGER NOT NULL DEFAULT 0,
+    fail_count INTEGER NOT NULL DEFAULT 0,
+    partial_count INTEGER NOT NULL DEFAULT 0,
+    unknown_count INTEGER NOT NULL DEFAULT 0,
+    posture_score REAL NOT NULL DEFAULT 0,
+    recorded_at TEXT NOT NULL,
+    UNIQUE(org_id, entity_id, framework, framework_version, snapshot_date)
+);
+CREATE INDEX IF NOT EXISTS ix_posture_snapshots_tenant_date ON posture_snapshots(org_id, entity_id, snapshot_date);
+
 CREATE TABLE IF NOT EXISTS audit_events (
     id TEXT PRIMARY KEY,
     org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,

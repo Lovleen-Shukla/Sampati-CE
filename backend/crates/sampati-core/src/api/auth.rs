@@ -127,7 +127,11 @@ pub fn require_min_role(user: &AuthUser, required: Role) -> Result<(), ApiError>
 }
 
 pub fn client_ip_from_headers(headers: &HeaderMap) -> String {
-    if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok())
+    let trust_xff = std::env::var("SAMPATI_TRUSTED_PROXIES")
+        .map(|v| !v.trim().is_empty())
+        .unwrap_or(false);
+    if trust_xff
+        && let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok())
         && let Some(first) = xff.split(',').next()
     {
         let clean = first.trim();

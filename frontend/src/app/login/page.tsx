@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Database, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from "lucide-react";
+import { ExploreDemoButton } from "@/components/DemoBanner";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
@@ -245,6 +246,12 @@ export default function LoginPage() {
                     ? t("auth.initialize")
                     : t("auth.signIn")}
               </button>
+
+              {bootstrapped === false && (
+                <div className="border-t border-slate-200 pt-4">
+                  <ExploreDemoButton variant="light" />
+                </div>
+              )}
             </>
           )}
         </form>

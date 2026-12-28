@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpenCheck,
+  Compass,
   Database,
   Download,
   FileCheck2,
@@ -18,13 +19,16 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { DemoBanner, DemoGuide, ExploreDemoButton } from "@/components/DemoBanner";
 import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth-context";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 
 const NAV_ITEMS = [
   { href: "/", labelKey: "nav.overview", icon: LayoutDashboard },
   { href: "/findings", labelKey: "nav.findings", icon: ShieldAlert },
   { href: "/controls", labelKey: "nav.controls", icon: BookOpenCheck },
+  { href: "/applicability", labelKey: "nav.applicability", icon: Compass },
   { href: "/plugins", labelKey: "nav.plugins", icon: PlugZap },
   { href: "/evidence", labelKey: "nav.evidence", icon: FileCheck2 },
   { href: "/exports", labelKey: "nav.exports", icon: Download },
@@ -40,19 +44,24 @@ function initialsFrom(name: string): string {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, loading, logout } = useAuth();
+  const { user, loading, logout, demo } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileDrawerRef = useDialogFocus(mobileOpen, () => setMobileOpen(false));
 
   if (loading || !user) {
     return (
-      <div className="surface-ambient flex min-h-screen flex-col items-center justify-center bg-[#f3f6fb] px-4 text-navy-700">
+      <div
+        role="status"
+        aria-live="polite"
+        className="surface-ambient flex min-h-screen flex-col items-center justify-center bg-[#f3f6fb] px-4 text-navy-700"
+      >
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-900 text-saffron-400 shadow-md ring-1 ring-navy-700">
           <ShieldCheck className="h-6 w-6 animate-pulse" aria-hidden="true" />
         </div>
         <div className="mt-3 text-sm font-semibold tracking-tight text-navy-900">
           {t("brand.name")}
         </div>
-        <div className="mt-1 text-xs text-slate-500">
+        <div className="mt-1 text-xs text-slate-600">
           {loading ? "Verifying session..." : "Redirecting to sign in..."}
         </div>
       </div>
@@ -74,6 +83,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="mt-1.5 inline-flex items-center gap-1 rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-saffron-300">
                 {t("brand.edition")}
               </div>
+              {demo && (
+                <div className="ml-1.5 mt-1.5 inline-flex items-center rounded bg-violet-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
+                  {t("demo.badge")}
+                </div>
+              )}
             </div>
           </Link>
           <button
@@ -82,7 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label="Close navigation menu"
             className="rounded-lg p-1.5 text-navy-200 hover:bg-white/10 lg:hidden"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -94,7 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav aria-label="Primary navigation" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (
@@ -142,13 +156,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </div>
+        <div className="mb-2 empty:hidden">
+          <ExploreDemoButton variant="dark" />
+        </div>
         <button
           type="button"
           onClick={logout}
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:border-saffron-400/50 hover:bg-white/10"
         >
           <LogOut className="h-3.5 w-3.5 text-saffron-300" aria-hidden="true" />
-          {t("nav.signOut")}
+          {demo ? t("demo.exit") : t("nav.signOut")}
         </button>
       </div>
     </div>
@@ -169,19 +186,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
           </div>
           <span className="font-bold tracking-tight">{t("brand.name")}</span>
+          {demo && (
+            <span className="rounded bg-violet-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
+              {t("demo.badge")}
+            </span>
+          )}
         </Link>
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
           aria-label="Open navigation menu"
+          aria-expanded={mobileOpen}
+          aria-controls="mobile-nav-drawer"
           className="rounded-lg p-1.5 text-navy-100 hover:bg-white/10"
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
       </header>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div
+          id="mobile-nav-drawer"
+          ref={mobileDrawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex lg:hidden"
+        >
           <div className="h-full w-72 shrink-0 shadow-2xl">{sidebarContent}</div>
           <button
             type="button"
@@ -199,9 +231,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {sidebarContent}
       </aside>
 
-      <main id="main-content" className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
-        <div className="mx-auto max-w-6xl">{children}</div>
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <DemoBanner />
+        <main id="main-content" className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          <div className="mx-auto max-w-6xl">
+            {pathname === "/" && <DemoGuide />}
+            {children}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

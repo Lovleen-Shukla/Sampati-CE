@@ -143,7 +143,12 @@ pub async fn download_export(
     } else {
         "application/json; charset=utf-8"
     };
-    let filename = format!("sampati-findings-{id}.{format}");
+    // A file exported from the demo workspace says so in its name.
+    let filename = if state.settings.demo_workspace {
+        format!("sampati-DEMO-findings-{id}.{format}")
+    } else {
+        format!("sampati-findings-{id}.{format}")
+    };
 
     let mut resp_headers = HeaderMap::new();
     resp_headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));

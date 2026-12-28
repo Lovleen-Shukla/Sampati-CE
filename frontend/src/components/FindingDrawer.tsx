@@ -5,6 +5,7 @@ import { CheckCircle2, RefreshCw, Sparkles, X } from "lucide-react";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import type { ExplainFindingResponse, FindingDetail, User } from "@/lib/openapi.types";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { CopyChip } from "./CopyChip";
 import { SeverityBadge } from "./SeverityBadge";
 import { StatusBadge } from "./StatusBadge";
@@ -49,13 +50,7 @@ export function FindingDrawer({
     setNotice(null);
   }, [findingId]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const drawerRef = useDialogFocus(true, onClose);
 
   const handleSaveTriage = async () => {
     setBusyAction("save");
@@ -109,10 +104,12 @@ export function FindingDrawer({
 
   return (
     <div
+      ref={drawerRef}
+      tabIndex={-1}
       className="fixed inset-0 z-40 flex justify-end bg-navy-950/50 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="Finding details"
+      aria-labelledby="finding-drawer-title"
     >
       <div className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-6 py-4">
@@ -124,8 +121,11 @@ export function FindingDrawer({
               {detail && <StatusBadge status={detail.status} />}
               {detail && <SeverityBadge severity={detail.severity} />}
             </div>
-            <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-navy-900">
-              {detail?.control_title || "Loading..."}
+            <h2
+              id="finding-drawer-title"
+              className="mt-1.5 text-lg font-extrabold tracking-tight text-navy-900"
+            >
+              {detail?.control_title || "Finding details — Loading..."}
             </h2>
             {detail && (
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -143,7 +143,7 @@ export function FindingDrawer({
             aria-label="Close finding details"
             className="rounded-xl p-1.5 text-slate-500 transition hover:bg-slate-200/70 hover:text-navy-900"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -217,7 +217,10 @@ export function FindingDrawer({
                 </div>
                 <p className="mt-2 text-[11px] text-saffron-700">{t("findings.aiBanner")}</p>
                 {aiResult && (
-                  <div className="mt-3 rounded-xl border border-saffron-200 bg-white p-3.5 text-xs leading-relaxed text-slate-800 whitespace-pre-wrap">
+                  <div
+                    aria-live="polite"
+                    className="mt-3 rounded-xl border border-saffron-200 bg-white p-3.5 text-xs leading-relaxed text-slate-800 whitespace-pre-wrap"
+                  >
                     <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-navy-700">
                       <span className="rounded bg-navy-50 px-1.5 py-0.5 font-mono">
                         Mode: {aiResult.mode}

@@ -169,7 +169,7 @@ test("production UI/UX full pilot slice: setup -> marketplace -> archive & yaml 
 
     // Install Declarative YAML Compliance Pack
     await page.getByRole("button", { name: "Install Plugin" }).first().click();
-    await page.getByRole("button", { name: /Declarative YAML Compliance Pack/i }).click();
+    await page.getByRole("tab", { name: /Declarative YAML Compliance Pack/i }).click();
     await page.locator("#yaml-manifest").fill(`schema_version: "1.0.0"
 id: "pilot.sec_pack"
 name: "Pilot Internal Security Pack"
@@ -265,7 +265,7 @@ requires_evidence_types:
     await expect(page).toHaveURL(/\/evidence/);
     await expect(page.getByRole("heading", { name: "Evidence" })).toBeVisible();
     await expect(page.locator("text=e2e.config_state >> visible=true").first()).toBeVisible();
-    await page.getByRole("button", { name: /Manual evidence/i }).click();
+    await page.getByRole("tab", { name: /Manual evidence/i }).click();
     await page.locator("#manual-title").fill("Board Approved Governance Policy");
     await page.locator("#manual-ref").fill("https://docs.pilotclient.in/governance-v1");
     await page.locator("#manual-expiry").fill("2027-12-31");

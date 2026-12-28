@@ -1,5 +1,7 @@
+pub mod applicability;
 pub mod audit;
 pub mod crypto;
+pub mod demo;
 pub mod exporters;
 pub mod extensions;
 pub mod marketplace;
@@ -7,6 +9,7 @@ pub mod normalizer;
 pub mod pipeline;
 pub mod plugin_installer;
 pub mod plugin_loader;
+pub mod posture;
 pub mod rate_limit;
 pub mod rule_evaluator;
 pub mod security;

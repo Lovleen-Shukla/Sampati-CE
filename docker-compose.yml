@@ -11,6 +11,7 @@ services:
       SAMPATI_STORAGE_DIR: /app/data/evidence_blobs
       SAMPATI_PLUGINS_DIR: /app/plugins
       SAMPATI_MARKETPLACE_ENABLED: ${SAMPATI_MARKETPLACE_ENABLED:-true}
+      SAMPATI_DEMO_MODE_ENABLED: ${SAMPATI_DEMO_MODE_ENABLED:-true}
       SAMPATI_MARKETPLACE_INDEX_URL: ${SAMPATI_MARKETPLACE_INDEX_URL:-https://raw.githubusercontent.com/VayuX-Systems/sampati-plugin-sdk/main/marketplace/registry.json}
       SAMPATI_ENCRYPTION_KEYS: ${SAMPATI_ENCRYPTION_KEYS:?Set SAMPATI_ENCRYPTION_KEYS in .env}
       SAMPATI_JWT_SECRET: ${SAMPATI_JWT_SECRET:?Set SAMPATI_JWT_SECRET in .env (>=32 chars)}

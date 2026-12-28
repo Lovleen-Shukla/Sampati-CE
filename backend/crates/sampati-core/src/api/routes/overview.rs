@@ -1,8 +1,9 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
+use chrono::{Duration, NaiveDate, Utc};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -10,19 +11,11 @@ use serde_json::{Value, json};
 use crate::api::AppState;
 use crate::api::auth::authenticate;
 use crate::api::error::ApiError;
+use crate::core::posture::{
+    FrameworkSummary, PostureHistory, compute_frameworks_summary, load_posture_history,
+    posture_score,
+};
 use crate::db::{AuditEventRow, ControlRow, parse_dt};
-
-#[derive(Debug, Clone, Serialize)]
-pub struct FrameworkSummary {
-    pub framework: String,
-    pub framework_version: String,
-    pub control_count: usize,
-    pub pass_count: usize,
-    pub fail_count: usize,
-    pub partial_count: usize,
-    pub unknown_count: usize,
-    pub posture_score: f64,
-}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct OverviewOut {
@@ -42,112 +35,6 @@ pub struct OverviewOut {
 #[derive(Debug, Deserialize)]
 pub struct ControlsQuery {
     pub framework: Option<String>,
-}
-
-fn merge_control_status(current: Option<&str>, next: &str) -> &'static str {
-    let cur = match current {
-        Some(s) => s,
-        None => {
-            return match next {
-                "fail" => "fail",
-                "partial" => "partial",
-                "pass" => "pass",
-                _ => "unknown",
-            };
-        }
-    };
-    if cur == "fail" || next == "fail" {
-        "fail"
-    } else if cur == "partial" || next == "partial" {
-        "partial"
-    } else if cur == "unknown" || next == "unknown" {
-        "unknown"
-    } else {
-        "pass"
-    }
-}
-
-#[derive(Default)]
-struct FrameworkTallies {
-    total: usize,
-    pass: usize,
-    fail: usize,
-    partial: usize,
-    unknown: usize,
-}
-
-fn compute_frameworks_summary(
-    conn: &rusqlite::Connection,
-    org_id: &str,
-    entity_id: &str,
-) -> Result<(Vec<FrameworkSummary>, usize, usize), ApiError> {
-    let mut ctrl_stmt = conn
-        .prepare("SELECT framework, framework_version, control_id FROM controls ORDER BY framework, control_id")
-        .map_err(|e| ApiError::internal(format!("Failed querying framework controls: {e}")))?;
-
-    let ctrl_rows: Vec<(String, String, String)> = ctrl_stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-        .map_err(|e| ApiError::internal(format!("Failed mapping framework controls: {e}")))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| ApiError::internal(format!("Failed collecting framework controls: {e}")))?;
-    drop(ctrl_stmt);
-
-    let mut finding_stmt = conn
-        .prepare("SELECT framework, control_id, status FROM findings WHERE org_id = ?1 AND entity_id = ?2")
-        .map_err(|e| ApiError::internal(format!("Failed querying framework findings: {e}")))?;
-    let f_rows: Vec<(String, String, String)> = finding_stmt
-        .query_map(params![org_id, entity_id], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })
-        .map_err(|e| ApiError::internal(format!("Failed mapping framework findings: {e}")))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| ApiError::internal(format!("Failed collecting framework findings: {e}")))?;
-
-    let mut control_status: HashMap<(String, String), &'static str> = HashMap::new();
-    for (fw, cid, st) in f_rows {
-        let prev = control_status.get(&(fw.clone(), cid.clone())).copied();
-        control_status.insert((fw, cid), merge_control_status(prev, &st));
-    }
-
-    let mut by_fw: BTreeMap<(String, String), FrameworkTallies> = BTreeMap::new();
-    for (fw, fw_ver, cid) in ctrl_rows {
-        let st = control_status
-            .get(&(fw.clone(), cid))
-            .copied()
-            .unwrap_or("unknown");
-        let entry = by_fw.entry((fw, fw_ver)).or_default();
-        entry.total += 1;
-        match st {
-            "pass" => entry.pass += 1,
-            "fail" => entry.fail += 1,
-            "partial" => entry.partial += 1,
-            _ => entry.unknown += 1,
-        }
-    }
-
-    let mut total_controls = 0usize;
-    let mut total_pass_controls = 0usize;
-    let mut out = Vec::new();
-    for ((fw, fw_ver), t) in by_fw {
-        total_controls += t.total;
-        total_pass_controls += t.pass;
-        let score = if t.total > 0 {
-            ((t.pass as f64) * 100.0 / (t.total as f64) * 10.0).round() / 10.0
-        } else {
-            0.0
-        };
-        out.push(FrameworkSummary {
-            framework: fw,
-            framework_version: fw_ver,
-            control_count: t.total,
-            pass_count: t.pass,
-            fail_count: t.fail,
-            partial_count: t.partial,
-            unknown_count: t.unknown,
-            posture_score: score,
-        });
-    }
-    Ok((out, total_controls, total_pass_controls))
 }
 
 pub async fn overview(
@@ -173,7 +60,8 @@ pub async fn overview(
         .unwrap_or_else(|_| state.settings.default_entity_name.clone());
 
     let (frameworks, total_controls, total_pass_controls) =
-        compute_frameworks_summary(&conn, &user.org_id, &user.entity_id)?;
+        compute_frameworks_summary(&conn, &user.org_id, &user.entity_id)
+            .map_err(ApiError::internal)?;
 
     let mut status_counts = BTreeMap::from([
         ("pass".to_string(), 0usize),
@@ -206,11 +94,7 @@ pub async fn overview(
         *severity_counts.entry(sev).or_insert(0) += 1;
     }
 
-    let overall_posture_score = if total_controls > 0 {
-        ((total_pass_controls as f64) * 100.0 / (total_controls as f64) * 10.0).round() / 10.0
-    } else {
-        0.0
-    };
+    let overall_posture_score = posture_score(total_pass_controls, total_controls);
 
     let mut plugin_counts = BTreeMap::from([
         ("total".to_string(), 0usize),
@@ -280,8 +164,53 @@ pub async fn list_frameworks(
 ) -> Result<Json<Vec<FrameworkSummary>>, ApiError> {
     let user = authenticate(&state, &headers)?;
     let conn = state.db.lock();
-    let (frameworks, _, _) = compute_frameworks_summary(&conn, &user.org_id, &user.entity_id)?;
+    let (frameworks, _, _) = compute_frameworks_summary(&conn, &user.org_id, &user.entity_id)
+        .map_err(ApiError::internal)?;
     Ok(Json(frameworks))
+}
+
+/// Default window when the caller gives no dates.
+const DEFAULT_HISTORY_DAYS: i64 = 30;
+/// Widest window served in one request.
+const MAX_HISTORY_DAYS: i64 = 366;
+
+#[derive(Debug, Deserialize)]
+pub struct PostureHistoryQuery {
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub framework: Option<String>,
+}
+
+fn parse_history_date(label: &str, raw: Option<&str>) -> Result<Option<NaiveDate>, ApiError> {
+    match raw.map(str::trim).filter(|v| !v.is_empty()) {
+        None => Ok(None),
+        Some(v) => NaiveDate::parse_from_str(v, "%Y-%m-%d")
+            .map(Some)
+            .map_err(|_| ApiError::bad_request(format!("'{label}' must be a date as YYYY-MM-DD"))),
+    }
+}
+
+pub async fn posture_history(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<PostureHistoryQuery>,
+) -> Result<Json<PostureHistory>, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    let to = parse_history_date("to", q.to.as_deref())?.unwrap_or_else(|| Utc::now().date_naive());
+    let from = parse_history_date("from", q.from.as_deref())?
+        .unwrap_or_else(|| to - Duration::days(DEFAULT_HISTORY_DAYS - 1));
+    if from > to {
+        return Err(ApiError::bad_request("'from' must not be after 'to'"));
+    }
+    if (to - from).num_days() >= MAX_HISTORY_DAYS {
+        return Err(ApiError::bad_request(format!(
+            "Date range must not exceed {MAX_HISTORY_DAYS} days"
+        )));
+    }
+    let conn = state.db.lock();
+    let history = load_posture_history(&conn, &user.scope(), from, to, q.framework.as_deref())
+        .map_err(ApiError::internal)?;
+    Ok(Json(history))
 }
 
 fn decode_control_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ControlRow> {

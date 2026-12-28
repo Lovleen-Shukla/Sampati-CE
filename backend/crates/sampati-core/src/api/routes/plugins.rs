@@ -220,6 +220,18 @@ pub async fn catalog(
     })))
 }
 
+/// Pack-declared scope data for the applicability wizard. Read-only pass-through
+/// of each installed compliance pack's `applicability.yaml` `pack_scope` block.
+pub async fn applicability_packs(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    let _user = authenticate(&state, &headers)?;
+    let reg = state.registry.read().expect("registry poisoned").clone();
+    let packs = crate::core::applicability::list_pack_applicability(&reg);
+    Ok(Json(json!({ "packs": packs })))
+}
+
 pub async fn list_installed(
     State(state): State<AppState>,
     headers: HeaderMap,

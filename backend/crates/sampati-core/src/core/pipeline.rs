@@ -15,6 +15,7 @@ use crate::core::crypto::{KeyRing, decrypt_instance_secrets};
 use crate::core::extensions::AppExtensionHooks;
 use crate::core::normalizer::normalize_evidence_record;
 use crate::core::plugin_loader::{LoadedCompliancePlugin, PluginExecutor, PluginRegistry};
+use crate::core::posture::record_posture_snapshot;
 use crate::core::rule_evaluator::evaluate_control;
 use crate::db::{
     Database, EvidenceRow, FindingRow, ManualEvidenceRow, PluginInstanceRow, TenantScope, now_iso,
@@ -748,6 +749,12 @@ pub async fn evaluate_controls_for_tenant(
     for (control, res) in pending_writes {
         let finding = upsert_finding_and_history(&conn, scope, &control, &res, actor)?;
         extensions.on_finding_recorded(&control, &finding);
+    }
+
+    // Keep today's point on the posture trend in step with what was just evaluated.
+    // History is a convenience view: failing to write it must not fail the evaluation.
+    if let Err(err) = record_posture_snapshot(&conn, scope, now) {
+        tracing::warn!(entity_id = %scope.entity_id, error = %err, "Failed recording posture snapshot");
     }
 
     append_audit_event(

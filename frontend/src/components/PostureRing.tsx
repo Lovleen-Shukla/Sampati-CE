@@ -36,13 +36,17 @@ export function PostureRing({
         : "Attention Required";
 
   return (
-    <div
-      className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5"
-      role="img"
-      aria-label={`${label}: ${clamped.toFixed(1)}%`}
-    >
-      <div className="relative h-32 w-32 shrink-0 self-center sm:self-auto">
-        <svg viewBox="0 0 128 128" className="h-32 w-32 -rotate-90 drop-shadow-sm">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+      <div
+        className="relative h-32 w-32 shrink-0 self-center sm:self-auto"
+        role="img"
+        aria-label={`${label}: ${clamped.toFixed(1)}%`}
+      >
+        <svg
+          viewBox="0 0 128 128"
+          className="h-32 w-32 -rotate-90 drop-shadow-sm"
+          aria-hidden="true"
+        >
           <defs>
             <linearGradient id="posture-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor={gradStart} />
@@ -70,11 +74,11 @@ export function PostureRing({
             className="transition-all duration-700 ease-out"
           />
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden="true">
           <span className="tabular-nums text-2xl font-extrabold tracking-tight text-navy-900">
             {clamped.toFixed(0)}%
           </span>
-          <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">
             pass
           </span>
         </div>

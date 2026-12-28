@@ -110,6 +110,20 @@ fn paths_overview_and_plugins() -> Value {
                 "responses": { "200": { "description": "Frameworks", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkSummary" } } } } } }
             }
         },
+        "/v1/posture/history": {
+            "get": {
+                "summary": "Daily posture per framework for the active tenant scope",
+                "parameters": [
+                    { "name": "from", "in": "query", "required": false, "description": "First day, inclusive (YYYY-MM-DD). Defaults to 30 days ending at 'to'.", "schema": { "type": "string", "format": "date" } },
+                    { "name": "to", "in": "query", "required": false, "description": "Last day, inclusive (YYYY-MM-DD, UTC). Defaults to today.", "schema": { "type": "string", "format": "date" } },
+                    { "name": "framework", "in": "query", "required": false, "schema": { "type": "string" } }
+                ],
+                "responses": {
+                    "200": { "description": "Posture history", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PostureHistory" } } } },
+                    "400": { "description": "Invalid date or range" }
+                }
+            }
+        },
         "/v1/controls": {
             "get": {
                 "summary": "List compliance controls",
@@ -140,6 +154,12 @@ fn paths_overview_and_plugins() -> Value {
             "get": {
                 "summary": "List discovered platform and compliance plugin manifests plus installation metadata",
                 "responses": { "200": { "description": "Plugin catalog" } }
+            }
+        },
+        "/v1/applicability/packs": {
+            "get": {
+                "summary": "Scope each installed compliance pack declares in its applicability sidecar",
+                "responses": { "200": { "description": "Pack applicability", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PackApplicabilityList" } } } } }
             }
         },
         "/v1/plugins/catalog/{plugin_id}": {
@@ -367,7 +387,9 @@ fn schemas_identity_and_posture() -> Value {
             "properties": {
                 "bootstrapped": { "type": "boolean" },
                 "edition": { "type": "string" },
-                "capabilities": { "type": "object", "additionalProperties": true }
+                "capabilities": { "type": "object", "additionalProperties": true },
+                "workspace": { "type": "string", "enum": ["primary", "demo"] },
+                "demo_available": { "type": "boolean" }
             }
         },
         "User": {
@@ -420,6 +442,77 @@ fn schemas_identity_and_posture() -> Value {
                 "partial_count": { "type": "integer" },
                 "unknown_count": { "type": "integer" },
                 "posture_score": { "type": "number" }
+            }
+        },
+        "PostureHistoryPoint": {
+            "type": "object",
+            "required": ["date", "framework", "framework_version", "control_count", "pass_count", "fail_count", "partial_count", "unknown_count", "posture_score"],
+            "properties": {
+                "date": { "type": "string", "format": "date" },
+                "framework": { "type": "string" },
+                "framework_version": { "type": "string" },
+                "control_count": { "type": "integer" },
+                "pass_count": { "type": "integer" },
+                "fail_count": { "type": "integer" },
+                "partial_count": { "type": "integer" },
+                "unknown_count": { "type": "integer" },
+                "posture_score": { "type": "number" }
+            }
+        },
+        "OverallPosturePoint": {
+            "type": "object",
+            "required": ["date", "control_count", "pass_count", "posture_score"],
+            "properties": {
+                "date": { "type": "string", "format": "date" },
+                "control_count": { "type": "integer" },
+                "pass_count": { "type": "integer" },
+                "posture_score": { "type": "number" }
+            }
+        },
+        "PostureHistory": {
+            "type": "object",
+            "required": ["from", "to", "frameworks", "points", "overall"],
+            "properties": {
+                "from": { "type": "string", "format": "date" },
+                "to": { "type": "string", "format": "date" },
+                "frameworks": { "type": "array", "items": { "type": "string" } },
+                "points": { "type": "array", "items": { "$ref": "#/components/schemas/PostureHistoryPoint" } },
+                "overall": { "type": "array", "items": { "$ref": "#/components/schemas/OverallPosturePoint" } }
+            }
+        },
+        "PackScope": {
+            "type": "object",
+            "required": ["basis", "jurisdictions", "entity_types", "sectors", "roles", "data_types", "size_threshold", "triggers", "exclusions"],
+            "properties": {
+                "basis": { "type": "string" },
+                "jurisdictions": { "type": "array", "items": { "type": "string" } },
+                "entity_types": { "type": "array", "items": { "type": "string" } },
+                "sectors": { "type": "array", "items": { "type": "string" } },
+                "roles": { "type": "array", "items": { "type": "string" } },
+                "data_types": { "type": "array", "items": { "type": "string" } },
+                "size_threshold": { "type": "string" },
+                "triggers": { "type": "array", "items": { "type": "string" } },
+                "exclusions": { "type": "array", "items": { "type": "string" } }
+            }
+        },
+        "PackApplicability": {
+            "type": "object",
+            "required": ["plugin_id", "name", "framework", "framework_version", "control_count", "review_status", "scope"],
+            "properties": {
+                "plugin_id": { "type": "string" },
+                "name": { "type": "string" },
+                "framework": { "type": "string" },
+                "framework_version": { "type": "string" },
+                "control_count": { "type": "integer" },
+                "review_status": { "type": "string" },
+                "scope": { "oneOf": [{ "$ref": "#/components/schemas/PackScope" }, { "type": "null" }] }
+            }
+        },
+        "PackApplicabilityList": {
+            "type": "object",
+            "required": ["packs"],
+            "properties": {
+                "packs": { "type": "array", "items": { "$ref": "#/components/schemas/PackApplicability" } }
             }
         },
         "Overview": {
@@ -650,16 +743,107 @@ fn schemas_exports_jobs_ai() -> Value {
     })
 }
 
+fn paths_demo() -> Value {
+    let session = json!({ "description": "Session inside the demo workspace", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DemoSession" } } } });
+    json!({
+        "/v1/demo": {
+            "get": {
+                "summary": "Whether a demo workspace exists and what it was seeded with",
+                "description": "The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with a demo session token to call any other endpoint against it.",
+                "responses": {
+                    "200": { "description": "Demo status", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DemoStatus" } } } },
+                    "401": { "description": "Sign-in required once the instance is set up" }
+                }
+            },
+            "delete": {
+                "summary": "Delete the demo workspace and all of its data",
+                "responses": {
+                    "200": { "description": "Removed (or nothing to remove)" },
+                    "403": { "description": "Editor role required" },
+                    "404": { "description": "Demo mode disabled" },
+                    "409": { "description": "SAMPATI_DEMO_DIR overlaps the primary workspace" },
+                    "429": { "description": "Too many start, reset and remove calls" }
+                }
+            }
+        },
+        "/v1/demo/start": {
+            "post": {
+                "summary": "Enter the demo workspace, seeding it first if it does not exist",
+                "responses": {
+                    "200": session,
+                    "403": { "description": "Editor role required to create the workspace" },
+                    "404": { "description": "Demo mode disabled" },
+                    "409": { "description": "No YAML compliance pack installed to build sample data from, or SAMPATI_DEMO_DIR overlaps the primary workspace" },
+                    "429": { "description": "Too many start, reset and remove calls" }
+                }
+            }
+        },
+        "/v1/demo/reset": {
+            "post": {
+                "summary": "Discard the demo workspace and seed a fresh one",
+                "responses": {
+                    "200": session,
+                    "403": { "description": "Editor role required" },
+                    "404": { "description": "Demo mode disabled" },
+                    "409": { "description": "SAMPATI_DEMO_DIR overlaps the primary workspace" },
+                    "429": { "description": "Too many start, reset and remove calls" }
+                }
+            }
+        }
+    })
+}
+
+fn schemas_demo() -> Value {
+    json!({
+        "DemoSeedSummary": {
+            "type": "object",
+            "required": ["seeded_at", "packs", "controls", "evidence_records", "manual_uploads", "findings_pass", "findings_fail", "findings_partial", "findings_unknown"],
+            "properties": {
+                "seeded_at": { "type": "string" },
+                "packs": { "type": "integer" },
+                "controls": { "type": "integer" },
+                "evidence_records": { "type": "integer" },
+                "manual_uploads": { "type": "integer" },
+                "findings_pass": { "type": "integer" },
+                "findings_fail": { "type": "integer" },
+                "findings_partial": { "type": "integer" },
+                "findings_unknown": { "type": "integer" }
+            }
+        },
+        "DemoStatus": {
+            "type": "object",
+            "required": ["enabled", "active"],
+            "properties": {
+                "enabled": { "type": "boolean" },
+                "active": { "type": "boolean" },
+                "summary": { "oneOf": [{ "$ref": "#/components/schemas/DemoSeedSummary" }, { "type": "null" }] }
+            }
+        },
+        "DemoSession": {
+            "type": "object",
+            "required": ["access_token", "token_type", "user", "summary"],
+            "properties": {
+                "access_token": { "type": "string" },
+                "token_type": { "type": "string" },
+                "user": { "$ref": "#/components/schemas/User" },
+                "summary": { "$ref": "#/components/schemas/DemoSeedSummary" }
+            }
+        }
+    })
+}
+
 pub fn generate_openapi_spec() -> Value {
     let mut paths = Map::new();
     insert_all(&mut paths, paths_health_and_auth());
     insert_all(&mut paths, paths_overview_and_plugins());
     insert_all(&mut paths, paths_evidence_findings_ai());
+    insert_all(&mut paths, paths_demo());
 
     let mut schemas = Map::new();
     insert_all(&mut schemas, schemas_identity_and_posture());
     insert_all(&mut schemas, schemas_plugins_and_findings());
     insert_all(&mut schemas, schemas_exports_jobs_ai());
+    insert_all(&mut schemas, schemas_demo());
 
     json!({
         "openapi": "3.1.0",

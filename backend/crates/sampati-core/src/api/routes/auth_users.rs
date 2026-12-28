@@ -105,7 +105,10 @@ fn build_session_cookie(state: &AppState, token: &str, max_age_secs: i64) -> Str
         .to_string()
 }
 
-fn query_user_out(conn: &rusqlite::Connection, user_id: &str) -> Result<UserOut, ApiError> {
+pub(crate) fn query_user_out(
+    conn: &rusqlite::Connection,
+    user_id: &str,
+) -> Result<UserOut, ApiError> {
     conn.query_row(
         "SELECT id, org_id, default_entity_id, email, full_name, role, is_active, last_login_at, created_at
          FROM users WHERE id = ?1",
@@ -222,13 +225,44 @@ pub async fn auth_status(
         "bootstrapped": count > 0,
         "edition": state.extensions.edition(),
         "capabilities": state.extensions.capabilities(),
+        "workspace": if state.settings.demo_workspace { "demo" } else { "primary" },
+        "demo_available": state.settings.demo_mode_enabled
+            && !state.settings.demo_workspace
+            && crate::core::demo::demo_dir_problem(&state.settings).is_none(),
     })))
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
 }
 
 pub async fn bootstrap(
     State(state): State<AppState>,
+    req_headers: HeaderMap,
     Json(req): Json<BootstrapRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
+    if let Ok(expected) = std::env::var("SAMPATI_BOOTSTRAP_TOKEN") {
+        let expected = expected.trim();
+        if !expected.is_empty() {
+            let provided = req_headers
+                .get("x-bootstrap-token")
+                .and_then(|v| v.to_str().ok())
+                .map(str::trim)
+                .unwrap_or("");
+            if !constant_time_eq(expected.as_bytes(), provided.as_bytes()) {
+                return Err(ApiError::unauthorized(
+                    "Valid X-Bootstrap-Token header required for initial instance bootstrap",
+                ));
+            }
+        }
+    }
     let user = {
         let conn = state.db.lock();
         match bootstrap_admin_in_db(
@@ -284,6 +318,7 @@ pub async fn login(
     let email = req.email.trim().to_ascii_lowercase();
     let client_ip = client_ip_from_headers(&req_headers);
     let rl_key = format!("{client_ip}:{email}");
+    let email_rl_key = format!("email:{email}");
 
     if let Some(retry_after) = state.rate_limiter.retry_after(
         &rl_key,
@@ -292,6 +327,16 @@ pub async fn login(
     ) {
         return Err(ApiError::too_many_requests(
             "Too many failed login attempts. Try again later.",
+            retry_after,
+        ));
+    }
+    if let Some(retry_after) = state.rate_limiter.retry_after(
+        &email_rl_key,
+        state.settings.login_rate_limit_max.saturating_mul(3),
+        state.settings.login_rate_limit_window_seconds,
+    ) {
+        return Err(ApiError::too_many_requests(
+            "Too many failed login attempts for this account. Try again later.",
             retry_after,
         ));
     }

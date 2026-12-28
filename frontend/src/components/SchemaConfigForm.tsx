@@ -124,24 +124,47 @@ export function SchemaConfigForm({
 
       {manifest.config_schema
         .filter((f) => !(mode === "edit" && f.secret))
-        .map((field) => (
+        .map((field) => {
+          const inputId = `cfg-${field.name}`;
+          const labelId = `${inputId}-label`;
+          const enableId = `${inputId}-enable`;
+          const descId = field.description ? `${inputId}-desc` : undefined;
+          return (
         <div key={field.name}>
-          <label
-            htmlFor={`cfg-${field.name}`}
-            className="flex items-center gap-1.5 text-xs font-bold text-navy-800"
-          >
-            {field.secret && <Lock className="h-3.5 w-3.5 text-saffron-600" aria-hidden="true" />}
-            <span>{field.label}</span>
-            {field.required && <span className="text-rose-600">*</span>}
-          </label>
+          {field.type === "boolean" ? (
+            <div id={labelId} className="flex items-center gap-1.5 text-xs font-bold text-navy-800">
+              <span>{field.label}</span>
+              {field.required && (
+                <span className="text-rose-600" aria-hidden="true">
+                  *
+                </span>
+              )}
+            </div>
+          ) : (
+            <label
+              htmlFor={inputId}
+              className="flex items-center gap-1.5 text-xs font-bold text-navy-800"
+            >
+              {field.secret && <Lock className="h-3.5 w-3.5 text-saffron-600" aria-hidden="true" />}
+              <span>{field.label}</span>
+              {field.required && (
+                <span className="text-rose-600" aria-hidden="true">
+                  *
+                </span>
+              )}
+            </label>
+          )}
           {field.description && (
-            <p className="mt-0.5 text-xs text-slate-500">{field.description}</p>
+            <p id={descId} className="mt-0.5 text-xs text-slate-600">
+              {field.description}
+            </p>
           )}
 
           {field.type === "select" ? (
             <select
-              id={`cfg-${field.name}`}
+              id={inputId}
               required={field.required}
+              aria-describedby={descId}
               value={String(values[field.name] ?? "")}
               onChange={(e) => handleFieldChange(field, e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-navy-900"
@@ -154,20 +177,26 @@ export function SchemaConfigForm({
               ))}
             </select>
           ) : field.type === "boolean" ? (
-            <label className="mt-1 inline-flex items-center gap-2 text-sm text-navy-800">
+            <label
+              htmlFor={inputId}
+              className="mt-1 inline-flex items-center gap-2 text-sm text-navy-800"
+            >
               <input
-                id={`cfg-${field.name}`}
+                id={inputId}
                 type="checkbox"
+                aria-labelledby={`${labelId} ${enableId}`}
+                aria-describedby={descId}
                 checked={Boolean(values[field.name])}
                 onChange={(e) => handleFieldChange(field, e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300 text-navy-600"
               />
-              Enable
+              <span id={enableId}>Enable</span>
             </label>
           ) : field.type === "textarea" ? (
             <textarea
-              id={`cfg-${field.name}`}
+              id={inputId}
               required={field.required}
+              aria-describedby={descId}
               rows={3}
               placeholder={field.placeholder ?? ""}
               value={String(values[field.name] ?? "")}
@@ -176,7 +205,7 @@ export function SchemaConfigForm({
             />
           ) : (
             <input
-              id={`cfg-${field.name}`}
+              id={inputId}
               type={
                 field.secret
                   ? "password"
@@ -187,6 +216,7 @@ export function SchemaConfigForm({
                       : "text"
               }
               required={field.required}
+              aria-describedby={descId}
               min={field.min_value ?? undefined}
               max={field.max_value ?? undefined}
               placeholder={field.placeholder ?? (field.secret ? "Stored encrypted at rest (AES-256-GCM)" : "")}
@@ -196,7 +226,8 @@ export function SchemaConfigForm({
             />
           )}
         </div>
-      ))}
+          );
+        })}
 
       <div>
         <label htmlFor="schedule_cron" className="block text-xs font-bold uppercase tracking-wide text-navy-800">
@@ -205,11 +236,14 @@ export function SchemaConfigForm({
         <input
           id="schedule_cron"
           type="text"
-          placeholder="0 */6 * * * (leave blank to disable cron)"
+          placeholder="0 */6 * * * (leave blank to disable scheduled collection)"
           value={scheduleCron}
           onChange={(e) => setScheduleCron(e.target.value)}
           className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 font-mono text-xs text-navy-900 focus:border-navy-500 focus:bg-white"
         />
+        <p className="mt-1 text-[11px] text-slate-500">
+          When non-empty, the background worker collects every 6 hours at 00:00, 06:00, 12:00, and 18:00 UTC. Leave blank to disable scheduled runs.
+        </p>
       </div>
 
       {manifest.permissions.length > 0 && (
@@ -231,7 +265,11 @@ export function SchemaConfigForm({
       )}
 
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-800">
+        <div
+          id="schema-config-form-error"
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-800"
+        >
           {error}
         </div>
       )}

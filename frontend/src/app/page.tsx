@@ -18,15 +18,17 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PostureRing } from "@/components/PostureRing";
+import { PostureTrend } from "@/components/PostureTrend";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import type { Overview } from "@/lib/openapi.types";
 
 export default function OverviewPage() {
-  const { hasRole } = useAuth();
+  const { hasRole, demo } = useAuth();
   const [data, setData] = useState<Overview | null>(null);
   const [running, setRunning] = useState(false);
+  const [trendRefresh, setTrendRefresh] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
@@ -48,6 +50,7 @@ export default function OverviewPage() {
     try {
       await api.evaluateAll();
       await load();
+      setTrendRefresh((n) => n + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Evaluation failed");
     } finally {
@@ -62,8 +65,9 @@ export default function OverviewPage() {
     ? Object.values(data.severity_counts).reduce((a, b) => a + b, 0)
     : 0;
 
+  // The demo workspace has no platform plugin on purpose; the setup checklist does not apply.
   const needsSetup =
-    data !== null && (data.total_controls === 0 || (data.plugin_counts.total || 0) === 0);
+    !demo && data !== null && (data.total_controls === 0 || (data.plugin_counts.total || 0) === 0);
 
   return (
     <AppShell>
@@ -86,6 +90,7 @@ export default function OverviewPage() {
           <button
             type="button"
             disabled={running}
+            aria-busy={running}
             onClick={handleEvaluate}
             className="inline-flex items-center gap-2 rounded-xl bg-navy-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-700 disabled:opacity-60"
           >
@@ -163,7 +168,8 @@ export default function OverviewPage() {
       )}
 
       {!data && !error && (
-        <div className="mt-6 grid gap-5 lg:grid-cols-12">
+        <div role="status" aria-live="polite" className="mt-6 grid gap-5 lg:grid-cols-12">
+          <span className="sr-only">Loading compliance overview...</span>
           <div className="h-44 animate-pulse rounded-2xl bg-white lg:col-span-5" />
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:col-span-7">
             {Array.from({ length: 8 }).map((_, i) => (
@@ -249,6 +255,13 @@ export default function OverviewPage() {
             </div>
           </div>
 
+          {data.total_controls > 0 && (
+            <PostureTrend
+              frameworks={Array.from(new Set(data.frameworks.map((fw) => fw.framework)))}
+              refreshKey={trendRefresh}
+            />
+          )}
+
           <div className="grid gap-6 lg:grid-cols-12">
             <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -302,7 +315,11 @@ export default function OverviewPage() {
                           </span>
                         </div>
 
-                        <div className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          role="img"
+                          aria-label={`${fw.framework} control breakdown: ${fw.pass_count} pass, ${fw.fail_count} fail, ${fw.partial_count} partial, ${fw.unknown_count} unknown out of ${fw.control_count} controls`}
+                          className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200"
+                        >
                           {pPct > 0 && (
                             <div
                               className="h-full bg-emerald-500 transition-all"

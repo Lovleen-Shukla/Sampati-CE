@@ -23,6 +23,33 @@ export interface AuthStatus {
   bootstrapped: boolean;
   edition: string;
   capabilities?: Record<string, unknown>;
+  workspace?: "primary" | "demo";
+  demo_available?: boolean;
+}
+
+export interface DemoSeedSummary {
+  seeded_at: string;
+  packs: number;
+  controls: number;
+  evidence_records: number;
+  manual_uploads: number;
+  findings_pass: number;
+  findings_fail: number;
+  findings_partial: number;
+  findings_unknown: number;
+}
+
+export interface DemoStatus {
+  enabled: boolean;
+  active: boolean;
+  summary?: DemoSeedSummary | null;
+}
+
+export interface DemoSession {
+  access_token: string;
+  token_type: string;
+  user: User;
+  summary: DemoSeedSummary;
 }
 
 export interface LoginResponse {
@@ -51,6 +78,55 @@ export interface FrameworkSummary {
   partial_count: number;
   unknown_count: number;
   posture_score: number;
+}
+
+export interface PostureHistoryPoint {
+  date: string;
+  framework: string;
+  framework_version: string;
+  control_count: number;
+  pass_count: number;
+  fail_count: number;
+  partial_count: number;
+  unknown_count: number;
+  posture_score: number;
+}
+
+export interface OverallPosturePoint {
+  date: string;
+  control_count: number;
+  pass_count: number;
+  posture_score: number;
+}
+
+export interface PostureHistory {
+  from: string;
+  to: string;
+  frameworks: string[];
+  points: PostureHistoryPoint[];
+  overall: OverallPosturePoint[];
+}
+
+export interface PackScope {
+  basis: string;
+  jurisdictions: string[];
+  entity_types: string[];
+  sectors: string[];
+  roles: string[];
+  data_types: string[];
+  size_threshold: string;
+  triggers: string[];
+  exclusions: string[];
+}
+
+export interface PackApplicability {
+  plugin_id: string;
+  name: string;
+  framework: string;
+  framework_version: string;
+  control_count: number;
+  review_status: string;
+  scope: PackScope | null;
 }
 
 export interface Overview {

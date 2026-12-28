@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod auth_users;
+pub mod demo;
 pub mod evidence;
 pub mod exports_jobs;
 pub mod findings;

@@ -7,7 +7,7 @@ All persistence lives in [`backend/crates/sampati-core/src/db/schema.sql`](../..
 - `PRAGMA synchronous = NORMAL;`
 - `PRAGMA busy_timeout = 5000;`
 
-## All 16 Tables
+## Tables
 
 1. `organizations` — Tenant root (`plan = 'community'`, `edition = 'ce'`).
 2. `entities` — Legal entities scoped by `org_id`.
@@ -25,6 +25,7 @@ All persistence lives in [`backend/crates/sampati-core/src/db/schema.sql`](../..
 14. `framework_chunks` — Parsed compliance clause excerpts powering deterministic retrieval.
 15. `revoked_tokens` — JWT `jti` revocation denylist populated on `/logout` and `/change-password`.
 16. `ai_provider_configs` — Per-org LLM provider settings referencing encrypted API key IDs.
+17. `posture_snapshots` — Daily per-framework posture (control, pass, fail, partial and unknown counts plus score) written after each evaluation; one row per `(org_id, entity_id, framework, framework_version, snapshot_date)`, where a later evaluation on the same UTC day replaces that day's row. Feeds the dashboard trend chart.
 
 ## Immutability & Tenant Isolation
 

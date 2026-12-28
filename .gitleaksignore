@@ -1,2 +1,2 @@
 # False-positive test fixture in Settings::for_test ("test-jwt-secret-key-with-at-least-32-bytes-len")
-1bdb9a70c2e33aa7a8eae4680a965ce55de43319:backend/crates/sampati-core/src/config.rs:generic-api-key:163
+9211f299bbf8a059c43f9b1d6a48b72430488426:backend/crates/sampati-core/src/config.rs:generic-api-key:163

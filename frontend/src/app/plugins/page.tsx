@@ -32,6 +32,7 @@ import { SchemaConfigForm } from "@/components/SchemaConfigForm";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import type {
   InstalledPluginRecord,
   JobRun,
@@ -78,6 +79,42 @@ function PluginsPageInner() {
   const archiveInputRef = useRef<HTMLInputElement | null>(null);
   const [manifestYaml, setManifestYaml] = useState("");
   const [controlsYaml, setControlsYaml] = useState("");
+
+  const installTabRefs = useRef<Record<"archive" | "yaml", HTMLButtonElement | null>>({
+    archive: null,
+    yaml: null,
+  });
+  const handleInstallTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    current: "archive" | "yaml"
+  ) => {
+    const order: Array<"archive" | "yaml"> = ["archive", "yaml"];
+    const idx = order.indexOf(current);
+    let next: "archive" | "yaml" | null = null;
+    if (e.key === "ArrowRight") next = order[(idx + 1) % order.length];
+    else if (e.key === "ArrowLeft") next = order[(idx - 1 + order.length) % order.length];
+    else if (e.key === "Home") next = order[0];
+    else if (e.key === "End") next = order[order.length - 1];
+    if (!next) return;
+    e.preventDefault();
+    setInstallTab(next);
+    installTabRefs.current[next]?.focus();
+  };
+
+  const installDialogRef = useDialogFocus(installOpen, () => setInstallOpen(false));
+  const unverifiedDialogRef = useDialogFocus(Boolean(unverifiedTarget), () => {
+    setUnverifiedTarget(null);
+    setUnverifiedAccepted(false);
+  });
+  const editInstanceDialogRef = useDialogFocus(Boolean(editingInstance), () =>
+    setEditingInstance(null)
+  );
+  const uninstallDialogRef = useDialogFocus(Boolean(uninstalling), () => setUninstalling(null));
+  const connectDialogRef = useDialogFocus(Boolean(connecting), () => setConnecting(null));
+  const rotateDialogRef = useDialogFocus(Boolean(rotating), () => {
+    setRotating(null);
+    setRotateValue("");
+  });
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -644,6 +681,7 @@ function PluginsPageInner() {
                       type="button"
                       disabled={busyId === inst.id}
                       onClick={() => handleCollect(inst.id, "queue")}
+                      aria-label={`Queue background collection job for ${inst.display_name}`}
                       title="Enqueue asynchronous background worker job"
                       className="inline-flex items-center gap-1 rounded-xl border border-navy-200 bg-navy-50 px-2.5 py-1.5 text-xs font-semibold text-navy-700 transition hover:bg-navy-100 disabled:opacity-60"
                     >
@@ -716,11 +754,16 @@ function PluginsPageInner() {
             </span>
           </div>
 
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs">
+          <div
+            role="group"
+            aria-label="Filter installed plugins by type"
+            className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs"
+          >
             {(["all", "platform", "compliance"] as const).map((kind) => (
               <button
                 key={kind}
                 type="button"
+                aria-pressed={catalogFilter === kind}
                 onClick={() => setCatalogFilter(kind)}
                 className={`rounded-lg px-3 py-1 text-xs font-semibold capitalize transition ${
                   catalogFilter === kind
@@ -834,7 +877,7 @@ function PluginsPageInner() {
                     mktById[p.id]?.latest_verified_version &&
                     mktById[p.id].latest_verified_version !== p.version &&
                     hasRole("admin") && (
-                      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-saffron-200 bg-saffron-50 px-3 py-2 text-xs text-saffron-800">
+                      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-saffron-200 bg-saffron-50 px-3 py-2 text-xs text-saffron-700">
                         <span>
                           Re-verified Marketplace release{" "}
                           <strong className="font-mono">
@@ -928,7 +971,7 @@ function PluginsPageInner() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400"
+                className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-500"
                 aria-hidden="true"
               />
               <input
@@ -940,12 +983,17 @@ function PluginsPageInner() {
                 className="w-48 rounded-xl border border-slate-200 bg-slate-50/60 py-1.5 pl-8 pr-3 text-xs text-navy-900 focus:bg-white"
               />
             </div>
-              <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-0.5">
+              <div
+                role="group"
+                aria-label="Filter Marketplace plugins"
+                className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-0.5"
+              >
                 {(["all", "verified", "unverified", "platform", "compliance"] as const).map(
                   (kind) => (
                     <button
                       key={kind}
                       type="button"
+                      aria-pressed={mktFilter === kind}
                       onClick={() => setMktFilter(kind)}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
                         mktFilter === kind
@@ -1136,13 +1184,14 @@ function PluginsPageInner() {
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">Recent collection and evaluation jobs</caption>
               <thead className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="py-2.5 pr-4">Type</th>
-                  <th className="py-2.5 pr-4">Status</th>
-                  <th className="py-2.5 pr-4">Attempts</th>
-                  <th className="py-2.5 pr-4">Created</th>
-                  <th className="py-2.5">Error</th>
+                  <th scope="col" className="py-2.5 pr-4">Type</th>
+                  <th scope="col" className="py-2.5 pr-4">Status</th>
+                  <th scope="col" className="py-2.5 pr-4">Attempts</th>
+                  <th scope="col" className="py-2.5 pr-4">Created</th>
+                  <th scope="col" className="py-2.5">Error</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1179,15 +1228,20 @@ function PluginsPageInner() {
 
       {installOpen && (
         <div
+          ref={installDialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label="Install Plugin"
+          aria-labelledby="install-plugin-dialog-title"
         >
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="text-lg font-extrabold tracking-tight text-navy-900">
+                <h2
+                  id="install-plugin-dialog-title"
+                  className="text-lg font-extrabold tracking-tight text-navy-900"
+                >
                   Install Platform or Compliance Plugin
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
@@ -1203,9 +1257,22 @@ function PluginsPageInner() {
               </button>
             </div>
 
-            <div className="mt-4 inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+            <div
+              role="tablist"
+              aria-label="Plugin installation methods"
+              className="mt-4 inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1"
+            >
               <button
+                ref={(el) => {
+                  installTabRefs.current.archive = el;
+                }}
+                id="install-tab-archive"
                 type="button"
+                role="tab"
+                aria-selected={installTab === "archive"}
+                aria-controls="install-panel-archive"
+                tabIndex={installTab === "archive" ? 0 : -1}
+                onKeyDown={(e) => handleInstallTabKeyDown(e, "archive")}
                 onClick={() => setInstallTab("archive")}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                   installTab === "archive" ? "bg-navy-600 text-white" : "text-slate-600"
@@ -1215,7 +1282,16 @@ function PluginsPageInner() {
                 Package Archive (.tar.gz / .zip)
               </button>
               <button
+                ref={(el) => {
+                  installTabRefs.current.yaml = el;
+                }}
+                id="install-tab-yaml"
                 type="button"
+                role="tab"
+                aria-selected={installTab === "yaml"}
+                aria-controls="install-panel-yaml"
+                tabIndex={installTab === "yaml" ? 0 : -1}
+                onKeyDown={(e) => handleInstallTabKeyDown(e, "yaml")}
                 onClick={() => setInstallTab("yaml")}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                   installTab === "yaml" ? "bg-navy-600 text-white" : "text-slate-600"
@@ -1227,7 +1303,13 @@ function PluginsPageInner() {
             </div>
 
             {installTab === "archive" ? (
-              <form onSubmit={handleInstallArchive} className="mt-4 space-y-4">
+              <form
+                id="install-panel-archive"
+                role="tabpanel"
+                aria-labelledby="install-tab-archive"
+                onSubmit={handleInstallArchive}
+                className="mt-4 space-y-4"
+              >
                 <div className="rounded-xl border border-navy-100 bg-navy-50/50 p-3.5 text-xs text-navy-900">
                   Upload any compiled <strong>Platform</strong> (<code className="font-mono font-semibold">dist/plugin.js</code> or Rust binary) or{" "}
                   <strong>Compliance</strong> bundle built with{" "}
@@ -1271,14 +1353,20 @@ function PluginsPageInner() {
                 </div>
               </form>
             ) : (
-              <form onSubmit={handleInstallYaml} className="mt-4 space-y-3.5">
+              <form
+                id="install-panel-yaml"
+                role="tabpanel"
+                aria-labelledby="install-tab-yaml"
+                onSubmit={handleInstallYaml}
+                className="mt-4 space-y-3.5"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs text-slate-600">
                     Load files or paste <code className="font-mono">manifest.yaml</code> and{" "}
                     <code className="font-mono">controls.yaml</code> for your declarative YAML compliance pack.
                   </span>
                   <div className="flex flex-wrap gap-2">
-                    <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-navy-700 hover:bg-slate-50">
+                    <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-navy-700 hover:bg-slate-50 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-navy-600">
                       Load manifest.yaml
                       <input
                         type="file"
@@ -1290,7 +1378,7 @@ function PluginsPageInner() {
                         }}
                       />
                     </label>
-                    <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-navy-700 hover:bg-slate-50">
+                    <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-navy-700 hover:bg-slate-50 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-navy-600">
                       Load controls.yaml
                       <input
                         type="file"
@@ -1360,10 +1448,12 @@ function PluginsPageInner() {
 
       {unverifiedTarget && (
         <div
+          ref={unverifiedDialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label="Unverified Community Plugin Security Warning"
+          aria-labelledby="unverified-plugin-dialog-title"
         >
           <div className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-amber-300 bg-white p-6 shadow-2xl">
             <div className="flex items-start gap-3">
@@ -1371,7 +1461,10 @@ function PluginsPageInner() {
                 <AlertTriangle className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-lg font-extrabold tracking-tight text-navy-900">
+                <h2
+                  id="unverified-plugin-dialog-title"
+                  className="text-lg font-extrabold tracking-tight text-navy-900"
+                >
                   Install Unverified Plugin?
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
@@ -1453,7 +1546,7 @@ function PluginsPageInner() {
                     true
                   )
                 }
-                className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                className="rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
               >
                 Install Unverified Plugin
               </button>
@@ -1464,13 +1557,18 @@ function PluginsPageInner() {
 
       {editingInstance && catalogById[editingInstance.plugin_id] && (
         <div
+          ref={editInstanceDialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label={`Configure ${editingInstance.display_name}`}
+          aria-labelledby="edit-instance-dialog-title"
         >
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 className="text-lg font-extrabold tracking-tight text-navy-900">
+            <h2
+              id="edit-instance-dialog-title"
+              className="text-lg font-extrabold tracking-tight text-navy-900"
+            >
               Configure {editingInstance.display_name}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
@@ -1494,13 +1592,18 @@ function PluginsPageInner() {
 
       {uninstalling && (
         <div
+          ref={uninstallDialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label={`Remove ${uninstalling.name}`}
+          aria-labelledby="uninstall-plugin-dialog-title"
         >
           <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 className="text-lg font-extrabold tracking-tight text-navy-900">
+            <h2
+              id="uninstall-plugin-dialog-title"
+              className="text-lg font-extrabold tracking-tight text-navy-900"
+            >
               Remove plugin &ldquo;{uninstalling.name}&rdquo;?
             </h2>
             <p className="text-xs leading-relaxed text-slate-600">
@@ -1529,13 +1632,18 @@ function PluginsPageInner() {
 
       {connecting && (
         <div
+          ref={connectDialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label={`Connect ${connecting.name}`}
+          aria-labelledby="connect-plugin-dialog-title"
         >
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 className="text-lg font-extrabold tracking-tight text-navy-900">
+            <h2
+              id="connect-plugin-dialog-title"
+              className="text-lg font-extrabold tracking-tight text-navy-900"
+            >
               Connect {connecting.name}
             </h2>
             <p className="mt-1 text-xs text-slate-500">{t("plugins.readOnlyNote")}</p>
@@ -1553,16 +1661,21 @@ function PluginsPageInner() {
 
       {rotating && (
         <div
+          ref={rotateDialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label={`Rotate secret for ${rotating.display_name}`}
+          aria-labelledby="rotate-secret-dialog-title"
         >
           <form
             onSubmit={handleRotateSubmit}
             className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
           >
-            <h2 className="text-lg font-extrabold tracking-tight text-navy-900">
+            <h2
+              id="rotate-secret-dialog-title"
+              className="text-lg font-extrabold tracking-tight text-navy-900"
+            >
               Rotate secret: {rotating.display_name}
             </h2>
             <div>

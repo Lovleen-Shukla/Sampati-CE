@@ -13,6 +13,7 @@ use crate::api::AppState;
 use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
 use crate::core::audit::append_audit_event;
+use crate::core::demo::DEMO_UPLOAD_QUOTA_BYTES;
 use crate::core::pipeline::evaluate_controls_for_tenant;
 use crate::core::security::Role;
 use crate::core::storage::sanitize_filename;
@@ -359,6 +360,25 @@ pub async fn upload_manual_evidence(
         return Err(ApiError::bad_request(format!(
             "Unsupported manual evidence file extension '.{ext}'"
         )));
+    }
+
+    if state.settings.demo_workspace {
+        // The demo shares a disk with the real workspace, so uploads into it are capped in total.
+        let used: i64 = {
+            let conn = state.db.lock();
+            conn.query_row(
+                "SELECT COALESCE(SUM(size_bytes), 0) FROM manual_evidence_uploads",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(|e| ApiError::internal(format!("Failed checking demo upload usage: {e}")))?
+        };
+        let used = u64::try_from(used).unwrap_or(0);
+        if used + bytes.len() as u64 > DEMO_UPLOAD_QUOTA_BYTES {
+            return Err(ApiError::payload_too_large(
+                "The demo workspace has reached its upload limit. Reset the demo data to free it up.",
+            ));
+        }
     }
 
     let id = Uuid::new_v4().to_string();

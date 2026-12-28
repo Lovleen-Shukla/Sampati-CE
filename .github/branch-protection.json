@@ -5,11 +5,10 @@
       "required_status_checks": {
         "strict": true,
         "contexts": [
-          "Lint & Type Check",
-          "Test",
-          "Secret Scan",
-          "Licence Scan",
-          "Static Analysis"
+          "Rust Core Engine & Subprocess Plugin E2E",
+          "Next.js Dashboard Lint, Typecheck & Build",
+          "Docker Compose Config & Secret Scan",
+          "DCO Sign-off Check"
         ]
       },
       "enforce_admins": false,
@@ -21,6 +20,30 @@
       },
       "restrictions": null,
       "required_linear_history": true,
+      "allow_force_pushes": false,
+      "allow_deletions": false,
+      "required_conversation_resolution": true
+    },
+    {
+      "pattern": "Development",
+      "required_status_checks": {
+        "strict": true,
+        "contexts": [
+          "Rust Core Engine & Subprocess Plugin E2E",
+          "Next.js Dashboard Lint, Typecheck & Build",
+          "Docker Compose Config & Secret Scan",
+          "DCO Sign-off Check"
+        ]
+      },
+      "enforce_admins": false,
+      "required_pull_request_reviews": {
+        "required_approving_review_count": 1,
+        "dismiss_stale_reviews": true,
+        "require_code_owner_reviews": true,
+        "required_review_thread_resolution": true
+      },
+      "restrictions": null,
+      "required_linear_history": false,
       "allow_force_pushes": false,
       "allow_deletions": false,
       "required_conversation_resolution": true

@@ -64,7 +64,9 @@ pub async fn security_and_cors_middleware(
             );
             resp.headers_mut().insert(
                 header::ACCESS_CONTROL_ALLOW_HEADERS,
-                HeaderValue::from_static("Authorization, Content-Type, X-Request-ID"),
+                HeaderValue::from_static(
+                    "Authorization, Content-Type, X-Request-ID, X-Sampati-Workspace",
+                ),
             );
         }
         return resp;

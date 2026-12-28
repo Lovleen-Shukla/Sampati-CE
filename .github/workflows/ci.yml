@@ -1,13 +1,13 @@
 name: Sampati CE CI
 
 on:
-  workflow_dispatch:
   push:
-  pull_request:
+    tags:
+      - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   backend:
@@ -54,6 +54,32 @@ jobs:
         working-directory: sampati/backend
         run: cargo run --locked --bin sampati-ce -- run-ai-evals --evals-dir evals
 
+      - name: Validate Bundled Compliance Packs
+        working-directory: sampati/backend
+        run: |
+          python3 - <<'EOF'
+          import glob, json, os, yaml
+          m_schema = json.load(open("crates/sampati-core/schemas/plugin-manifest.v1.schema.json"))
+          c_schema = json.load(open("crates/sampati-core/schemas/control-definition.v1.schema.json"))
+          packs = sorted(p for p in glob.glob("plugins/*") if os.path.isdir(p))
+          assert len(packs) == 8, f"Expected 8 bundled packs, found {len(packs)}"
+          total = 0
+          for pack in packs:
+              m = yaml.safe_load(open(os.path.join(pack, "manifest.yaml")))
+              for req in m_schema["required"]:
+                  assert req in m, f"{pack}/manifest.yaml missing {req}"
+              extra = set(m.keys()) - set(m_schema["properties"].keys())
+              assert not extra, f"{pack}/manifest.yaml extra keys {extra}"
+              for cf in sorted(glob.glob(os.path.join(pack, "controls", "*.yaml"))):
+                  controls = (yaml.safe_load(open(cf)) or {}).get("controls", [])
+                  assert controls, f"{cf} has no controls"
+                  for ctrl in controls:
+                      for req in c_schema["required"]:
+                          assert req in ctrl, f"{cf} control {ctrl.get('control_id')} missing {req}"
+                      total += 1
+          print(f"OK: validated {len(packs)} bundled packs ({total} controls)")
+          EOF
+
       - name: Verify Frozen Schemas Match sampati-sdk
         run: |
           diff -u sampati-sdk/schemas/plugin-manifest.v1.schema.json sampati/backend/crates/sampati-core/schemas/plugin-manifest.v1.schema.json
@@ -80,12 +106,14 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install, Lint, Typecheck & Build
+      - name: Install, Lint, Typecheck, Unit Test, Audit & Build
         working-directory: frontend
         run: |
           npm ci
           npm run lint
           npm run typecheck
+          npm run test:unit
+          npm audit --omit=dev --audit-level=high
           npm run build
 
   compose-and-secrets:
@@ -104,8 +132,9 @@ jobs:
         run: docker compose config -q
 
       
-      - name: Secret Scan (Gitleaks)
-        uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+      - name: Secret Scan (Gitleaks CLI with SHA-256 verification)
+        run: |
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o /tmp/gitleaks.tgz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tgz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --no-banner --redact
