@@ -305,3 +305,30 @@ pub struct JobRunRow {
     pub finished_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_migration_upgrades_v0_to_v1() {
+        let conn = Connection::open_in_memory().unwrap();
+        let db = Database::init_conn(conn).unwrap();
+        let ver: i64 = db
+            .lock()
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(ver, Database::CURRENT_SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn test_migration_refuses_future_schema_downgrade() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA user_version = 99;").unwrap();
+        let err = Database::init_conn(conn).err().unwrap_or_default();
+        assert!(
+            err.contains("newer than supported") && err.contains("99"),
+            "unexpected error: {err}"
+        );
+    }
+}
