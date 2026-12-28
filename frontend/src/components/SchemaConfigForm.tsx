@@ -236,11 +236,14 @@ export function SchemaConfigForm({
         <input
           id="schedule_cron"
           type="text"
-          placeholder="0 */6 * * * (leave blank to disable cron)"
+          placeholder="0 */6 * * * (leave blank to disable scheduled collection)"
           value={scheduleCron}
           onChange={(e) => setScheduleCron(e.target.value)}
           className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 font-mono text-xs text-navy-900 focus:border-navy-500 focus:bg-white"
         />
+        <p className="mt-1 text-[11px] text-slate-500">
+          When non-empty, the background worker collects every 6 hours at 00:00, 06:00, 12:00, and 18:00 UTC. Leave blank to disable scheduled runs.
+        </p>
       </div>
 
       {manifest.permissions.length > 0 && (

@@ -60,9 +60,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [loading, user, pathname, router]);
 
-  const setSession = (token: string, nextUser: User) => {
+  const setSession = (_token: string, nextUser: User) => {
+    // Primary browser sessions rely on the HttpOnly cookie set by the backend.
     if (typeof window !== "undefined") {
-      window.localStorage.setItem("sampati_token", token);
+      window.localStorage.removeItem("sampati_token");
     }
     setUser(nextUser);
   };
