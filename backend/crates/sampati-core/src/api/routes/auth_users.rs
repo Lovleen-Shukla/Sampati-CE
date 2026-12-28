@@ -10,7 +10,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::api::AppState;
-use crate::api::auth::{AuthUser, authenticate, client_ip_from_headers, require_min_role};
+use crate::api::auth::{AuthUser, authenticate, client_ip_from_request, require_min_role};
 use crate::api::error::ApiError;
 use crate::core::audit::append_audit_event;
 use crate::core::security::{Role, create_access_token, hash_password, verify_password};
@@ -312,11 +312,16 @@ pub async fn bootstrap(
 
 pub async fn login(
     State(state): State<AppState>,
+    connect_info: Option<
+        axum::extract::Extension<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    >,
     req_headers: HeaderMap,
     Json(req): Json<LoginRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     let email = req.email.trim().to_ascii_lowercase();
-    let client_ip = client_ip_from_headers(&req_headers);
+    let peer_ip = connect_info.map(|ext| ext.0.0.ip());
+    let trusted_raw = std::env::var("SAMPATI_TRUSTED_PROXIES").ok();
+    let client_ip = client_ip_from_request(peer_ip, &req_headers, trusted_raw.as_deref());
     let rl_key = format!("{client_ip}:{email}");
     let email_rl_key = format!("email:{email}");
 
