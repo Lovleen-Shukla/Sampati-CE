@@ -330,6 +330,12 @@ write_env_file() {
         warn "JWT secret must be at least 32 characters."
       fi
     done
+    while [ "${#bootstrap_token}" -lt 16 ]; do
+      bootstrap_token="$(prompt_secret "Enter SAMPATI_BOOTSTRAP_TOKEN (minimum 16 characters)")"
+      if [ "${#bootstrap_token}" -lt 16 ]; then
+        warn "Bootstrap token must be at least 16 characters."
+      fi
+    done
   fi
 
   local mkt_enabled="true"

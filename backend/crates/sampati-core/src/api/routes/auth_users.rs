@@ -397,7 +397,16 @@ pub async fn login(
         return Err(ApiError::unauthorized("Invalid email or password"));
     };
 
-    if !is_active || !verify_password(&req.password, &pwd_hash) {
+    let pwd_ok = if is_active {
+        let pw = req.password.clone();
+        let hash = pwd_hash.clone();
+        tokio::task::spawn_blocking(move || verify_password(&pw, &hash))
+            .await
+            .map_err(|e| ApiError::internal(format!("Password check task failed: {e}")))?
+    } else {
+        false
+    };
+    if !pwd_ok {
         state
             .rate_limiter
             .record_failure(&rl_key, state.settings.login_rate_limit_window_seconds);
@@ -511,20 +520,33 @@ pub async fn change_password(
     Json(req): Json<ChangePasswordRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     let auth_user: AuthUser = authenticate(&state, &headers)?;
-    let new_hash = hash_password(&req.new_password).map_err(ApiError::bad_request)?;
+    let current_hash: String = {
+        let conn = state.db.lock();
+        conn.query_row(
+            "SELECT password_hash FROM users WHERE id = ?1 AND org_id = ?2",
+            params![&auth_user.id, &auth_user.org_id],
+            |r| r.get(0),
+        )
+        .map_err(|e| ApiError::internal(format!("Failed reading current password: {e}")))?
+    };
+
+    let cur_pw = req.current_password.clone();
+    let cur_hash = current_hash.clone();
+    let cur_ok = tokio::task::spawn_blocking(move || verify_password(&cur_pw, &cur_hash))
+        .await
+        .map_err(|e| ApiError::internal(format!("Password verification task failed: {e}")))?;
+    if !cur_ok {
+        return Err(ApiError::bad_request("Current password is incorrect"));
+    }
+
+    let next_pw = req.new_password.clone();
+    let new_hash = tokio::task::spawn_blocking(move || hash_password(&next_pw))
+        .await
+        .map_err(|e| ApiError::internal(format!("Password hashing task failed: {e}")))?
+        .map_err(ApiError::bad_request)?;
 
     let user = {
         let conn = state.db.lock();
-        let current_hash: String = conn
-            .query_row(
-                "SELECT password_hash FROM users WHERE id = ?1 AND org_id = ?2",
-                params![&auth_user.id, &auth_user.org_id],
-                |r| r.get(0),
-            )
-            .map_err(|e| ApiError::internal(format!("Failed reading current password: {e}")))?;
-        if !verify_password(&req.current_password, &current_hash) {
-            return Err(ApiError::bad_request("Current password is incorrect"));
-        }
 
         let now = now_iso();
         conn.execute(
@@ -634,7 +656,11 @@ pub async fn create_user(
     if !email.contains('@') {
         return Err(ApiError::bad_request("Valid email is required"));
     }
-    let password_hash = hash_password(&req.password).map_err(ApiError::bad_request)?;
+    let raw_pw = req.password.clone();
+    let password_hash = tokio::task::spawn_blocking(move || hash_password(&raw_pw))
+        .await
+        .map_err(|e| ApiError::internal(format!("Password hashing task failed: {e}")))?
+        .map_err(ApiError::bad_request)?;
 
     let conn = state.db.lock();
     state
