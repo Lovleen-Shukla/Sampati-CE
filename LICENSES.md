@@ -6,7 +6,7 @@ Sampati uses an open-core licensing boundary across separate repositories.
 
 ## 1. Sampati Community Edition (`sampati-ce` — this repository) — GNU AGPL-3.0
 
-Everything in this repository — the Rust core engine (`backend/`), SQLite schema and immutability triggers, Tokio background worker, Next.js TypeScript dashboard (`frontend/`), Docker deployment files, and CE documentation — is licensed under the **GNU Affero General Public License v3.0 (GNU AGPL-3.0)**.
+All engine, dashboard, and deployment code in this repository — the Rust core engine (`backend/crates/`), SQLite schema and immutability triggers, Tokio background worker, Next.js TypeScript dashboard (`frontend/`), Docker deployment files, and CE documentation — is licensed under the **GNU Affero General Public License v3.0 (GNU AGPL-3.0)**.
 
 - **Bundled compliance packs (`backend/plugins/*`):** Each of the 8 pre-installed declarative compliance pack manifests declares the **MIT License**, allowing reuse of pack YAML definitions without AGPL-3.0 reaching into independent compliance packs.
 

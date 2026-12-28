@@ -5,7 +5,9 @@ This product includes software developed by VayuX Systems LLP
 (contact@vayuxsystems.com).
 
 Sampati Community Edition is licensed under the GNU Affero General Public
-License v3.0 (GNU AGPL-3.0). See `LICENSE` for the full license text.
+License v3.0 (GNU AGPL-3.0). See `LICENSE` for the full license text. The 8
+pre-installed declarative compliance pack manifests under `backend/plugins/*`
+are separately licensed under the MIT License (see `LICENSES.md`).
 
 This product interoperates with plugins built using the companion Sampati
 Plugin SDK (`sampati-sdk`, https://github.com/VayuX-Systems/sampati-plugin-sdk), which
