@@ -2,10 +2,9 @@
 name: DCO Check
 
 on:
-  pull_request:
-    branches:
-      - Development
-      - main
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       base_ref:
