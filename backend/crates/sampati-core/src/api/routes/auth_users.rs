@@ -291,6 +291,7 @@ pub async fn login(
     let email = req.email.trim().to_ascii_lowercase();
     let client_ip = client_ip_from_headers(&req_headers);
     let rl_key = format!("{client_ip}:{email}");
+    let email_rl_key = format!("email:{email}");
 
     if let Some(retry_after) = state.rate_limiter.retry_after(
         &rl_key,
@@ -299,6 +300,16 @@ pub async fn login(
     ) {
         return Err(ApiError::too_many_requests(
             "Too many failed login attempts. Try again later.",
+            retry_after,
+        ));
+    }
+    if let Some(retry_after) = state.rate_limiter.retry_after(
+        &email_rl_key,
+        state.settings.login_rate_limit_max.saturating_mul(3),
+        state.settings.login_rate_limit_window_seconds,
+    ) {
+        return Err(ApiError::too_many_requests(
+            "Too many failed login attempts for this account. Try again later.",
             retry_after,
         ));
     }
