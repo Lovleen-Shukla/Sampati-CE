@@ -1521,7 +1521,7 @@ function PluginsPageInner() {
                 className="mt-0.5 h-4 w-4 rounded border-slate-300 text-navy-600"
               />
               <span>
-                I understand this unverified community plugin is provided <strong>AS-IS</strong> without Sampati maintainer review or warranty, and I accept full responsibility for running it in my workspace.
+                I understand this unverified community plugin is provided <strong>AS-IS</strong> without Sampati maintainer review or warranty. Subprocess plugins execute with the <strong>same OS user privileges as the Sampati backend (no OS-level sandbox)</strong>, and I accept full responsibility for running it in my workspace.
               </span>
             </label>
 
