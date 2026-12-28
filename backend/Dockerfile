@@ -37,7 +37,8 @@ RUN groupadd -r -g 1001 sampati \
 
 COPY --from=builder /build/target/release/sampati-ce /usr/local/bin/sampati-ce
 COPY --chown=sampati:sampati evals ./evals
-COPY --chown=sampati:sampati plugins ./plugins
+COPY --chown=sampati:sampati plugins ./bundled-plugins
+COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 USER sampati
 EXPOSE 8000
@@ -45,4 +46,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:8000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["sampati-ce", "serve"]
