@@ -243,11 +243,7 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-pub async fn bootstrap(
-    State(state): State<AppState>,
-    req_headers: HeaderMap,
-    Json(req): Json<BootstrapRequest>,
-) -> Result<impl IntoResponse, ApiError> {
+pub(crate) fn verify_bootstrap_token(req_headers: &HeaderMap) -> Result<(), ApiError> {
     if let Ok(expected) = std::env::var("SAMPATI_BOOTSTRAP_TOKEN") {
         let expected = expected.trim();
         if !expected.is_empty() {
@@ -263,6 +259,15 @@ pub async fn bootstrap(
             }
         }
     }
+    Ok(())
+}
+
+pub async fn bootstrap(
+    State(state): State<AppState>,
+    req_headers: HeaderMap,
+    Json(req): Json<BootstrapRequest>,
+) -> Result<impl IntoResponse, ApiError> {
+    verify_bootstrap_token(&req_headers)?;
     let user = {
         let conn = state.db.lock();
         match bootstrap_admin_in_db(
