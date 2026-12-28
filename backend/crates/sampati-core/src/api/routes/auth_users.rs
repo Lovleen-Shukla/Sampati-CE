@@ -380,6 +380,10 @@ pub async fn login(
         state
             .rate_limiter
             .record_failure(&rl_key, state.settings.login_rate_limit_window_seconds);
+        state.rate_limiter.record_failure(
+            &email_rl_key,
+            state.settings.login_rate_limit_window_seconds,
+        );
         return Err(ApiError::unauthorized("Invalid email or password"));
     };
 
@@ -387,10 +391,15 @@ pub async fn login(
         state
             .rate_limiter
             .record_failure(&rl_key, state.settings.login_rate_limit_window_seconds);
+        state.rate_limiter.record_failure(
+            &email_rl_key,
+            state.settings.login_rate_limit_window_seconds,
+        );
         return Err(ApiError::unauthorized("Invalid email or password"));
     }
 
     state.rate_limiter.clear(&rl_key);
+    state.rate_limiter.clear(&email_rl_key);
     let role = Role::parse(&role_str).map_err(|_| ApiError::internal("Invalid role in DB"))?;
     let now = now_iso();
 

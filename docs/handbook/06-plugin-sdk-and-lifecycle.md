@@ -12,7 +12,7 @@ Sampati plugins live outside the core repository and are authored with the MIT-l
 2. Each plugin directory contains `manifest.yaml`, optional `controls/*.yaml` & `laws/*.md` (compliance plugins), and its built JS/binary entrypoint (e.g., `dist/plugin.js`).
 3. `sampati-ce` validates every manifest and control file against the frozen v1 JSON schemas.
 4. When invoking `health_check`, `collect`, or `evaluate_check`, `SubprocessPluginExecutor` spawns the plugin command in `plugin_dir` using `env_clear()` (only `PATH` and `NODE_PATH` retained), sends one JSON `ProtocolRequest` on `stdin`, enforces a 30-second timeout (`kill_on_drop`), and parses one JSON `ProtocolResponse` from `stdout`.
-5. Decrypted secrets are passed only for the target `TenantScope` in ephemeral stdin JSON; plugins never have SQLite handles or filesystem access to other tenants.
+5. Decrypted secrets are passed only for the target `TenantScope` in ephemeral stdin JSON; **current boundary:** plugins run under the same OS user privileges as the server (no OS-level UID/filesystem/network sandbox yet) — install only plugins you trust as code.
 
 ## Persistent UI Installation & Community Marketplace
 

@@ -57,7 +57,7 @@ Taken from a fresh install with dummy data (no platform plugins connected yet, s
 
 ```mermaid
 flowchart LR
-    EXT["External Systems<br/>(AWS, GitHub, Zoho...)"] --> PP["Platform Plugins (JS/TS or Rust)<br/>(isolated child processes)"]
+    EXT["External Systems<br/>(AWS, GitHub, Zoho...)"] --> PP["Platform Plugins (JS/TS or Rust)<br/>(subprocess host)"]
     PP -->|"stdin/stdout JSON v1"| CORE["Rust Core Engine (Axum + Tokio)<br/>loader · scheduler · normalizer · rule evaluator"]
     CP["Compliance Plugins (YAML + JS/TS or Rust)<br/>controls/*.yaml + evaluate_check"] --> CORE
     CORE --> DB["Embedded SQLite (WAL)<br/>immutable triggers · TenantScope"]
