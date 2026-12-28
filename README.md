@@ -74,7 +74,7 @@ flowchart LR
 - **Credential security:** AES-256-GCM envelope encryption via `KeyRing` in `encrypted_secrets`, zero-downtime key rotation (`sampati-ce rotate-encryption-keys`), and automatic secret redaction across evidence and audit logs.
 - **Dashboard ([`frontend/`](frontend/)):** Next.js 15 App Router, React 19, TypeScript, Tailwind CSS with VayuX tokens (`#1A3A6B`, `#F2A33A`, `Carlito`), dynamic plugin config forms rendered from manifests, and externalized i18n strings.
 - **Demo mode:** **Explore the demo** on the first-run screen (or in the sidebar once signed in) opens a separate sample workspace filled with fictional data, so you can see a posture, a failing control and an export before connecting anything. It is labelled on every page, kept in its own database, and can be reset or removed at any time.
-- **Observability (CE):** Structured JSON logs, request IDs, `/healthz` + `/readyz`, and opt-in OTLP tracing.
+- **Observability (CE):** Request IDs, `/healthz` + `/readyz` health endpoints, and Prometheus `/metrics` (structured JSON log formatter and OTLP tracing export are planned).
 - **Applicability wizard:** A three-question page (**Which packs apply?**) that sorts the installed packs by how their declared scope fits your answers and shows the reasons. It is a starting point for scoping, not legal advice.
 - **Access control (CE):** Argon2id passwords, HS256 JWTs with `jti` revocation denylist, login rate limiting, CSRF `Origin` checks, and backend-enforced roles (`admin`, `editor`, `viewer`).
 - **Exports (CE):** Neutralized CSV (formula-injection safe) and JSON exports carrying `evidence_ids`, citations, and SHA-256 checksums.
