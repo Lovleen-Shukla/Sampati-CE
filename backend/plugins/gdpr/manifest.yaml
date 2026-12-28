@@ -5,7 +5,7 @@ version: 0.4.0
 plugin_type: compliance
 runtime: yaml
 entrypoint: controls
-description: paraphrased pack, 118 obligation controls audited article-by-article incl. annexes/schedules where applicable; actor applicability labelled in each description. for legal/assessor review, not legal advice, not certification.
+description: 'Paraphrased pack: 118 obligation controls mapped article-by-article incl. annexes/schedules where applicable with actor applicability labels; being strengthened through independent legal/assessor review (not legal advice, not certification).'
 author: VayuX Systems
 license: MIT
 framework: GDPR

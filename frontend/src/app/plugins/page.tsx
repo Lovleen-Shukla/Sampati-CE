@@ -76,6 +76,7 @@ function PluginsPageInner() {
     searchParams.get("install") === "yaml" ? "yaml" : "archive"
   );
   const [archiveFile, setArchiveFile] = useState<File | null>(null);
+  const [archiveTrustAck, setArchiveTrustAck] = useState(false);
   const archiveInputRef = useRef<HTMLInputElement | null>(null);
   const [manifestYaml, setManifestYaml] = useState("");
   const [controlsYaml, setControlsYaml] = useState("");
@@ -1334,6 +1335,20 @@ function PluginsPageInner() {
                   />
                 </div>
 
+                <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-[11px] text-amber-900">
+                  <input
+                    type="checkbox"
+                    checked={archiveTrustAck}
+                    onChange={(e) => setArchiveTrustAck(e.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 rounded border-amber-300 text-navy-600"
+                  />
+                  <span>
+                    I understand uploaded subprocess plugins run with the{" "}
+                    <strong>same OS user privileges as the Sampati backend</strong> (no OS-level
+                    sandbox) and should only be installed from trusted, reviewed sources.
+                  </span>
+                </label>
+
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
@@ -1344,7 +1359,7 @@ function PluginsPageInner() {
                   </button>
                   <button
                     type="submit"
-                    disabled={!archiveFile || busyId === "install"}
+                    disabled={!archiveFile || !archiveTrustAck || busyId === "install"}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-700 disabled:opacity-60"
                   >
                     <Upload className="h-3.5 w-3.5" aria-hidden="true" />

@@ -154,7 +154,13 @@ export function DemoGuide() {
 }
 
 /** Entry point into the demo, for the sign-in screen and the sidebar. */
-export function ExploreDemoButton({ variant }: { variant: "light" | "dark" }) {
+export function ExploreDemoButton({
+  variant,
+  bootstrapToken,
+}: {
+  variant: "light" | "dark";
+  bootstrapToken?: string;
+}) {
   const { demo, demoAvailable, enterDemo } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -165,7 +171,7 @@ export function ExploreDemoButton({ variant }: { variant: "light" | "dark" }) {
     setBusy(true);
     setError(null);
     try {
-      await enterDemo();
+      await enterDemo(bootstrapToken);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start the demo");
       setBusy(false);

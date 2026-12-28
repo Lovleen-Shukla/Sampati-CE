@@ -270,7 +270,7 @@ export default function LoginPage() {
 
               {bootstrapped === false && (
                 <div className="border-t border-slate-200 pt-4">
-                  <ExploreDemoButton variant="light" />
+                  <ExploreDemoButton variant="light" bootstrapToken={bootstrapToken} />
                 </div>
               )}
             </>
@@ -279,7 +279,7 @@ export default function LoginPage() {
       </div>
 
       <p className="mt-6 text-center text-xs text-navy-200/80">
-        Sampati Community Edition · AGPL-3.0 · Local-First Compliance Engine
+        Sampati Community Edition · AGPL-3.0-or-later · Local-First Compliance Engine
       </p>
     </main>
   );

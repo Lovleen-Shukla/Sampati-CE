@@ -148,7 +148,17 @@ export const api = {
       },
       true
     ),
-  demoRemove: () => request<{ removed: boolean }>("/v1/demo", { method: "DELETE" }, true),
+  demoRemove: (bootstrapToken?: string) =>
+    request<{ removed: boolean }>(
+      "/v1/demo",
+      {
+        method: "DELETE",
+        headers: bootstrapToken?.trim()
+          ? { "X-Bootstrap-Token": bootstrapToken.trim() }
+          : undefined,
+      },
+      true
+    ),
   listUsers: () => request<User[]>("/v1/users"),
   createUser: (body: { email: string; full_name: string; password: string; role: Role }) =>
     request<User>("/v1/users", { method: "POST", body: JSON.stringify(body) }),
