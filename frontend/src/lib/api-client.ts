@@ -126,8 +126,28 @@ export const api = {
   me: () => request<User>("/v1/auth/me"),
   // Demo management always talks to the real workspace, with the real session if there is one.
   demoStatus: () => request<DemoStatus>("/v1/demo", {}, true),
-  demoStart: () => request<DemoSession>("/v1/demo/start", { method: "POST" }, true),
-  demoReset: () => request<DemoSession>("/v1/demo/reset", { method: "POST" }, true),
+  demoStart: (bootstrapToken?: string) =>
+    request<DemoSession>(
+      "/v1/demo/start",
+      {
+        method: "POST",
+        headers: bootstrapToken?.trim()
+          ? { "X-Bootstrap-Token": bootstrapToken.trim() }
+          : undefined,
+      },
+      true
+    ),
+  demoReset: (bootstrapToken?: string) =>
+    request<DemoSession>(
+      "/v1/demo/reset",
+      {
+        method: "POST",
+        headers: bootstrapToken?.trim()
+          ? { "X-Bootstrap-Token": bootstrapToken.trim() }
+          : undefined,
+      },
+      true
+    ),
   demoRemove: () => request<{ removed: boolean }>("/v1/demo", { method: "DELETE" }, true),
   listUsers: () => request<User[]>("/v1/users"),
   createUser: (body: { email: string; full_name: string; password: string; role: Role }) =>
