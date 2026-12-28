@@ -2,7 +2,7 @@
 
 ## Current Verified Architecture (v0.1.0)
 
-- **Rust Core Engine (`backend/`):** Zero Python dependencies; pure Rust (`sampati-core` + `sampati-ce`) using Axum, Tokio worker + 6h UTC scheduler, embedded SQLite (WAL + immutability triggers), AES-256-GCM keyring, Argon2id + HS256 JWTs with `jti` revocation, and isolated subprocess execution of JS/TS and Rust plugins.
+- **Rust Core Engine (`backend/`):** Zero Python dependencies; pure Rust (`sampati-core` + `sampati-ce`) using Axum, Tokio worker + 6h UTC scheduler, embedded SQLite (WAL + immutability triggers), AES-256-GCM keyring, Argon2id + HS256 JWTs with `jti` revocation, and subprocess execution of JS/TS and Rust plugins (host OS user privileges — no OS sandbox; install only trusted code).
 - **Deterministic Compliance & Privacy Guarantees:**
   - Missing, stale, `partial`, and `error` evidence strictly evaluate to `unknown`.
   - Cross-tenant `TenantScope` isolation and `evidence`/`audit_events` immutability verified by automated tests.

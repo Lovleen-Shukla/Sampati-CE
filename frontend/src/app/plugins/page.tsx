@@ -76,6 +76,8 @@ function PluginsPageInner() {
     searchParams.get("install") === "yaml" ? "yaml" : "archive"
   );
   const [archiveFile, setArchiveFile] = useState<File | null>(null);
+  const [archiveTrustAck, setArchiveTrustAck] = useState(false);
+  const [yamlTrustAck, setYamlTrustAck] = useState(false);
   const archiveInputRef = useRef<HTMLInputElement | null>(null);
   const [manifestYaml, setManifestYaml] = useState("");
   const [controlsYaml, setControlsYaml] = useState("");
@@ -205,12 +207,17 @@ function PluginsPageInner() {
   const handleInstallArchive = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!archiveFile) return;
+    if (!archiveTrustAck) {
+      setError("Acknowledge same-OS-privileges risk before installing.");
+      return;
+    }
     setBusyId("install");
     setError(null);
     setMessage(null);
     try {
       const res = await api.installPluginArchive(archiveFile);
       setArchiveFile(null);
+      setArchiveTrustAck(false);
       if (archiveInputRef.current) archiveInputRef.current.value = "";
       setInstallOpen(false);
       await load();
@@ -226,6 +233,10 @@ function PluginsPageInner() {
 
   const handleInstallYaml = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!yamlTrustAck) {
+      setError("Acknowledge pack trust and review notice before installing.");
+      return;
+    }
     setBusyId("install");
     setError(null);
     setMessage(null);
@@ -236,6 +247,7 @@ function PluginsPageInner() {
       });
       setManifestYaml("");
       setControlsYaml("");
+      setYamlTrustAck(false);
       setInstallOpen(false);
       await load();
       setMessage(
@@ -1329,10 +1341,27 @@ function PluginsPageInner() {
                     type="file"
                     required
                     accept=".tar.gz,.tgz,.zip"
-                    onChange={(e) => setArchiveFile(e.target.files?.[0] || null)}
+                    onChange={(e) => {
+                      setArchiveFile(e.target.files?.[0] || null);
+                      setArchiveTrustAck(false);
+                    }}
                     className="mt-1.5 w-full rounded-xl border border-dashed border-navy-300 bg-navy-50/30 px-3.5 py-3 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-navy-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-navy-700"
                   />
                 </div>
+
+                <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-[11px] text-amber-900">
+                  <input
+                    type="checkbox"
+                    checked={archiveTrustAck}
+                    onChange={(e) => setArchiveTrustAck(e.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 rounded border-amber-300 text-navy-600"
+                  />
+                  <span>
+                    I understand uploaded subprocess plugins run with the{" "}
+                    <strong>same OS user privileges as the Sampati backend</strong> (no OS-level
+                    sandbox) and should only be installed from trusted, reviewed sources.
+                  </span>
+                </label>
 
                 <div className="flex justify-end gap-2">
                   <button
@@ -1344,7 +1373,7 @@ function PluginsPageInner() {
                   </button>
                   <button
                     type="submit"
-                    disabled={!archiveFile || busyId === "install"}
+                    disabled={!archiveFile || !archiveTrustAck || busyId === "install"}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-700 disabled:opacity-60"
                   >
                     <Upload className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1423,6 +1452,20 @@ function PluginsPageInner() {
                   />
                 </div>
 
+                <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-[11px] text-amber-900">
+                  <input
+                    type="checkbox"
+                    checked={yamlTrustAck}
+                    onChange={(e) => setYamlTrustAck(e.target.checked)}
+                    className="mt-0.5 h-3.5 w-3.5 rounded border-amber-300 text-navy-600"
+                  />
+                  <span>
+                    I understand uploaded compliance packs execute rule/subprocess definitions with
+                    the <strong>same OS user privileges as the Sampati backend</strong> (no OS-level
+                    sandbox) and are reviewed by me before installation.
+                  </span>
+                </label>
+
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
@@ -1433,7 +1476,7 @@ function PluginsPageInner() {
                   </button>
                   <button
                     type="submit"
-                    disabled={busyId === "install"}
+                    disabled={!yamlTrustAck || busyId === "install"}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-700 disabled:opacity-60"
                   >
                     <Upload className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1521,7 +1564,7 @@ function PluginsPageInner() {
                 className="mt-0.5 h-4 w-4 rounded border-slate-300 text-navy-600"
               />
               <span>
-                I understand this unverified community plugin is provided <strong>AS-IS</strong> without Sampati maintainer review or warranty, and I accept full responsibility for running it in my workspace.
+                I understand this unverified community plugin is provided <strong>AS-IS</strong> without Sampati maintainer review or warranty. Subprocess plugins execute with the <strong>same OS user privileges as the Sampati backend (no OS-level sandbox)</strong>, and I accept full responsibility for running it in my workspace.
               </span>
             </label>
 

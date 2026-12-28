@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Core compliance automation engine for Sampati Community Edition (AGPL-3.0)."
+description = "Core compliance automation engine for Sampati Community Edition (AGPL-3.0-or-later)."
 
 [dependencies]
 aes-gcm = "0.10"
@@ -24,7 +24,7 @@ jsonschema = "0.64"
 rand = "0.9"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml_ng = "0.10"

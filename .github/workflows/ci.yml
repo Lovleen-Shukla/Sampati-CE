@@ -2,8 +2,14 @@ name: Sampati CE CI
 
 on:
   push:
+    branches:
+      - Development
     tags:
       - "v*"
+  pull_request:
+    branches:
+      - Development
+      - main
   workflow_dispatch:
 
 permissions:
@@ -23,6 +29,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: VayuX-Systems/sampati-plugin-sdk
+          # Pinned: bump deliberately in a PR that runs full CI; do not float on a branch.
+          ref: 1a44454bc2d79ecca07f61816782fde6704722d7
           path: sampati-sdk
 
       - name: Setup Node.js 22
@@ -64,18 +72,31 @@ jobs:
           packs = sorted(p for p in glob.glob("plugins/*") if os.path.isdir(p))
           assert len(packs) == 8, f"Expected 8 bundled packs, found {len(packs)}"
           total = 0
+          allowed_ops = {"eq","neq","gt","gte","lt","lte","in","not_in","contains","not_contains","regex","exists","not_exists"}
+          seen_ids = set()
           for pack in packs:
               m = yaml.safe_load(open(os.path.join(pack, "manifest.yaml")))
               for req in m_schema["required"]:
                   assert req in m, f"{pack}/manifest.yaml missing {req}"
               extra = set(m.keys()) - set(m_schema["properties"].keys())
               assert not extra, f"{pack}/manifest.yaml extra keys {extra}"
+              ep = os.path.join(pack, m.get("entrypoint", ""))
+              assert os.path.exists(ep), f"{pack} entrypoint missing: {ep}"
               for cf in sorted(glob.glob(os.path.join(pack, "controls", "*.yaml"))):
                   controls = (yaml.safe_load(open(cf)) or {}).get("controls", [])
                   assert controls, f"{cf} has no controls"
                   for ctrl in controls:
                       for req in c_schema["required"]:
                           assert req in ctrl, f"{cf} control {ctrl.get('control_id')} missing {req}"
+                      cid = ctrl["control_id"]
+                      assert cid not in seen_ids, f"Duplicate control_id {cid}"
+                      seen_ids.add(cid)
+                      if m.get("framework") and ctrl.get("framework"):
+                          assert ctrl["framework"] == m["framework"], f"{cid} framework mismatch"
+                      rule = ctrl.get("rule") or {}
+                      for bucket in ("all_of", "any_of", "none_of"):
+                          for cl in rule.get(bucket) or []:
+                              assert cl.get("op") in allowed_ops, f"{cid} unsupported op {cl.get('op')}"
                       total += 1
           print(f"OK: validated {len(packs)} bundled packs ({total} controls)")
           EOF
@@ -85,6 +106,12 @@ jobs:
           diff -u sampati-sdk/schemas/plugin-manifest.v1.schema.json sampati/backend/crates/sampati-core/schemas/plugin-manifest.v1.schema.json
           diff -u sampati-sdk/schemas/evidence-record.v1.schema.json sampati/backend/crates/sampati-core/schemas/evidence-record.v1.schema.json
           diff -u sampati-sdk/schemas/control-definition.v1.schema.json sampati/backend/crates/sampati-core/schemas/control-definition.v1.schema.json
+
+      - name: Cargo Audit (advisories)
+        working-directory: sampati/backend
+        run: |
+          cargo install --locked cargo-audit --version 0.23.0
+          cargo audit
 
       - name: Check OpenAPI Drift
         working-directory: sampati/backend

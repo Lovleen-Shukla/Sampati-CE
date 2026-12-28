@@ -16,7 +16,7 @@ use sampati_core::worker::spawn_background_worker;
 #[command(
     name = "sampati-ce",
     version,
-    about = "Sampati Community Edition core engine and HTTP server (AGPL-3.0)"
+    about = "Sampati Community Edition core engine and HTTP server (AGPL-3.0-or-later)"
 )]
 struct Cli {
     #[command(subcommand)]

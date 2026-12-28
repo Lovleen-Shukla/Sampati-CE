@@ -180,10 +180,12 @@ function Write-EnvFile([string]$EnvFile, [string]$InstallRoot, [string]$Selected
 
     $encKeys = ""
     $jwtSecret = ""
-    if (Read-PromptYesNo "Auto-generate strong AES-256-GCM encryption key and JWT signing secret?" $true) {
+    $bootstrapToken = ""
+    if (Read-PromptYesNo "Auto-generate strong AES-256-GCM encryption key, JWT signing secret, and bootstrap token?" $true) {
         $encKeys = "v1:" + (New-RandomBase64Secret 32)
         $jwtSecret = New-RandomBase64Secret 48
-        Write-Ok "Generated fresh AES-256-GCM key and 48-byte JWT signing secret"
+        $bootstrapToken = New-RandomBase64Secret 24
+        Write-Ok "Generated fresh AES-256-GCM key, 48-byte JWT signing secret, and first-run bootstrap token"
     } else {
         while ([string]::IsNullOrWhiteSpace($encKeys)) {
             $encKeys = Read-PromptSecret "Enter SAMPATI_ENCRYPTION_KEYS (format: v1:<32-byte-secret>)"
@@ -191,6 +193,10 @@ function Write-EnvFile([string]$EnvFile, [string]$InstallRoot, [string]$Selected
         while ($jwtSecret.Length -lt 32) {
             $jwtSecret = Read-PromptSecret "Enter SAMPATI_JWT_SECRET (minimum 32 characters)"
             if ($jwtSecret.Length -lt 32) { Write-Warn "JWT secret must be at least 32 characters." }
+        }
+        while ($bootstrapToken.Length -lt 16) {
+            $bootstrapToken = Read-PromptSecret "Enter SAMPATI_BOOTSTRAP_TOKEN (minimum 16 characters)"
+            if ($bootstrapToken.Length -lt 16) { Write-Warn "Bootstrap token must be at least 16 characters." }
         }
     }
 
@@ -276,6 +282,7 @@ SAMPATI_VERSION=$Version
 SAMPATI_ENCRYPTION_KEYS=$encKeys
 SAMPATI_JWT_SECRET=$jwtSecret
 SAMPATI_JWT_EXPIRE_MINUTES=480
+SAMPATI_BOOTSTRAP_TOKEN=$bootstrapToken
 
 # Security & Browser Hardening
 SAMPATI_AUTH_COOKIE_NAME=sampati_session

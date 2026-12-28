@@ -1,4 +1,4 @@
-.PHONY: help check-all backend-lint backend-test ai-evals gen-api frontend-lint frontend-build up down
+.PHONY: help check-all backend-lint backend-test ai-evals gen-api frontend-lint frontend-test frontend-build up down
 
 help:
 	@echo "Sampati Community Edition (Rust + JS/TS) targets:"
@@ -27,10 +27,13 @@ gen-api:
 frontend-lint:
 	cd frontend && npm run lint && npm run typecheck
 
+frontend-test:
+	cd frontend && npm run test:unit
+
 frontend-build:
 	cd frontend && npm run build
 
-check-all: backend-lint backend-test ai-evals gen-api frontend-lint frontend-build
+check-all: backend-lint backend-test ai-evals gen-api frontend-lint frontend-test frontend-build
 
 up:
 	docker compose up --build -d

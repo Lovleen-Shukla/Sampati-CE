@@ -314,10 +314,12 @@ write_env_file() {
 
   local enc_keys=""
   local jwt_secret=""
-  if prompt_yn "Auto-generate strong AES-256-GCM encryption key and JWT signing secret?" "y"; then
+  local bootstrap_token=""
+  if prompt_yn "Auto-generate strong AES-256-GCM encryption key, JWT signing secret, and bootstrap token?" "y"; then
     enc_keys="v1:$(gen_base64_secret 32)"
     jwt_secret="$(gen_base64_secret 48)"
-    ok "Generated fresh AES-256-GCM key and 48-byte JWT signing secret"
+    bootstrap_token="$(gen_base64_secret 24)"
+    ok "Generated fresh AES-256-GCM key, 48-byte JWT signing secret, and first-run bootstrap token"
   else
     while [ -z "$enc_keys" ]; do
       enc_keys="$(prompt_secret "Enter SAMPATI_ENCRYPTION_KEYS (format: v1:<32-byte-secret>)")"
@@ -326,6 +328,12 @@ write_env_file() {
       jwt_secret="$(prompt_secret "Enter SAMPATI_JWT_SECRET (minimum 32 characters)")"
       if [ "${#jwt_secret}" -lt 32 ]; then
         warn "JWT secret must be at least 32 characters."
+      fi
+    done
+    while [ "${#bootstrap_token}" -lt 16 ]; do
+      bootstrap_token="$(prompt_secret "Enter SAMPATI_BOOTSTRAP_TOKEN (minimum 16 characters)")"
+      if [ "${#bootstrap_token}" -lt 16 ]; then
+        warn "Bootstrap token must be at least 16 characters."
       fi
     done
   fi
@@ -423,6 +431,7 @@ SAMPATI_VERSION=${VERSION}
 SAMPATI_ENCRYPTION_KEYS=${enc_keys}
 SAMPATI_JWT_SECRET=${jwt_secret}
 SAMPATI_JWT_EXPIRE_MINUTES=480
+SAMPATI_BOOTSTRAP_TOKEN=${bootstrap_token}
 
 # Security & Browser Hardening
 SAMPATI_AUTH_COOKIE_NAME=sampati_session

@@ -17,9 +17,9 @@ interface AuthContextValue {
   demo: boolean;
   /** Whether this instance offers a demo workspace at all. */
   demoAvailable: boolean;
-  enterDemo: () => Promise<void>;
-  resetDemo: () => Promise<void>;
-  removeDemo: () => Promise<void>;
+  enterDemo: (bootstrapToken?: string) => Promise<void>;
+  resetDemo: (bootstrapToken?: string) => Promise<void>;
+  removeDemo: (bootstrapToken?: string) => Promise<void>;
   exitDemo: () => void;
 }
 
@@ -73,14 +73,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined") window.location.assign(path);
   };
 
-  const enterDemo = async () => {
-    const session = await api.demoStart();
+  const enterDemo = async (bootstrapToken?: string) => {
+    const session = await api.demoStart(bootstrapToken);
     storeDemoSession(session.access_token);
     reloadTo("/");
   };
 
-  const resetDemo = async () => {
-    const session = await api.demoReset();
+  const resetDemo = async (bootstrapToken?: string) => {
+    const session = await api.demoReset(bootstrapToken);
     storeDemoSession(session.access_token);
     reloadTo("/");
   };
@@ -90,8 +90,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     reloadTo("/");
   };
 
-  const removeDemo = async () => {
-    await api.demoRemove();
+  const removeDemo = async (bootstrapToken?: string) => {
+    await api.demoRemove(bootstrapToken);
     exitDemo();
   };
 

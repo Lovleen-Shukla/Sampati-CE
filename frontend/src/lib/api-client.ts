@@ -97,14 +97,24 @@ export async function downloadWithAuth(path: string, fallbackName: string): Prom
 export const api = {
   baseUrl: API_BASE,
   authStatus: () => request<AuthStatus>("/v1/auth/status"),
-  bootstrap: (body: {
-    org_name: string;
-    entity_name: string;
-    industry: string;
-    admin_email: string;
-    admin_name: string;
-    admin_password: string;
-  }) => request<LoginResponse>("/v1/auth/bootstrap", { method: "POST", body: JSON.stringify(body) }),
+  bootstrap: (
+    body: {
+      org_name: string;
+      entity_name: string;
+      industry: string;
+      admin_email: string;
+      admin_name: string;
+      admin_password: string;
+    },
+    bootstrapToken?: string
+  ) =>
+    request<LoginResponse>("/v1/auth/bootstrap", {
+      method: "POST",
+      headers: bootstrapToken?.trim()
+        ? { "X-Bootstrap-Token": bootstrapToken.trim() }
+        : undefined,
+      body: JSON.stringify(body),
+    }),
   login: (email: string, password: string) =>
     request<LoginResponse>("/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   logout: () => request<{ ok: boolean }>("/v1/auth/logout", { method: "POST" }),
@@ -116,9 +126,39 @@ export const api = {
   me: () => request<User>("/v1/auth/me"),
   // Demo management always talks to the real workspace, with the real session if there is one.
   demoStatus: () => request<DemoStatus>("/v1/demo", {}, true),
-  demoStart: () => request<DemoSession>("/v1/demo/start", { method: "POST" }, true),
-  demoReset: () => request<DemoSession>("/v1/demo/reset", { method: "POST" }, true),
-  demoRemove: () => request<{ removed: boolean }>("/v1/demo", { method: "DELETE" }, true),
+  demoStart: (bootstrapToken?: string) =>
+    request<DemoSession>(
+      "/v1/demo/start",
+      {
+        method: "POST",
+        headers: bootstrapToken?.trim()
+          ? { "X-Bootstrap-Token": bootstrapToken.trim() }
+          : undefined,
+      },
+      true
+    ),
+  demoReset: (bootstrapToken?: string) =>
+    request<DemoSession>(
+      "/v1/demo/reset",
+      {
+        method: "POST",
+        headers: bootstrapToken?.trim()
+          ? { "X-Bootstrap-Token": bootstrapToken.trim() }
+          : undefined,
+      },
+      true
+    ),
+  demoRemove: (bootstrapToken?: string) =>
+    request<{ removed: boolean }>(
+      "/v1/demo",
+      {
+        method: "DELETE",
+        headers: bootstrapToken?.trim()
+          ? { "X-Bootstrap-Token": bootstrapToken.trim() }
+          : undefined,
+      },
+      true
+    ),
   listUsers: () => request<User[]>("/v1/users"),
   createUser: (body: { email: string; full_name: string; password: string; role: Role }) =>
     request<User>("/v1/users", { method: "POST", body: JSON.stringify(body) }),

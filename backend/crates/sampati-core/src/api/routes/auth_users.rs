@@ -10,7 +10,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::api::AppState;
-use crate::api::auth::{AuthUser, authenticate, client_ip_from_headers, require_min_role};
+use crate::api::auth::{AuthUser, authenticate, client_ip_from_request, require_min_role};
 use crate::api::error::ApiError;
 use crate::core::audit::append_audit_event;
 use crate::core::security::{Role, create_access_token, hash_password, verify_password};
@@ -243,11 +243,7 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-pub async fn bootstrap(
-    State(state): State<AppState>,
-    req_headers: HeaderMap,
-    Json(req): Json<BootstrapRequest>,
-) -> Result<impl IntoResponse, ApiError> {
+pub(crate) fn verify_bootstrap_token(req_headers: &HeaderMap) -> Result<(), ApiError> {
     if let Ok(expected) = std::env::var("SAMPATI_BOOTSTRAP_TOKEN") {
         let expected = expected.trim();
         if !expected.is_empty() {
@@ -263,6 +259,15 @@ pub async fn bootstrap(
             }
         }
     }
+    Ok(())
+}
+
+pub async fn bootstrap(
+    State(state): State<AppState>,
+    req_headers: HeaderMap,
+    Json(req): Json<BootstrapRequest>,
+) -> Result<impl IntoResponse, ApiError> {
+    verify_bootstrap_token(&req_headers)?;
     let user = {
         let conn = state.db.lock();
         match bootstrap_admin_in_db(
@@ -312,11 +317,16 @@ pub async fn bootstrap(
 
 pub async fn login(
     State(state): State<AppState>,
+    connect_info: Option<
+        axum::extract::Extension<axum::extract::ConnectInfo<std::net::SocketAddr>>,
+    >,
     req_headers: HeaderMap,
     Json(req): Json<LoginRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     let email = req.email.trim().to_ascii_lowercase();
-    let client_ip = client_ip_from_headers(&req_headers);
+    let peer_ip = connect_info.map(|ext| ext.0.0.ip());
+    let trusted_raw = std::env::var("SAMPATI_TRUSTED_PROXIES").ok();
+    let client_ip = client_ip_from_request(peer_ip, &req_headers, trusted_raw.as_deref());
     let rl_key = format!("{client_ip}:{email}");
     let email_rl_key = format!("email:{email}");
 
@@ -380,17 +390,35 @@ pub async fn login(
         state
             .rate_limiter
             .record_failure(&rl_key, state.settings.login_rate_limit_window_seconds);
+        state.rate_limiter.record_failure(
+            &email_rl_key,
+            state.settings.login_rate_limit_window_seconds,
+        );
         return Err(ApiError::unauthorized("Invalid email or password"));
     };
 
-    if !is_active || !verify_password(&req.password, &pwd_hash) {
+    let pwd_ok = if is_active {
+        let pw = req.password.clone();
+        let hash = pwd_hash.clone();
+        tokio::task::spawn_blocking(move || verify_password(&pw, &hash))
+            .await
+            .map_err(|e| ApiError::internal(format!("Password check task failed: {e}")))?
+    } else {
+        false
+    };
+    if !pwd_ok {
         state
             .rate_limiter
             .record_failure(&rl_key, state.settings.login_rate_limit_window_seconds);
+        state.rate_limiter.record_failure(
+            &email_rl_key,
+            state.settings.login_rate_limit_window_seconds,
+        );
         return Err(ApiError::unauthorized("Invalid email or password"));
     }
 
     state.rate_limiter.clear(&rl_key);
+    state.rate_limiter.clear(&email_rl_key);
     let role = Role::parse(&role_str).map_err(|_| ApiError::internal("Invalid role in DB"))?;
     let now = now_iso();
 
@@ -492,20 +520,33 @@ pub async fn change_password(
     Json(req): Json<ChangePasswordRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     let auth_user: AuthUser = authenticate(&state, &headers)?;
-    let new_hash = hash_password(&req.new_password).map_err(ApiError::bad_request)?;
+    let current_hash: String = {
+        let conn = state.db.lock();
+        conn.query_row(
+            "SELECT password_hash FROM users WHERE id = ?1 AND org_id = ?2",
+            params![&auth_user.id, &auth_user.org_id],
+            |r| r.get(0),
+        )
+        .map_err(|e| ApiError::internal(format!("Failed reading current password: {e}")))?
+    };
+
+    let cur_pw = req.current_password.clone();
+    let cur_hash = current_hash.clone();
+    let cur_ok = tokio::task::spawn_blocking(move || verify_password(&cur_pw, &cur_hash))
+        .await
+        .map_err(|e| ApiError::internal(format!("Password verification task failed: {e}")))?;
+    if !cur_ok {
+        return Err(ApiError::bad_request("Current password is incorrect"));
+    }
+
+    let next_pw = req.new_password.clone();
+    let new_hash = tokio::task::spawn_blocking(move || hash_password(&next_pw))
+        .await
+        .map_err(|e| ApiError::internal(format!("Password hashing task failed: {e}")))?
+        .map_err(ApiError::bad_request)?;
 
     let user = {
         let conn = state.db.lock();
-        let current_hash: String = conn
-            .query_row(
-                "SELECT password_hash FROM users WHERE id = ?1 AND org_id = ?2",
-                params![&auth_user.id, &auth_user.org_id],
-                |r| r.get(0),
-            )
-            .map_err(|e| ApiError::internal(format!("Failed reading current password: {e}")))?;
-        if !verify_password(&req.current_password, &current_hash) {
-            return Err(ApiError::bad_request("Current password is incorrect"));
-        }
 
         let now = now_iso();
         conn.execute(
@@ -615,7 +656,11 @@ pub async fn create_user(
     if !email.contains('@') {
         return Err(ApiError::bad_request("Valid email is required"));
     }
-    let password_hash = hash_password(&req.password).map_err(ApiError::bad_request)?;
+    let raw_pw = req.password.clone();
+    let password_hash = tokio::task::spawn_blocking(move || hash_password(&raw_pw))
+        .await
+        .map_err(|e| ApiError::internal(format!("Password hashing task failed: {e}")))?
+        .map_err(ApiError::bad_request)?;
 
     let conn = state.db.lock();
     state

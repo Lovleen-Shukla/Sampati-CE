@@ -5,10 +5,7 @@ version: 0.3.0
 plugin_type: compliance
 runtime: yaml
 entrypoint: controls
-description: 'IT Act section 43A and SPDI Rules 2011 control pack for Sampati. Mapped to official sources, being strengthened through independent expert review. Sunset/transition: DPDP commencement expected to omit IT Act s.43A (13 May 2027);
-  verify before selling as current law. [Review-lessons update (27 Dec 2026)] Framework version: SPDI
-  Rules 2011; s.43A omission/sunset 13 May 2027 under DPDP s.44(2) - verify savings. Counts/legal status:
-  ../COUNTING_RULES.md; proposed/future never binding. Draft; attested != verified.'
+description: 'IT Act section 43A and SPDI Rules 2011 control pack for Sampati. Mapped to official sources, being strengthened through independent expert review.'
 author: VayuX Systems
 license: MIT
 framework: IT-SPDI

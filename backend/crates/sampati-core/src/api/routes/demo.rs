@@ -8,7 +8,7 @@ use crate::api::AppState;
 use crate::api::auth::{AuthUser, authenticate, require_min_role};
 use crate::api::demo::{ActiveDemo, DemoError, DemoManager};
 use crate::api::error::ApiError;
-use crate::api::routes::auth_users::query_user_out;
+use crate::api::routes::auth_users::{query_user_out, verify_bootstrap_token};
 use crate::core::audit::append_audit_event;
 use crate::core::demo::{DEMO_EDITOR_EMAIL, DEMO_VIEWER_EMAIL};
 use crate::core::security::{Role, create_access_token};
@@ -130,6 +130,9 @@ pub async fn start(
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let who = caller(manager.primary(), &headers)?;
+    if who.is_none() {
+        verify_bootstrap_token(&headers)?;
+    }
     let existed = manager.summary().is_some();
     if !existed {
         // Building the workspace writes to disk; a viewer may only enter one that exists.
@@ -154,6 +157,9 @@ pub async fn reset(
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let who = caller(manager.primary(), &headers)?;
+    if who.is_none() {
+        verify_bootstrap_token(&headers)?;
+    }
     require_editor(&who)?;
     manager.available()?;
     manager.throttle()?;
@@ -172,6 +178,9 @@ pub async fn remove(
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let who = caller(manager.primary(), &headers)?;
+    if who.is_none() {
+        verify_bootstrap_token(&headers)?;
+    }
     require_editor(&who)?;
     manager.available()?;
     manager.throttle()?;

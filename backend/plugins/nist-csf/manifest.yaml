@@ -5,11 +5,7 @@ version: 0.4.0
 plugin_type: compliance
 runtime: yaml
 entrypoint: controls
-description: '106 controls: all CSF 2.0 subcategories (22 categories, 6 functions), ID-verified, paraphrased.
-  Applicability/threshold labelling added. for expert review; CSF is voluntary, NIST does not certify.
-  [Review-lessons update (27 Dec 2026)] Framework version: Pack base 2.0; re-verify current edition before
-  sale (checked 27 Dec 2026). Counts/legal status: see ../README.md; proposed/future never binding.
-  Draft; attested != verified.'
+description: '106 controls: all CSF 2.0 subcategories (22 categories, 6 functions), ID-verified, paraphrased with applicability/threshold labels; being strengthened through independent expert review (CSF is voluntary; NIST does not certify).'
 author: VayuX Systems
 license: MIT
 framework: NIST CSF

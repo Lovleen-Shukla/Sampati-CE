@@ -5,11 +5,7 @@ version: 0.4.0
 plugin_type: compliance
 runtime: yaml
 entrypoint: controls
-description: '1:1 paraphrased enumeration of every ASD Essential Eight Maturity Model (Nov 2023) Appendix
-  A ML1 (48), Appendix B ML2 (107) and Appendix C ML3 (149) requirement row: 304 requirement-instances.
-  Draft, expert-review-needed, not legal advice. Repeated rows across levels are intentional: each level
-  is assessed as a package. [Review-lessons update (27 Dec 2026)] Framework version: ASD Essential Eight
-  Maturity Model (Nov 2023); ML1 48 + ML2 107 + ML3 149 = 304 instances, 152 unique titles. Counts/legal status: see ../README.md; proposed/future never binding. Draft; attested != verified.'
+description: '1:1 paraphrased enumeration of every ASD Essential Eight Maturity Model (Nov 2023) Appendix A ML1 (48), Appendix B ML2 (107) and Appendix C ML3 (149) requirement row: 304 requirement-instances. Draft, expert-review-needed, not legal advice. Repeated rows across levels are intentional: each level is assessed as a package.'
 author: VayuX Systems
 license: MIT
 framework: Essential Eight

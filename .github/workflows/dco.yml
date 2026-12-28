@@ -1,10 +1,16 @@
-# SPDX-License-Identifier: AGPL-3.0
+# SPDX-License-Identifier: AGPL-3.0-or-later
 name: DCO Check
 
 on:
   push:
+    branches:
+      - Development
     tags:
       - "v*"
+  pull_request:
+    branches:
+      - Development
+      - main
   workflow_dispatch:
     inputs:
       base_ref:
@@ -27,11 +33,13 @@ jobs:
       - name: Check DCO sign-off
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE_REF="origin/${{ github.base_ref }}"
+            RANGE="origin/${{ github.base_ref }}..HEAD"
+          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            RANGE="${{ github.event.before }}..${{ github.sha }}"
           else
-            BASE_REF="${{ inputs.base_ref || 'origin/main' }}"
+            RANGE="HEAD~1..HEAD"
           fi
-          COMMITS=$(git log --no-merges --format="%H" "$BASE_REF..HEAD" 2>/dev/null || true)
+          COMMITS=$(git log --no-merges --format="%H" "$RANGE" 2>/dev/null || true)
           if [ -z "$COMMITS" ]; then
             COMMITS=$(git log -n 1 --format="%H")
           fi

@@ -461,6 +461,18 @@ pub async fn list_instances(
     Ok(Json(out))
 }
 
+const FIXED_SCHEDULE_CRON: &str = "0 */6 * * *";
+
+fn validate_schedule_cron(raw: Option<&str>) -> Result<Option<String>, ApiError> {
+    match raw.map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(v) if v == FIXED_SCHEDULE_CRON => Ok(Some(v.to_string())),
+        Some(other) => Err(ApiError::bad_request(format!(
+            "Unsupported schedule_cron '{other}'. Only '{FIXED_SCHEDULE_CRON}' (or null to disable automatic collection) is supported in this release."
+        ))),
+    }
+}
+
 pub async fn create_instance(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -541,10 +553,10 @@ pub async fn create_instance(
     let cfg_json = serde_json::to_string(&Value::Object(sanitized_config))
         .unwrap_or_else(|_| "{}".to_string());
     let refs_json = serde_json::to_string(&secret_refs).unwrap_or_else(|_| "{}".to_string());
-    let sched = req
-        .schedule_cron
-        .clone()
-        .or_else(|| Some(state.settings.default_schedule_cron.clone()));
+    let sched = match req.schedule_cron.as_deref() {
+        Some(v) => validate_schedule_cron(Some(v))?,
+        None => Some(FIXED_SCHEDULE_CRON.to_string()),
+    };
 
     conn.execute(
         "INSERT INTO plugin_instances (id, org_id, entity_id, plugin_id, plugin_version, display_name, config, secret_refs, schedule_cron, status, last_error, last_health_check_at, last_collected_at, enabled, created_at, updated_at)
@@ -624,7 +636,7 @@ pub async fn update_instance(
     };
 
     let next_cron = match req.schedule_cron {
-        Some(opt) => opt,
+        Some(opt) => validate_schedule_cron(opt.as_deref())?,
         None => existing.schedule_cron,
     };
     let next_enabled = req.enabled.unwrap_or(existing.enabled);

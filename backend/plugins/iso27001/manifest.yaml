@@ -5,13 +5,7 @@ version: 0.5.0
 plugin_type: compliance
 runtime: yaml
 entrypoint: controls
-description: '129 controls: 93 Annex A + 26 prior Clauses 4-10 + 10 added sub-requirement splits (7.5.1-7.5.3,
-  9.2.1-9.2.2, 9.3.1-9.3.3) and Amendment 1:2024 climate controls (4.1/4.2). Paraphrased titles/themes
-  only; licensed standard required. for expert review. Batch B gap-close: +8 paraphrased sub-requirement/theme
-  controls (129->137 total; theme controls are not framework denominator requirements where labelled).
-  [Review-lessons update (27 Dec 2026)] Framework version: ISO/IEC 27001:2022 + Amendment 1:2024; 93 Annex
-  A + 26 clause + 18 splits = 137 raw. Counts/legal status: see ../README.md; proposed/future never
-  binding. Draft; attested != verified.'
+description: '137 controls: 93 Annex A + 26 prior Clauses 4-10 + 10 added sub-requirement splits (7.5.1-7.5.3, 9.2.1-9.2.2, 9.3.1-9.3.3) + Amendment 1:2024 climate controls (4.1/4.2) + 8 sub-requirement/theme controls. Paraphrased titles/themes only; licensed standard required; mapped to official sources and being strengthened through independent expert review.'
 author: VayuX Systems
 license: MIT
 framework: ISO/IEC 27001

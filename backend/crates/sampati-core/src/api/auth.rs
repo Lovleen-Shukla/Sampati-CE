@@ -126,18 +126,78 @@ pub fn require_min_role(user: &AuthUser, required: Role) -> Result<(), ApiError>
     Ok(())
 }
 
-pub fn client_ip_from_headers(headers: &HeaderMap) -> String {
-    let trust_xff = std::env::var("SAMPATI_TRUSTED_PROXIES")
-        .map(|v| !v.trim().is_empty())
-        .unwrap_or(false);
-    if trust_xff
+fn parse_trusted_proxies(raw: &str) -> Vec<std::net::IpAddr> {
+    raw.split(',')
+        .filter_map(|entry| entry.trim().parse::<std::net::IpAddr>().ok())
+        .collect()
+}
+
+pub fn client_ip_from_request(
+    peer_ip: Option<std::net::IpAddr>,
+    headers: &HeaderMap,
+    trusted_proxies_raw: Option<&str>,
+) -> String {
+    let trusted = trusted_proxies_raw
+        .map(parse_trusted_proxies)
+        .unwrap_or_default();
+
+    if let Some(peer) = peer_ip
+        && trusted.contains(&peer)
         && let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok())
-        && let Some(first) = xff.split(',').next()
     {
-        let clean = first.trim();
-        if !clean.is_empty() {
-            return clean.to_string();
+        // Walk right-to-left skipping trusted proxy hops to prevent spoofed XFF prefixes.
+        let hops: Vec<std::net::IpAddr> = xff
+            .split(',')
+            .filter_map(|s| s.trim().parse::<std::net::IpAddr>().ok())
+            .collect();
+        if let Some(client) = hops.into_iter().rev().find(|ip| !trusted.contains(ip)) {
+            return client.to_string();
         }
     }
-    "127.0.0.1".to_string()
+
+    peer_ip
+        .map(|ip| ip.to_string())
+        .unwrap_or_else(|| "127.0.0.1".to_string())
+}
+
+pub fn client_ip_from_headers(headers: &HeaderMap) -> String {
+    let trusted_raw = std::env::var("SAMPATI_TRUSTED_PROXIES").ok();
+    client_ip_from_request(None, headers, trusted_raw.as_deref())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderValue;
+    use std::net::IpAddr;
+
+    #[test]
+    fn test_client_ip_ignores_spoofed_xff_from_untrusted_peer() {
+        let peer: IpAddr = "203.0.113.5".parse().unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert("x-forwarded-for", HeaderValue::from_static("198.51.100.1"));
+        assert_eq!(
+            client_ip_from_request(Some(peer), &headers, Some("10.0.0.1")),
+            "203.0.113.5"
+        );
+        // Wildcard or garbage in SAMPATI_TRUSTED_PROXIES fails closed.
+        assert_eq!(
+            client_ip_from_request(Some(peer), &headers, Some("*")),
+            "203.0.113.5"
+        );
+    }
+
+    #[test]
+    fn test_client_ip_trusted_proxy_uses_rightmost_untrusted_hop() {
+        let proxy: IpAddr = "10.0.0.1".parse().unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-forwarded-for",
+            HeaderValue::from_static("192.0.2.99, 198.51.100.42, 10.0.0.2"),
+        );
+        assert_eq!(
+            client_ip_from_request(Some(proxy), &headers, Some("10.0.0.1, 10.0.0.2")),
+            "198.51.100.42"
+        );
+    }
 }

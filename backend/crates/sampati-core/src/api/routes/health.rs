@@ -1,11 +1,13 @@
 use axum::Json;
 use axum::extract::State;
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::IntoResponse;
 use serde_json::{Value, json};
 
 use crate::api::AppState;
+use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
+use crate::core::security::Role;
 
 pub async fn healthz() -> Json<Value> {
     Json(json!({
@@ -26,14 +28,45 @@ pub async fn readyz(State(state): State<AppState>) -> Result<Json<Value>, ApiErr
     })))
 }
 
-pub async fn metrics(State(state): State<AppState>) -> impl IntoResponse {
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+pub async fn metrics(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, ApiError> {
+    let token_ok = std::env::var("SAMPATI_METRICS_TOKEN")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .is_some_and(|expected| {
+            headers
+                .get(header::AUTHORIZATION)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.strip_prefix("Bearer "))
+                .is_some_and(|provided| ct_eq(provided.trim().as_bytes(), expected.as_bytes()))
+        });
+
+    if !token_ok {
+        let user = authenticate(&state, &headers)?;
+        require_min_role(&user, Role::Admin)?;
+    }
+
     let body = state.metrics.render_prometheus();
-    (
+    Ok((
         StatusCode::OK,
         [(
             header::CONTENT_TYPE,
             "text/plain; version=0.0.4; charset=utf-8",
         )],
         body,
-    )
+    ))
 }
