@@ -232,10 +232,37 @@ pub async fn auth_status(
     })))
 }
 
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
 pub async fn bootstrap(
     State(state): State<AppState>,
+    req_headers: HeaderMap,
     Json(req): Json<BootstrapRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
+    if let Ok(expected) = std::env::var("SAMPATI_BOOTSTRAP_TOKEN") {
+        let expected = expected.trim();
+        if !expected.is_empty() {
+            let provided = req_headers
+                .get("x-bootstrap-token")
+                .and_then(|v| v.to_str().ok())
+                .map(str::trim)
+                .unwrap_or("");
+            if !constant_time_eq(expected.as_bytes(), provided.as_bytes()) {
+                return Err(ApiError::unauthorized(
+                    "Valid X-Bootstrap-Token header required for initial instance bootstrap",
+                ));
+            }
+        }
+    }
     let user = {
         let conn = state.db.lock();
         match bootstrap_admin_in_db(
