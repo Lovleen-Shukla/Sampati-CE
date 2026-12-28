@@ -33,6 +33,26 @@ pub struct Settings {
     pub scheduler_enabled: bool,
     pub marketplace_enabled: bool,
     pub marketplace_index_url: String,
+    /// Whether the demo workspace can be started on this instance.
+    pub demo_mode_enabled: bool,
+    /// Directory holding the demo workspace (its own database, blobs and packs).
+    pub demo_dir: PathBuf,
+    /// True only for the settings of the demo workspace itself. Never read from the environment.
+    pub demo_workspace: bool,
+}
+
+/// The demo workspace lives next to the primary database unless told otherwise, so it ends up on
+/// the same volume and is never inside the primary database file.
+fn default_demo_dir(database_path: &std::path::Path, storage_dir: &std::path::Path) -> PathBuf {
+    let anchor = if database_path.as_os_str() == ":memory:" {
+        storage_dir
+    } else {
+        database_path
+    };
+    match anchor.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.join("demo-workspace"),
+        _ => PathBuf::from("demo-workspace"),
+    }
 }
 
 fn env_or(key: &str, default: &str) -> String {
@@ -115,12 +135,21 @@ impl Settings {
             .map(ToString::to_string)
             .collect();
 
+        let database_path = PathBuf::from(env_or("SAMPATI_DATABASE_PATH", "./data/sampati.db"));
+        let storage_dir = PathBuf::from(env_or("SAMPATI_STORAGE_DIR", "./data/evidence_blobs"));
+        let demo_dir = std::env::var("SAMPATI_DEMO_DIR")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| default_demo_dir(&database_path, &storage_dir));
+
         Ok(Self {
             env,
             log_level: env_or("SAMPATI_LOG_LEVEL", "info"),
             bind_addr: env_or("SAMPATI_BIND_ADDR", "0.0.0.0:8000"),
-            database_path: PathBuf::from(env_or("SAMPATI_DATABASE_PATH", "./data/sampati.db")),
-            storage_dir: PathBuf::from(env_or("SAMPATI_STORAGE_DIR", "./data/evidence_blobs")),
+            database_path,
+            storage_dir,
             plugins_dir: PathBuf::from(env_or("SAMPATI_PLUGINS_DIR", "./plugins")),
             encryption_keys,
             jwt_secret,
@@ -166,6 +195,9 @@ impl Settings {
                 "SAMPATI_MARKETPLACE_INDEX_URL",
                 "https://raw.githubusercontent.com/VayuX-Systems/sampati-plugin-sdk/main/marketplace/registry.json",
             ),
+            demo_mode_enabled: env_bool("SAMPATI_DEMO_MODE_ENABLED", true),
+            demo_dir,
+            demo_workspace: false,
         })
     }
 
@@ -202,6 +234,9 @@ impl Settings {
                 "file://{}",
                 temp_dir.join("marketplace/registry.json").display()
             ),
+            demo_mode_enabled: true,
+            demo_dir: temp_dir.join("demo-workspace"),
+            demo_workspace: false,
         }
     }
 }

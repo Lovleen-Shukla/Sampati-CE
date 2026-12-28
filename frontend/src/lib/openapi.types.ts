@@ -23,6 +23,33 @@ export interface AuthStatus {
   bootstrapped: boolean;
   edition: string;
   capabilities?: Record<string, unknown>;
+  workspace?: "primary" | "demo";
+  demo_available?: boolean;
+}
+
+export interface DemoSeedSummary {
+  seeded_at: string;
+  packs: number;
+  controls: number;
+  evidence_records: number;
+  manual_uploads: number;
+  findings_pass: number;
+  findings_fail: number;
+  findings_partial: number;
+  findings_unknown: number;
+}
+
+export interface DemoStatus {
+  enabled: boolean;
+  active: boolean;
+  summary?: DemoSeedSummary | null;
+}
+
+export interface DemoSession {
+  access_token: string;
+  token_type: string;
+  user: User;
+  summary: DemoSeedSummary;
 }
 
 export interface LoginResponse {

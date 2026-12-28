@@ -94,7 +94,17 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "demo_available": {
+            "type": "boolean"
+          },
           "edition": {
+            "type": "string"
+          },
+          "workspace": {
+            "enum": [
+              "primary",
+              "demo"
+            ],
             "type": "string"
           }
         },
@@ -186,6 +196,97 @@
           "citations",
           "remediation",
           "owner_role_hint"
+        ],
+        "type": "object"
+      },
+      "DemoSeedSummary": {
+        "properties": {
+          "controls": {
+            "type": "integer"
+          },
+          "evidence_records": {
+            "type": "integer"
+          },
+          "findings_fail": {
+            "type": "integer"
+          },
+          "findings_partial": {
+            "type": "integer"
+          },
+          "findings_pass": {
+            "type": "integer"
+          },
+          "findings_unknown": {
+            "type": "integer"
+          },
+          "manual_uploads": {
+            "type": "integer"
+          },
+          "packs": {
+            "type": "integer"
+          },
+          "seeded_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seeded_at",
+          "packs",
+          "controls",
+          "evidence_records",
+          "manual_uploads",
+          "findings_pass",
+          "findings_fail",
+          "findings_partial",
+          "findings_unknown"
+        ],
+        "type": "object"
+      },
+      "DemoSession": {
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/DemoSeedSummary"
+          },
+          "token_type": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type",
+          "user",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "DemoStatus": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DemoSeedSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "active"
         ],
         "type": "object"
       },
@@ -1477,6 +1578,105 @@
           }
         },
         "summary": "Get control by ID"
+      }
+    },
+    "/v1/demo": {
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "Removed (or nothing to remove)"
+          },
+          "403": {
+            "description": "Editor role required"
+          },
+          "404": {
+            "description": "Demo mode disabled"
+          },
+          "409": {
+            "description": "SAMPATI_DEMO_DIR overlaps the primary workspace"
+          },
+          "429": {
+            "description": "Too many start, reset and remove calls"
+          }
+        },
+        "summary": "Delete the demo workspace and all of its data"
+      },
+      "get": {
+        "description": "The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with a demo session token to call any other endpoint against it.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoStatus"
+                }
+              }
+            },
+            "description": "Demo status"
+          },
+          "401": {
+            "description": "Sign-in required once the instance is set up"
+          }
+        },
+        "summary": "Whether a demo workspace exists and what it was seeded with"
+      }
+    },
+    "/v1/demo/reset": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoSession"
+                }
+              }
+            },
+            "description": "Session inside the demo workspace"
+          },
+          "403": {
+            "description": "Editor role required"
+          },
+          "404": {
+            "description": "Demo mode disabled"
+          },
+          "409": {
+            "description": "SAMPATI_DEMO_DIR overlaps the primary workspace"
+          },
+          "429": {
+            "description": "Too many start, reset and remove calls"
+          }
+        },
+        "summary": "Discard the demo workspace and seed a fresh one"
+      }
+    },
+    "/v1/demo/start": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoSession"
+                }
+              }
+            },
+            "description": "Session inside the demo workspace"
+          },
+          "403": {
+            "description": "Editor role required to create the workspace"
+          },
+          "404": {
+            "description": "Demo mode disabled"
+          },
+          "409": {
+            "description": "No YAML compliance pack installed to build sample data from, or SAMPATI_DEMO_DIR overlaps the primary workspace"
+          },
+          "429": {
+            "description": "Too many start, reset and remove calls"
+          }
+        },
+        "summary": "Enter the demo workspace, seeding it first if it does not exist"
       }
     },
     "/v1/evidence": {

@@ -387,7 +387,9 @@ fn schemas_identity_and_posture() -> Value {
             "properties": {
                 "bootstrapped": { "type": "boolean" },
                 "edition": { "type": "string" },
-                "capabilities": { "type": "object", "additionalProperties": true }
+                "capabilities": { "type": "object", "additionalProperties": true },
+                "workspace": { "type": "string", "enum": ["primary", "demo"] },
+                "demo_available": { "type": "boolean" }
             }
         },
         "User": {
@@ -741,16 +743,107 @@ fn schemas_exports_jobs_ai() -> Value {
     })
 }
 
+fn paths_demo() -> Value {
+    let session = json!({ "description": "Session inside the demo workspace", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DemoSession" } } } });
+    json!({
+        "/v1/demo": {
+            "get": {
+                "summary": "Whether a demo workspace exists and what it was seeded with",
+                "description": "The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with a demo session token to call any other endpoint against it.",
+                "responses": {
+                    "200": { "description": "Demo status", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DemoStatus" } } } },
+                    "401": { "description": "Sign-in required once the instance is set up" }
+                }
+            },
+            "delete": {
+                "summary": "Delete the demo workspace and all of its data",
+                "responses": {
+                    "200": { "description": "Removed (or nothing to remove)" },
+                    "403": { "description": "Editor role required" },
+                    "404": { "description": "Demo mode disabled" },
+                    "409": { "description": "SAMPATI_DEMO_DIR overlaps the primary workspace" },
+                    "429": { "description": "Too many start, reset and remove calls" }
+                }
+            }
+        },
+        "/v1/demo/start": {
+            "post": {
+                "summary": "Enter the demo workspace, seeding it first if it does not exist",
+                "responses": {
+                    "200": session,
+                    "403": { "description": "Editor role required to create the workspace" },
+                    "404": { "description": "Demo mode disabled" },
+                    "409": { "description": "No YAML compliance pack installed to build sample data from, or SAMPATI_DEMO_DIR overlaps the primary workspace" },
+                    "429": { "description": "Too many start, reset and remove calls" }
+                }
+            }
+        },
+        "/v1/demo/reset": {
+            "post": {
+                "summary": "Discard the demo workspace and seed a fresh one",
+                "responses": {
+                    "200": session,
+                    "403": { "description": "Editor role required" },
+                    "404": { "description": "Demo mode disabled" },
+                    "409": { "description": "SAMPATI_DEMO_DIR overlaps the primary workspace" },
+                    "429": { "description": "Too many start, reset and remove calls" }
+                }
+            }
+        }
+    })
+}
+
+fn schemas_demo() -> Value {
+    json!({
+        "DemoSeedSummary": {
+            "type": "object",
+            "required": ["seeded_at", "packs", "controls", "evidence_records", "manual_uploads", "findings_pass", "findings_fail", "findings_partial", "findings_unknown"],
+            "properties": {
+                "seeded_at": { "type": "string" },
+                "packs": { "type": "integer" },
+                "controls": { "type": "integer" },
+                "evidence_records": { "type": "integer" },
+                "manual_uploads": { "type": "integer" },
+                "findings_pass": { "type": "integer" },
+                "findings_fail": { "type": "integer" },
+                "findings_partial": { "type": "integer" },
+                "findings_unknown": { "type": "integer" }
+            }
+        },
+        "DemoStatus": {
+            "type": "object",
+            "required": ["enabled", "active"],
+            "properties": {
+                "enabled": { "type": "boolean" },
+                "active": { "type": "boolean" },
+                "summary": { "oneOf": [{ "$ref": "#/components/schemas/DemoSeedSummary" }, { "type": "null" }] }
+            }
+        },
+        "DemoSession": {
+            "type": "object",
+            "required": ["access_token", "token_type", "user", "summary"],
+            "properties": {
+                "access_token": { "type": "string" },
+                "token_type": { "type": "string" },
+                "user": { "$ref": "#/components/schemas/User" },
+                "summary": { "$ref": "#/components/schemas/DemoSeedSummary" }
+            }
+        }
+    })
+}
+
 pub fn generate_openapi_spec() -> Value {
     let mut paths = Map::new();
     insert_all(&mut paths, paths_health_and_auth());
     insert_all(&mut paths, paths_overview_and_plugins());
     insert_all(&mut paths, paths_evidence_findings_ai());
+    insert_all(&mut paths, paths_demo());
 
     let mut schemas = Map::new();
     insert_all(&mut schemas, schemas_identity_and_posture());
     insert_all(&mut schemas, schemas_plugins_and_findings());
     insert_all(&mut schemas, schemas_exports_jobs_ai());
+    insert_all(&mut schemas, schemas_demo());
 
     json!({
         "openapi": "3.1.0",

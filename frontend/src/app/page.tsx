@@ -25,7 +25,7 @@ import { useAuth } from "@/lib/auth-context";
 import type { Overview } from "@/lib/openapi.types";
 
 export default function OverviewPage() {
-  const { hasRole } = useAuth();
+  const { hasRole, demo } = useAuth();
   const [data, setData] = useState<Overview | null>(null);
   const [running, setRunning] = useState(false);
   const [trendRefresh, setTrendRefresh] = useState(0);
@@ -65,8 +65,9 @@ export default function OverviewPage() {
     ? Object.values(data.severity_counts).reduce((a, b) => a + b, 0)
     : 0;
 
+  // The demo workspace has no platform plugin on purpose; the setup checklist does not apply.
   const needsSetup =
-    data !== null && (data.total_controls === 0 || (data.plugin_counts.total || 0) === 0);
+    !demo && data !== null && (data.total_controls === 0 || (data.plugin_counts.total || 0) === 0);
 
   return (
     <AppShell>

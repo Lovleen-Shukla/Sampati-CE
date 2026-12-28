@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { DemoBanner, DemoGuide, ExploreDemoButton } from "@/components/DemoBanner";
 import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth-context";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
@@ -43,7 +44,7 @@ function initialsFrom(name: string): string {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, loading, logout } = useAuth();
+  const { user, loading, logout, demo } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileDrawerRef = useDialogFocus(mobileOpen, () => setMobileOpen(false));
 
@@ -82,6 +83,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="mt-1.5 inline-flex items-center gap-1 rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-saffron-300">
                 {t("brand.edition")}
               </div>
+              {demo && (
+                <div className="ml-1.5 mt-1.5 inline-flex items-center rounded bg-violet-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
+                  {t("demo.badge")}
+                </div>
+              )}
             </div>
           </Link>
           <button
@@ -150,13 +156,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </div>
+        <div className="mb-2 empty:hidden">
+          <ExploreDemoButton variant="dark" />
+        </div>
         <button
           type="button"
           onClick={logout}
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:border-saffron-400/50 hover:bg-white/10"
         >
           <LogOut className="h-3.5 w-3.5 text-saffron-300" aria-hidden="true" />
-          {t("nav.signOut")}
+          {demo ? t("demo.exit") : t("nav.signOut")}
         </button>
       </div>
     </div>
@@ -177,6 +186,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
           </div>
           <span className="font-bold tracking-tight">{t("brand.name")}</span>
+          {demo && (
+            <span className="rounded bg-violet-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
+              {t("demo.badge")}
+            </span>
+          )}
         </Link>
         <button
           type="button"
@@ -217,9 +231,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {sidebarContent}
       </aside>
 
-      <main id="main-content" className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
-        <div className="mx-auto max-w-6xl">{children}</div>
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <DemoBanner />
+        <main id="main-content" className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          <div className="mx-auto max-w-6xl">
+            {pathname === "/" && <DemoGuide />}
+            {children}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

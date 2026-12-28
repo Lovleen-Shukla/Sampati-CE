@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod demo;
 pub mod error;
 pub mod middleware;
 pub mod openapi;
@@ -10,6 +11,8 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, patch, post, put};
+
+use crate::api::demo::DemoManager;
 use tokio::sync::Notify;
 
 use crate::config::Settings;
@@ -114,7 +117,32 @@ pub fn build_router(state: AppState) -> Router {
 
 pub fn build_router_with_extension_routes(state: AppState, extra_routes: Router) -> Router {
     let body_limit = state.settings.max_upload_bytes.max(55 * 1024 * 1024);
+    let demo = DemoManager::new(state.clone());
 
+    let demo_routes = Router::new()
+        .route(
+            "/v1/demo",
+            get(routes::demo::status).delete(routes::demo::remove),
+        )
+        .route("/v1/demo/start", post(routes::demo::start))
+        .route("/v1/demo/reset", post(routes::demo::reset))
+        .with_state(demo.clone());
+
+    workspace_routes(state.clone())
+        .merge(demo_routes)
+        .merge(extra_routes)
+        .layer(DefaultBodyLimit::max(body_limit))
+        // Requests that ask for the demo workspace are answered by its own router and state.
+        .layer(from_fn_with_state(demo, demo::workspace_dispatch))
+        .layer(from_fn_with_state(
+            state,
+            middleware::security_and_cors_middleware,
+        ))
+}
+
+/// The API of one workspace, bound to that workspace's state. Used for the primary workspace
+/// and, with separate state, for the demo workspace.
+pub(crate) fn workspace_routes(state: AppState) -> Router {
     Router::new()
         // Health & Metrics
         .route("/healthz", get(routes::health::healthz))
@@ -252,13 +280,7 @@ pub fn build_router_with_extension_routes(state: AppState, extra_routes: Router)
             "/v1/ai/suggest-mappings",
             post(routes::ai::suggest_mappings_handler),
         )
-        .with_state(state.clone())
-        .merge(extra_routes)
-        .layer(DefaultBodyLimit::max(body_limit))
-        .layer(from_fn_with_state(
-            state,
-            middleware::security_and_cors_middleware,
-        ))
+        .with_state(state)
 }
 
 pub async fn serve_with_shutdown(

@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "./api-client";
 import type { Role, User } from "./openapi.types";
+import { enterDemo as storeDemoSession, isDemoMode, leaveDemo } from "./workspace";
 
 interface AuthContextValue {
   user: User | null;
@@ -12,6 +13,14 @@ interface AuthContextValue {
   refreshUser: () => Promise<void>;
   setSession: (token: string, user: User) => void;
   logout: () => Promise<void>;
+  /** True while the browser is looking at the demo workspace. */
+  demo: boolean;
+  /** Whether this instance offers a demo workspace at all. */
+  demoAvailable: boolean;
+  enterDemo: () => Promise<void>;
+  resetDemo: () => Promise<void>;
+  removeDemo: () => Promise<void>;
+  exitDemo: () => void;
 }
 
 const ROLE_RANK: Record<Role, number> = { viewer: 1, editor: 2, admin: 3 };
@@ -20,6 +29,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [demo, setDemo] = useState(false);
+  const [demoAvailable, setDemoAvailable] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -35,7 +46,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    setDemo(isDemoMode());
     refreshUser();
+    api
+      .authStatus()
+      .then((s) => setDemoAvailable(Boolean(s.demo_available) || s.workspace === "demo"))
+      .catch(() => setDemoAvailable(false));
   }, []);
 
   useEffect(() => {
@@ -51,7 +67,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(nextUser);
   };
 
+  // A full page load, so no screen keeps data from the other workspace in memory.
+  const reloadTo = (path: string) => {
+    if (typeof window !== "undefined") window.location.assign(path);
+  };
+
+  const enterDemo = async () => {
+    const session = await api.demoStart();
+    storeDemoSession(session.access_token);
+    reloadTo("/");
+  };
+
+  const resetDemo = async () => {
+    const session = await api.demoReset();
+    storeDemoSession(session.access_token);
+    reloadTo("/");
+  };
+
+  const exitDemo = () => {
+    leaveDemo();
+    reloadTo("/");
+  };
+
+  const removeDemo = async () => {
+    await api.demoRemove();
+    exitDemo();
+  };
+
   const logout = async () => {
+    if (isDemoMode()) {
+      // "Sign out" inside the demo leaves the demo; the real session is not touched.
+      exitDemo();
+      return;
+    }
     try {
       await api.logout();
     } catch {
@@ -70,7 +118,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, hasRole, refreshUser, setSession, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        hasRole,
+        refreshUser,
+        setSession,
+        logout,
+        demo,
+        demoAvailable,
+        enterDemo,
+        resetDemo,
+        removeDemo,
+        exitDemo,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -232,5 +232,28 @@
     "fail": "Fail",
     "partial": "Partial",
     "unknown": "Unknown"
+  },
+  "demo": {
+    "badge": "Demo",
+    "bannerTitle": "Demo workspace",
+    "bannerBody": "Everything here is fictional sample data for a made-up company. It is kept apart from your real workspace and can be removed at any time.",
+    "exit": "Exit demo",
+    "reset": "Reset demo data",
+    "remove": "Remove demo",
+    "confirmReset": "Reset the demo? Changes made in the demo workspace are discarded and the sample data is created again.",
+    "confirmRemove": "Remove the demo workspace and all of its sample data? Your real workspace is not affected.",
+    "explore": "Explore the demo",
+    "exploreHint": "Sample workspace with fictional data. Nothing is connected and no real data is used.",
+    "starting": "Preparing demo...",
+    "guideTitle": "Three things to look at",
+    "guideDismiss": "Hide guide",
+    "guidePostureTitle": "1. Posture",
+    "guidePostureBody": "The score and the per-framework bars on this page come from the sample evidence. Some of it is stale or missing on purpose, which shows up as Unknown.",
+    "guideFailingTitle": "2. A failing control",
+    "guideFailingBody": "Open a failing finding to see the rule that failed, the evidence behind it and the remediation.",
+    "guideFailingLink": "Show failing findings",
+    "guideExportTitle": "3. Evidence export",
+    "guideExportBody": "Download the findings with their evidence references as CSV or JSON. Files from the demo have DEMO in the name.",
+    "guideExportLink": "Open exports"
   }
 }

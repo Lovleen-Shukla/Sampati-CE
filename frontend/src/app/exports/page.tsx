@@ -7,6 +7,7 @@ import { CopyChip } from "@/components/CopyChip";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import type { Control, ExportRecord } from "@/lib/openapi.types";
+import { isDemoMode, labelledFileName, sessionHeaders } from "@/lib/workspace";
 
 export default function ExportsPage() {
   const [exportsList, setExportsList] = useState<ExportRecord[]>([]);
@@ -48,18 +49,19 @@ export default function ExportsPage() {
   const handleDownload = async (exp: ExportRecord) => {
     setError(null);
     try {
-      const token =
-        typeof window !== "undefined" ? window.localStorage.getItem("sampati_token") : null;
       const resp = await fetch(api.downloadExportUrl(exp.id), {
         credentials: "include",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        headers: sessionHeaders(),
       });
       if (!resp.ok) throw new Error(`Download failed (${resp.status})`);
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `sampati-export-${exp.id.slice(0, 8)}.${exp.format}`;
+      a.download = labelledFileName(
+        `sampati-export-${exp.id.slice(0, 8)}.${exp.format}`,
+        isDemoMode()
+      );
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {

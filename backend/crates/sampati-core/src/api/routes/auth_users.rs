@@ -105,7 +105,10 @@ fn build_session_cookie(state: &AppState, token: &str, max_age_secs: i64) -> Str
         .to_string()
 }
 
-fn query_user_out(conn: &rusqlite::Connection, user_id: &str) -> Result<UserOut, ApiError> {
+pub(crate) fn query_user_out(
+    conn: &rusqlite::Connection,
+    user_id: &str,
+) -> Result<UserOut, ApiError> {
     conn.query_row(
         "SELECT id, org_id, default_entity_id, email, full_name, role, is_active, last_login_at, created_at
          FROM users WHERE id = ?1",
@@ -222,6 +225,10 @@ pub async fn auth_status(
         "bootstrapped": count > 0,
         "edition": state.extensions.edition(),
         "capabilities": state.extensions.capabilities(),
+        "workspace": if state.settings.demo_workspace { "demo" } else { "primary" },
+        "demo_available": state.settings.demo_mode_enabled
+            && !state.settings.demo_workspace
+            && crate::core::demo::demo_dir_problem(&state.settings).is_none(),
     })))
 }
 
