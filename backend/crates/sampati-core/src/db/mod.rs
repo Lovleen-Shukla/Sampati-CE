@@ -45,9 +45,19 @@ impl Database {
              PRAGMA busy_timeout = 5000;",
         )
         .map_err(|e| format!("Failed configuring SQLite pragmas: {e}"))?;
+        let current: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(|e| format!("Failed reading SQLite user_version: {e}"))?;
+        if current > Self::CURRENT_SCHEMA_VERSION {
+            return Err(format!(
+                "Database schema version {current} is newer than supported version {}; refusing to downgrade.",
+                Self::CURRENT_SCHEMA_VERSION
+            ));
+        }
+
         conn.execute_batch(SCHEMA_SQL)
             .map_err(|e| format!("Failed initializing SQLite schema: {e}"))?;
-        Self::run_migrations(&conn)?;
+        Self::run_migrations(&conn, current)?;
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
         })
@@ -55,15 +65,24 @@ impl Database {
 
     pub const CURRENT_SCHEMA_VERSION: i64 = 1;
 
-    fn run_migrations(conn: &Connection) -> Result<(), String> {
-        let current: i64 = conn
-            .query_row("PRAGMA user_version", [], |row| row.get(0))
-            .map_err(|e| format!("Failed reading SQLite user_version: {e}"))?;
-
+    fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
-            Self::migrate_installed_plugins_columns(conn)?;
-            conn.execute_batch("PRAGMA user_version = 1;")
-                .map_err(|e| format!("Failed updating SQLite user_version to 1: {e}"))?;
+            conn.execute_batch("BEGIN IMMEDIATE;")
+                .map_err(|e| format!("Failed starting migration transaction: {e}"))?;
+            let res = Self::migrate_installed_plugins_columns(conn).and_then(|()| {
+                conn.execute_batch("PRAGMA user_version = 1;")
+                    .map_err(|e| format!("Failed updating SQLite user_version to 1: {e}"))
+            });
+            match res {
+                Ok(()) => {
+                    conn.execute_batch("COMMIT;")
+                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
+                }
+                Err(err) => {
+                    let _ = conn.execute_batch("ROLLBACK;");
+                    return Err(err);
+                }
+            }
         }
         Ok(())
     }
