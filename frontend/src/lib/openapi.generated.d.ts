@@ -1225,7 +1225,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Generate CSV or JSON compliance report with SHA-256 checksum */
+        /** Generate CSV, JSON, or PDF compliance report with SHA-256 checksum */
         post: {
             parameters: {
                 query?: never;
@@ -2948,7 +2948,7 @@ export interface components {
             created_at: string;
             created_by: string;
             /** @enum {string} */
-            format: "csv" | "json";
+            format: "csv" | "json" | "pdf";
             id: string;
             row_count: number;
             scope: Record<string, never>;

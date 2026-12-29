@@ -6,6 +6,7 @@ pub mod exporters;
 pub mod extensions;
 pub mod marketplace;
 pub mod normalizer;
+pub mod pdf_report;
 pub mod pipeline;
 pub mod plugin_installer;
 pub mod plugin_loader;

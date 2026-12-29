@@ -214,7 +214,11 @@
   },
   "exports": {
     "title": "Exports",
-    "subtitle": "Generate CSV and JSON compliance reports with embedded evidence references and SHA-256 checksums.",
+    "subtitle": "Generate audit-ready PDF, CSV, and JSON compliance reports with embedded evidence references and SHA-256 checksums.",
+    "quickExportTitle": "One-click audit report",
+    "quickExportSubtitle": "Select a compliance framework and download an audit-ready PDF or CSV snapshot immediately.",
+    "historyHeading": "Export history",
+    "generatePdf": "Export PDF",
     "generateCsv": "Export CSV",
     "generateJson": "Export JSON",
     "download": "Download"

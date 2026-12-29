@@ -331,10 +331,12 @@ export interface FindingDetail extends Finding {
   citations: Array<{ source: string; clause: string; excerpt?: string }>;
 }
 
+export type ExportFormat = "csv" | "json" | "pdf";
+
 export interface ExportRecord {
   id: string;
   scope: Record<string, unknown>;
-  format: "csv" | "json";
+  format: ExportFormat;
   status: string;
   created_by: string;
   checksum: string;

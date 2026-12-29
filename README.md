@@ -47,7 +47,7 @@ Taken from a fresh install with dummy data (no platform plugins connected yet, s
 
 | Repository | License | Purpose |
 |---|---|---|
-| **`Sampati-CE` (`sampati-ce`)** *(this repo)* | **`AGPL-3.0-or-later`** | Rust (`axum` + embedded SQLite + Tokio worker) core engine, `/v1` REST API, deterministic rule evaluator, Next.js 15 TypeScript dashboard, local RBAC auth (`admin`/`editor`/`viewer`), CSV/JSON exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
+| **`Sampati-CE` (`sampati-ce`)** *(this repo)* | **`AGPL-3.0-or-later`** | Rust (`axum` + embedded SQLite + Tokio worker) core engine, `/v1` REST API, deterministic rule evaluator, Next.js 15 TypeScript dashboard, local RBAC auth (`admin`/`editor`/`viewer`), PDF/CSV/JSON audit exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
 | [`sampati-plugin-sdk`](https://github.com/VayuX-Systems/sampati-plugin-sdk) | **MIT** | Dual SDK (`@sampati/sdk` TypeScript/Node + `sampati-sdk` Rust crate), frozen v1 JSON schemas (`manifest`, `evidence`, `control`, `plugin-protocol`, `marketplace-listing`), secret redaction & resilience utilities, CLI scaffolding, and the curated commit/SHA-256 verified Plugin Marketplace. |
 | `Sampati-EE` *(private repo)* | **PCL** | Multi-entity CA/CS console, scoped auditor portal, SAML/OIDC SSO, granular RBAC, signed evidence packs, and Helm charts extending CE via [`AppExtensionHooks`](backend/crates/sampati-core/src/core/extensions.rs). |
 
@@ -77,8 +77,14 @@ flowchart LR
 - **Observability (CE):** Request IDs, `/healthz` + `/readyz` health endpoints, and Prometheus `/metrics` (structured JSON log formatter and OTLP tracing export are planned).
 - **Applicability wizard:** A three-question page (**Which packs apply?**) that sorts the installed packs by how their declared scope fits your answers and shows the reasons. It is a starting point for scoping, not legal advice.
 - **Access control (CE):** Argon2id passwords, HS256 JWTs with `jti` revocation denylist, login rate limiting, CSRF `Origin` checks, and backend-enforced roles (`admin`, `editor`, `viewer`).
-- **Exports (CE):** Neutralized CSV (formula-injection safe) and JSON exports carrying `evidence_ids`, citations, and SHA-256 checksums.
+- **Exports (CE):** One-click framework-scoped **PDF**, neutralized **CSV** (formula-injection safe), and **JSON** compliance reports carrying resolved evidence references, SHA-256 content hashes, regulatory citations, and report-level SHA-256 checksums.
 - **Assistive AI (BYOK / Ollama):** Provider-agnostic adapter (`openai`, `anthropic`, `ollama`, or offline deterministic retrieval) with Verhoeff-checked Indian PII redaction (`GSTIN`, `PAN`, `AADHAAR`, `EMAIL`, `PHONE_IN`) before outbound prompts. AI never sets `pass` or `fail`.
+
+### Audit-Ready Exports (PDF / CSV / JSON)
+
+- **How to export:** Open **Exports** (`/exports`), pick a framework (or *All frameworks*) and optional status scope, and choose **Export PDF**, **Export CSV**, or **Export JSON** to generate and download immediately. Compact **PDF** and **CSV** quick-export actions are also available on each framework card on **Compliance Overview** (`/`). Every generated export is recorded in **Export history** with its scope, row count, SHA-256 checksum, and re-download action.
+- **PDF report contents:** Multi-page A4 report generated directly from the same compliance snapshot as CSV, containing organization/entity and framework metadata, an executive summary (posture score, pass/fail/partial/unknown counts, and severity breakdown), control assessment details (including unevaluated controls as `unknown`, owners, citations, and evidence references), a deduplicated evidence reference appendix (collected, manual, expired, and missing evidence with SHA-256 hashes), and a footer with the report ID and page numbers on every page.
+- **Known PDF limitations:** The pure-Rust PDF renderer uses standard PDF Type1 WinAnsi fonts with zero external font dependencies. Non-Latin characters unsupported by those fonts are normalized (currency/punctuation transliterated and unsupported glyphs marked as `?`) and flagged via a visible **Text Normalization Notice** in the PDF; export **CSV** or **JSON** to preserve original UTF-8 text. Extremely tall individual table rows exceeding a single A4 printable page height may clip at the bottom margin rather than splitting mid-row across pages.
 
 ---
 

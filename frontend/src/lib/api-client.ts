@@ -8,9 +8,11 @@ import type {
   DemoStatus,
   EvidenceRecord,
   ExplainFindingResponse,
+  ExportFormat,
   ExportRecord,
   Finding,
   FindingDetail,
+  FrameworkSummary,
   InstalledPluginRecord,
   JobRun,
   LoginResponse,
@@ -30,7 +32,14 @@ import type {
   WebhookEventType,
   WebhookSubscription,
 } from "./openapi.types";
-import { demoSessionEnded, isDemoMode, labelledFileName, leaveDemo, sessionHeaders } from "./workspace";
+import {
+  buildExportFallbackFilename,
+  resolveDownloadFilename,
+  runExportAndDownload,
+  type ExportAndDownloadOptions,
+  type ExportAndDownloadResult,
+} from "./export-utils";
+import { demoSessionEnded, isDemoMode, leaveDemo, sessionHeaders } from "./workspace";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
@@ -82,22 +91,48 @@ async function request<T>(path: string, init: RequestInit = {}, primary = false)
   return resp.json() as Promise<T>;
 }
 
-export async function downloadWithAuth(path: string, fallbackName: string): Promise<void> {
+export async function downloadWithAuth(path: string, fallbackName: string): Promise<string> {
   const resp = await fetch(`${API_BASE}${path}`, {
     credentials: "include",
     headers: sessionHeaders(),
   });
   if (!resp.ok) {
     dropEndedDemoSession(resp.status, false);
-    throw new ApiError(resp.status, `Download failed (${resp.status})`);
+    let detail = `Download failed (${resp.status})`;
+    try {
+      const data = await resp.json();
+      if (data?.detail) detail = String(data.detail);
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new ApiError(resp.status, detail);
   }
+  const filename = resolveDownloadFilename(
+    resp.headers.get("content-disposition"),
+    fallbackName,
+    isDemoMode()
+  );
   const blob = await resp.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = labelledFileName(fallbackName, isDemoMode());
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+  return filename;
+}
+
+export function exportAndDownload(
+  options: ExportAndDownloadOptions
+): Promise<ExportAndDownloadResult> {
+  return runExportAndDownload(options, {
+    createExport: api.createExport,
+    download: downloadWithAuth,
+  });
+}
+
+export function downloadExportRecord(exp: ExportRecord): Promise<string> {
+  return downloadWithAuth(`/v1/exports/${exp.id}/download`, buildExportFallbackFilename(exp));
 }
 
 export const api = {
@@ -187,6 +222,7 @@ export const api = {
     body: { role?: Role; is_active?: boolean; full_name?: string; new_password?: string }
   ) => request<User>(`/v1/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   overview: () => request<Overview>("/v1/overview"),
+  listFrameworks: () => request<FrameworkSummary[]>("/v1/frameworks"),
   postureHistory: (range: { from: string; to: string }) =>
     request<PostureHistory>(
       `/v1/posture/history?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
@@ -302,7 +338,7 @@ export const api = {
       method: "POST",
     }),
   listExports: () => request<ExportRecord[]>("/v1/exports"),
-  createExport: (format: "csv" | "json", framework?: string, status?: string) =>
+  createExport: (format: ExportFormat, framework?: string, status?: string) =>
     request<ExportRecord>("/v1/exports", {
       method: "POST",
       body: JSON.stringify({

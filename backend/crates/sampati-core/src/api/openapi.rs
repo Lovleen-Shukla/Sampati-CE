@@ -322,7 +322,7 @@ fn paths_evidence_findings_ai() -> Value {
                 "responses": { "200": { "description": "Exports", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ExportRecord" } } } } } }
             },
             "post": {
-                "summary": "Generate CSV or JSON compliance report with SHA-256 checksum",
+                "summary": "Generate CSV, JSON, or PDF compliance report with SHA-256 checksum",
                 "responses": { "201": { "description": "Created export", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ExportRecord" } } } } }
             }
         },
@@ -673,7 +673,7 @@ fn schemas_exports_jobs_ai() -> Value {
             "properties": {
                 "id": { "type": "string" },
                 "scope": { "type": "object" },
-                "format": { "type": "string", "enum": ["csv", "json"] },
+                "format": { "type": "string", "enum": ["csv", "json", "pdf"] },
                 "status": { "type": "string" },
                 "created_by": { "type": "string" },
                 "checksum": { "type": "string" },
