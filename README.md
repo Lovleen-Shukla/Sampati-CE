@@ -6,6 +6,7 @@
 [![Rust](https://img.shields.io/badge/Rust-core%20engine-orange.svg)](backend/)
 [![GitHub stars](https://img.shields.io/github/stars/VayuX-Systems/Sampati-CE?style=social)](https://github.com/VayuX-Systems/Sampati-CE/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/VayuX-Systems/Sampati-CE)](https://github.com/VayuX-Systems/Sampati-CE/issues)
+[![Setup manual](https://gitmanual.com/VayuX-Systems/Sampati-CE/badge.svg)](https://gitmanual.com/VayuX-Systems/Sampati-CE)
 
 **Sampati** is an open-source compliance tool by **VayuX Systems** — an India-first, local-first, open-core compliance automation platform (**`AGPL-3.0-or-later`**) built with **Rust + JavaScript/TypeScript** by [VayuX Systems LLP](https://vayuxsystems.com).
 
