@@ -580,7 +580,8 @@
           "format": {
             "enum": [
               "csv",
-              "json"
+              "json",
+              "pdf"
             ],
             "type": "string"
           },
@@ -2511,7 +2512,7 @@
             "description": "Created export"
           }
         },
-        "summary": "Generate CSV or JSON compliance report with SHA-256 checksum"
+        "summary": "Generate CSV, JSON, or PDF compliance report with SHA-256 checksum"
       }
     },
     "/v1/exports/{id}/download": {

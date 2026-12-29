@@ -1636,3 +1636,197 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
         .unwrap();
     assert_eq!(login_new.status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn test_pdf_csv_json_export_http_endpoints_and_checksums() {
+    let temp = tempfile::tempdir().unwrap();
+    let settings = Settings::for_test(temp.path());
+    let state = AppState::initialize(settings, None).unwrap();
+    let app = build_router(state.clone());
+
+    let boot = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/auth/bootstrap")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({
+                        "org_name": "Export Corp",
+                        "entity_name": "Export Entity",
+                        "industry": "FinTech",
+                        "admin_email": "admin@export.in",
+                        "admin_name": "Export Admin",
+                        "admin_password": "ExportPass#2026!Secure"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(boot.status(), StatusCode::CREATED);
+    let token = body_json(boot).await["access_token"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Seed one control directly so DPDP export has a control row
+    {
+        let conn = state.db.lock();
+        let now_s = chrono::Utc::now().to_rfc3339();
+        conn.execute(
+            "INSERT INTO controls (id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint, created_at, updated_at)
+             VALUES ('c-http-1', 'pack', 'DPDP-01', 'DPDP', '2023', 'Encryption enabled', 'desc', 'cat', 'high', '[]', 168, '{}', NULL, '[{\"source\":\"DPDP Act\",\"clause\":\"Sec 8(5)\"}]', 'Enable encryption', 'admin', ?1, ?1)",
+            [&now_s],
+        )
+        .unwrap();
+    }
+
+    // 1. PDF export
+    let create_pdf = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/exports")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({"format": "pdf", "framework": "DPDP"}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(create_pdf.status(), StatusCode::CREATED);
+    let pdf_meta = body_json(create_pdf).await;
+    assert_eq!(pdf_meta["format"], "pdf");
+    assert_eq!(pdf_meta["row_count"], 1);
+    let pdf_id = pdf_meta["id"].as_str().unwrap();
+    let pdf_checksum = pdf_meta["checksum"].as_str().unwrap();
+
+    let dl_pdf = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/v1/exports/{pdf_id}/download"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(dl_pdf.status(), StatusCode::OK);
+    assert_eq!(
+        dl_pdf.headers().get(header::CONTENT_TYPE).unwrap(),
+        "application/pdf"
+    );
+    assert_eq!(
+        dl_pdf
+            .headers()
+            .get(header::X_CONTENT_TYPE_OPTIONS)
+            .unwrap(),
+        "nosniff"
+    );
+    let disp = dl_pdf
+        .headers()
+        .get(header::CONTENT_DISPOSITION)
+        .unwrap()
+        .to_str()
+        .unwrap();
+    assert!(disp.starts_with("attachment; filename=\"sampati-DPDP-"));
+    assert!(disp.ends_with(".pdf\""));
+    assert_eq!(
+        dl_pdf
+            .headers()
+            .get("x-sampati-checksum-sha256")
+            .unwrap()
+            .to_str()
+            .unwrap(),
+        pdf_checksum
+    );
+
+    let pdf_bytes = to_bytes(dl_pdf.into_body(), 10 * 1024 * 1024)
+        .await
+        .unwrap();
+    assert!(pdf_bytes.starts_with(b"%PDF-1.4\n"));
+    assert!(pdf_bytes.ends_with(b"%%EOF\n"));
+    let mut hasher = Sha256::new();
+    hasher.update(&pdf_bytes);
+    assert_eq!(hex::encode(hasher.finalize()), pdf_checksum);
+
+    // 2. CSV & JSON exports remain unchanged and checksum-verified
+    for (fmt, expected_ct) in [
+        ("csv", "text/csv; charset=utf-8"),
+        ("json", "application/json; charset=utf-8"),
+    ] {
+        let create_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/exports")
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({"format": fmt, "framework": "DPDP"}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(create_resp.status(), StatusCode::CREATED);
+        let meta = body_json(create_resp).await;
+        let exp_id = meta["id"].as_str().unwrap();
+        let expected_chk = meta["checksum"].as_str().unwrap();
+
+        let dl = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/v1/exports/{exp_id}/download"))
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(dl.status(), StatusCode::OK);
+        assert_eq!(dl.headers().get(header::CONTENT_TYPE).unwrap(), expected_ct);
+        assert_eq!(
+            dl.headers()
+                .get("x-sampati-checksum-sha256")
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            expected_chk
+        );
+        let bytes = to_bytes(dl.into_body(), 10 * 1024 * 1024).await.unwrap();
+        let mut h = Sha256::new();
+        h.update(&bytes);
+        assert_eq!(hex::encode(h.finalize()), expected_chk);
+    }
+
+    // 3. Audit trail records export.create with format=pdf
+    let audit_resp = app
+        .oneshot(
+            Request::builder()
+                .uri("/v1/audit-events?action=export.create")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(audit_resp.status(), StatusCode::OK);
+    let events = body_json(audit_resp).await;
+    assert!(
+        events
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["metadata_json"]["format"] == "pdf")
+    );
+}

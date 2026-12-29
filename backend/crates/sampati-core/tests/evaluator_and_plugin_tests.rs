@@ -1,13 +1,20 @@
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::Path;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use chrono::{Duration, Utc};
+use flate2::read::ZlibDecoder;
 use sampati_core::contracts::{
     ControlDefinition, EvaluationStatus, LegalCitation, ManualEvidenceSpec, RuleClause, RuleEngine,
     RuleSpec, Severity,
 };
-use sampati_core::core::exporters::{generate_export, neutralize_csv_cell};
+use sampati_core::core::exporters::{
+    EvidenceReferenceKind, build_audit_report_data, generate_export, neutralize_csv_cell,
+};
 use sampati_core::core::extensions::NoopExtensionHooks;
+use sampati_core::core::pdf_report::{normalize_pdf_text, render_pdf_report};
 use sampati_core::core::pipeline::evaluate_controls_for_tenant;
 use sampati_core::core::plugin_loader::{
     PluginExecutor, SubprocessPluginExecutor, discover_plugins, reconcile_compliance_plugins,
@@ -15,6 +22,7 @@ use sampati_core::core::plugin_loader::{
 use sampati_core::core::rule_evaluator::evaluate_control;
 use sampati_core::db::{Database, EvidenceRow, ManualEvidenceRow, TenantScope, now_iso};
 use serde_json::json;
+use sha2::{Digest, Sha256};
 
 fn make_yaml_control(id: &str, requires: &str, all_of: Vec<RuleClause>) -> ControlDefinition {
     ControlDefinition {
@@ -589,4 +597,586 @@ fn test_csv_formula_injection_neutralization() {
     assert!(exp.content.contains("'=HYPERLINK"));
     assert!(exp.content.contains("'+formula"));
     assert_eq!(exp.row_count, 1);
+}
+
+fn seed_export_fixture(conn: &rusqlite::Connection) -> (TenantScope, TenantScope) {
+    let now = Utc::now();
+    let now_s = now.to_rfc3339();
+    let past_s = (now - Duration::days(3)).to_rfc3339();
+    let future_s = (now + Duration::days(90)).to_rfc3339();
+
+    conn.execute(
+        "INSERT INTO organizations (id, name, slug, plan, edition, created_at, updated_at)
+         VALUES ('o1', 'Acme India Pvt Ltd', 'acme-in', 'community', 'ce', ?1, ?1)",
+        [&now_s],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO entities (id, org_id, name, slug, industry, country, created_at, updated_at)
+         VALUES ('e1', 'o1', 'Acme Bengaluru', 'acme-blr', 'FinTech', 'IN', ?1, ?1)",
+        [&now_s],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO organizations (id, name, slug, plan, edition, created_at, updated_at)
+         VALUES ('o2', 'Other Tenant Ltd', 'other-co', 'community', 'ce', ?1, ?1)",
+        [&now_s],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO entities (id, org_id, name, slug, industry, country, created_at, updated_at)
+         VALUES ('e2', 'o2', 'Other Entity', 'other-ent', 'SaaS', 'IN', ?1, ?1)",
+        [&now_s],
+    )
+    .unwrap();
+
+    conn.execute(
+        "INSERT INTO users (id, org_id, default_entity_id, email, full_name, password_hash, role, is_active, created_at, updated_at)
+         VALUES ('u1', 'o1', 'e1', 'priya@acme.in', 'Priya Nair', 'hash', 'admin', 1, ?1, ?1)",
+        [&now_s],
+    )
+    .unwrap();
+
+    // Controls: 3 in DPDP (2 evaluated, 1 unevaluated), 1 in ISO (must be excluded by DPDP filter)
+    let dpdp_cite =
+        json!([{"source": "DPDP Act 2023", "clause": "Section 8(5)", "excerpt": "Security safeguards"}])
+            .to_string();
+    let iso_cite = json!([{"source": "ISO 27001", "clause": "A.5.1"}]).to_string();
+    for (id, fw, ver, cid, title, sev, cites) in [
+        (
+            "c-dpdp-1",
+            "DPDP",
+            "2023",
+            "DPDP-01",
+            "MFA enforced",
+            "high",
+            dpdp_cite.as_str(),
+        ),
+        (
+            "c-dpdp-2",
+            "DPDP",
+            "2023",
+            "DPDP-02",
+            "Policy attested",
+            "medium",
+            dpdp_cite.as_str(),
+        ),
+        (
+            "c-dpdp-3",
+            "DPDP",
+            "2023",
+            "DPDP-03",
+            "Breach drill",
+            "low",
+            dpdp_cite.as_str(),
+        ),
+        (
+            "c-iso-1",
+            "ISO27001",
+            "2022",
+            "ISO-01",
+            "InfoSec policy",
+            "high",
+            iso_cite.as_str(),
+        ),
+    ] {
+        conn.execute(
+            "INSERT INTO controls (id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint, created_at, updated_at)
+             VALUES (?1, 'pack', ?4, ?2, ?3, ?5, 'desc', 'cat', ?6, '[]', 168, '{}', NULL, ?7, 'Fix it', 'admin', ?8, ?8)",
+            rusqlite::params![id, fw, ver, cid, title, sev, cites, &now_s],
+        )
+        .unwrap();
+    }
+
+    // Collected evidence in o1/e1 and o2/e2
+    conn.execute(
+        "INSERT INTO evidence (id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at, created_at)
+         VALUES ('ev-col-1', 'o1', 'e1', NULL, '1.0.0', 'platform.aws', 'aws.iam_mfa', 'arn:aws:iam::1:user/a', 'user-a', 'complete', NULL, '{}', '{}', 'hash-col-1', NULL, ?1, ?1)",
+        [&now_s],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO evidence (id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at, created_at)
+         VALUES ('ev-other-tenant', 'o2', 'e2', NULL, '1.0.0', 'platform.aws', 'aws.iam_mfa', 'arn:aws:iam::2:user/b', 'user-b', 'complete', NULL, '{}', '{}', 'hash-secret-o2', NULL, ?1, ?1)",
+        [&now_s],
+    )
+    .unwrap();
+
+    // Manual evidence: one valid, one expired
+    conn.execute(
+        "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
+         VALUES ('man-valid', 'o1', 'e1', 'DPDP-02', 'Security Policy 2026', 'docs/sec-2026.pdf', 'pdf', 'Approved', 'hash-man-valid', 'priya@acme.in', ?1, NULL, 'sec-2026.pdf', 'application/pdf', 1024, ?2)",
+        rusqlite::params![&future_s, &now_s],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
+         VALUES ('man-expired', 'o1', 'e1', 'DPDP-02', 'Old Policy 2024', 'docs/sec-2024.pdf', 'pdf', 'Expired', 'hash-man-expired', 'priya@acme.in', ?1, NULL, 'sec-2024.pdf', 'application/pdf', 512, ?2)",
+        rusqlite::params![&past_s, &now_s],
+    )
+    .unwrap();
+
+    // Findings in o1/e1:
+    // DPDP-01 -> pass (collected ev-col-1 + missing ev-missing + cross-tenant ev-other-tenant)
+    // DPDP-02 -> fail (manual:man-valid + manual:man-expired + shared ev-col-1 to test deduplication)
+    // ISO-01  -> pass (different framework)
+    // Plus a finding in o2/e2 (different tenant)
+    conn.execute(
+        "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, created_at, updated_at)
+         VALUES ('f-dpdp-1', 'o1', 'e1', 'DPDP', '2023', 'DPDP-01', 'MFA enforced', 'high', 'arn:aws:iam::1:user/a', 'pass', 'All users have MFA', 'Keep MFA on', '[\"ev-col-1\",\"ev-missing\",\"ev-other-tenant\"]', '{}', 'u1', 'Verified', ?1, ?1, ?1, ?1)",
+        [&now_s],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, created_at, updated_at)
+         VALUES ('f-dpdp-2', 'o1', 'e1', 'DPDP', '2023', 'DPDP-02', 'Policy attested', 'medium', 'org:e1', 'fail', 'Renewal overdue', 'Renew policy', '[\"manual:man-valid\",\"manual:man-expired\",\"ev-col-1\"]', '{}', NULL, '', ?1, ?1, ?1, ?1)",
+        [&now_s],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, created_at, updated_at)
+         VALUES ('f-iso-1', 'o1', 'e1', 'ISO27001', '2022', 'ISO-01', 'InfoSec policy', 'high', 'org:e1', 'pass', 'Policy valid', 'Maintain', '[]', '{}', NULL, '', ?1, ?1, ?1, ?1)",
+        [&now_s],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, created_at, updated_at)
+         VALUES ('f-o2-1', 'o2', 'e2', 'DPDP', '2023', 'DPDP-01', 'MFA enforced', 'high', 'arn:aws:iam::2:user/b', 'pass', 'Other tenant', 'None', '[\"ev-other-tenant\"]', '{}', NULL, '', ?1, ?1, ?1, ?1)",
+        [&now_s],
+    )
+    .unwrap();
+
+    (
+        TenantScope {
+            org_id: "o1".to_string(),
+            entity_id: "e1".to_string(),
+        },
+        TenantScope {
+            org_id: "o2".to_string(),
+            entity_id: "e2".to_string(),
+        },
+    )
+}
+
+#[test]
+fn test_audit_report_data_assembly_and_evidence_resolution() {
+    let db = Database::open_in_memory().unwrap();
+    let conn = db.lock();
+    let (scope_o1, _scope_o2) = seed_export_fixture(&conn);
+
+    let report =
+        build_audit_report_data(&conn, &scope_o1, "priya@acme.in", Some("DPDP"), None).unwrap();
+
+    // Metadata & framework summary
+    assert_eq!(report.metadata.organization_name, "Acme India Pvt Ltd");
+    assert_eq!(report.metadata.entity_name, "Acme Bengaluru");
+    assert_eq!(report.metadata.framework.as_deref(), Some("DPDP"));
+    assert_eq!(report.metadata.framework_version.as_deref(), Some("2023"));
+    assert_eq!(report.framework_summaries.len(), 1);
+    assert_eq!(report.total_controls, 3);
+    assert_eq!(report.passing_controls, 1);
+    assert_eq!(report.framework_summaries[0].fail_count, 1);
+    assert_eq!(report.framework_summaries[0].unknown_count, 1);
+
+    // Framework & tenant isolation: 2 evaluated DPDP findings + 1 unevaluated DPDP-03 = 3 rows
+    assert_eq!(report.rows.len(), 3);
+    assert!(report.rows.iter().all(|r| r.finding.framework == "DPDP"));
+    assert!(report.rows.iter().all(|r| r.finding.org_id == "o1"));
+
+    // Owner, citations, collected + missing + cross-tenant evidence
+    let row1 = report
+        .rows
+        .iter()
+        .find(|r| r.finding.control_id == "DPDP-01")
+        .unwrap();
+    assert!(!row1.is_unevaluated);
+    assert_eq!(row1.owner_name.as_deref(), Some("Priya Nair"));
+    assert_eq!(row1.citations.len(), 1);
+    assert_eq!(row1.citations[0].source, "DPDP Act 2023");
+    assert_eq!(row1.citations[0].clause, "Section 8(5)");
+    assert_eq!(row1.evidence_references.len(), 3);
+    assert_eq!(
+        row1.evidence_references[0].kind,
+        EvidenceReferenceKind::Collected
+    );
+    assert_eq!(
+        row1.evidence_references[0].content_hash.as_deref(),
+        Some("hash-col-1")
+    );
+    assert_eq!(row1.evidence_references[0].source, "platform.aws");
+    assert_eq!(
+        row1.evidence_references[1].kind,
+        EvidenceReferenceKind::Unresolved
+    );
+    assert_eq!(row1.evidence_references[1].reference_id, "ev-missing");
+    // Cross-tenant evidence ID must NOT resolve across org/entity boundary
+    assert_eq!(
+        row1.evidence_references[2].kind,
+        EvidenceReferenceKind::Unresolved
+    );
+    assert_eq!(row1.evidence_references[2].content_hash, None);
+
+    // Manual evidence (valid + expired)
+    let row2 = report
+        .rows
+        .iter()
+        .find(|r| r.finding.control_id == "DPDP-02")
+        .unwrap();
+    let valid_man = row2
+        .evidence_references
+        .iter()
+        .find(|e| e.reference_id == "manual:man-valid")
+        .unwrap();
+    assert_eq!(valid_man.kind, EvidenceReferenceKind::Manual);
+    assert!(!valid_man.expired);
+    assert_eq!(valid_man.collection_status, "valid");
+    assert_eq!(valid_man.content_hash.as_deref(), Some("hash-man-valid"));
+    assert_eq!(valid_man.source, "docs/sec-2026.pdf");
+
+    let exp_man = row2
+        .evidence_references
+        .iter()
+        .find(|e| e.reference_id == "manual:man-expired")
+        .unwrap();
+    assert_eq!(exp_man.kind, EvidenceReferenceKind::Manual);
+    assert!(exp_man.expired);
+    assert_eq!(exp_man.collection_status, "expired");
+    assert_eq!(exp_man.content_hash.as_deref(), Some("hash-man-expired"));
+
+    // Unevaluated control synthesized as unknown
+    let row3 = report
+        .rows
+        .iter()
+        .find(|r| r.finding.control_id == "DPDP-03")
+        .unwrap();
+    assert!(row3.is_unevaluated);
+    assert_eq!(row3.finding.status, "unknown");
+    assert!(row3.evidence_references.is_empty());
+
+    // Deduplicated evidence appendix: ev-col-1 referenced twice appears once (5 unique refs total)
+    assert_eq!(report.evidence_appendix.len(), 5);
+    assert_eq!(
+        report
+            .evidence_appendix
+            .iter()
+            .filter(|e| e.reference_id == "ev-col-1")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn test_audit_report_status_filtering_and_unevaluated_controls() {
+    let db = Database::open_in_memory().unwrap();
+    let conn = db.lock();
+    let (scope_o1, _) = seed_export_fixture(&conn);
+
+    // Filtering by pass excludes unevaluated controls
+    let pass_report = build_audit_report_data(
+        &conn,
+        &scope_o1,
+        "priya@acme.in",
+        Some("DPDP"),
+        Some("pass"),
+    )
+    .unwrap();
+    assert_eq!(pass_report.rows.len(), 1);
+    assert_eq!(pass_report.rows[0].finding.control_id, "DPDP-01");
+    assert!(!pass_report.rows[0].is_unevaluated);
+
+    // Filtering by fail excludes unevaluated controls
+    let fail_report = build_audit_report_data(
+        &conn,
+        &scope_o1,
+        "priya@acme.in",
+        Some("DPDP"),
+        Some("fail"),
+    )
+    .unwrap();
+    assert_eq!(fail_report.rows.len(), 1);
+    assert_eq!(fail_report.rows[0].finding.control_id, "DPDP-02");
+
+    // Filtering by unknown includes ONLY unevaluated DPDP-03 (not pass DPDP-01 or fail DPDP-02)
+    let unk_report = build_audit_report_data(
+        &conn,
+        &scope_o1,
+        "priya@acme.in",
+        Some("DPDP"),
+        Some("unknown"),
+    )
+    .unwrap();
+    assert_eq!(unk_report.rows.len(), 1);
+    assert_eq!(unk_report.rows[0].finding.control_id, "DPDP-03");
+    assert!(unk_report.rows[0].is_unevaluated);
+
+    // Export row_count matches filtered rows
+    let exp_pass = generate_export(
+        &conn,
+        &scope_o1,
+        "priya@acme.in",
+        "csv",
+        Some("DPDP"),
+        Some("pass"),
+    )
+    .unwrap();
+    assert_eq!(exp_pass.row_count, 1);
+
+    let exp_all =
+        generate_export(&conn, &scope_o1, "priya@acme.in", "csv", Some("DPDP"), None).unwrap();
+    assert_eq!(exp_all.row_count, 3);
+
+    // JSON export preserves backward compatibility: evaluated findings only (no synthesized rows)
+    let exp_json = generate_export(
+        &conn,
+        &scope_o1,
+        "priya@acme.in",
+        "json",
+        Some("DPDP"),
+        None,
+    )
+    .unwrap();
+    assert_eq!(exp_json.row_count, 2);
+    let parsed: serde_json::Value = serde_json::from_str(&exp_json.content).unwrap();
+    assert_eq!(parsed["count"], 2);
+    assert_eq!(parsed["findings"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn test_enriched_csv_columns_and_formula_neutralization_on_new_fields() {
+    let db = Database::open_in_memory().unwrap();
+    let conn = db.lock();
+    let (scope_o1, _) = seed_export_fixture(&conn);
+
+    // Inject formula-like strings into user full_name and control citation
+    conn.execute(
+        "UPDATE users SET full_name = '=HYPERLINK(\"http://evil\")' WHERE id = 'u1'",
+        [],
+    )
+    .unwrap();
+    let evil_cite = json!([{"source": "@EVIL_SOURCE", "clause": "Sec 1"}]).to_string();
+    conn.execute(
+        "UPDATE controls SET citations = ?1 WHERE control_id = 'DPDP-01'",
+        [&evil_cite],
+    )
+    .unwrap();
+
+    let exp =
+        generate_export(&conn, &scope_o1, "priya@acme.in", "csv", Some("DPDP"), None).unwrap();
+    assert_eq!(exp.row_count, 3);
+
+    let mut rdr = csv::Reader::from_reader(exp.content.as_bytes());
+    let headers: Vec<String> = rdr.headers().unwrap().iter().map(str::to_string).collect();
+    assert_eq!(
+        headers,
+        vec![
+            "finding_id",
+            "framework",
+            "framework_version",
+            "control_id",
+            "control_title",
+            "severity",
+            "resource_id",
+            "status",
+            "reason",
+            "remediation",
+            "owner_user_id",
+            "triage_note",
+            "first_seen",
+            "last_seen",
+            "evidence_ids",
+            "owner_name",
+            "citations",
+            "evidence_hashes",
+            "evidence_refs",
+        ]
+    );
+
+    let records: Vec<csv::StringRecord> = rdr.records().map(|r| r.unwrap()).collect();
+    assert_eq!(records.len() as i64, exp.row_count);
+
+    let dpdp1 = records.iter().find(|r| &r[3] == "DPDP-01").unwrap();
+    // Newly added columns must be formula-neutralized and contain resolved hashes/refs
+    assert!(dpdp1[15].starts_with("'=HYPERLINK"));
+    assert!(dpdp1[16].starts_with("'@EVIL_SOURCE"));
+    assert!(dpdp1[17].contains("ev-col-1=hash-col-1"));
+    assert!(dpdp1[17].contains("ev-missing=missing"));
+    assert!(dpdp1[18].contains("collected:aws.iam_mfa"));
+    assert!(dpdp1[18].contains("ev-missing (unresolved:missing)"));
+
+    let dpdp2 = records.iter().find(|r| &r[3] == "DPDP-02").unwrap();
+    assert!(dpdp2[17].contains("manual:man-valid=hash-man-valid"));
+    assert!(dpdp2[17].contains("manual:man-expired=hash-man-expired"));
+    assert!(dpdp2[18].contains("status=expired"));
+}
+
+fn extract_pdf_stream_text(pdf_bytes: &[u8]) -> String {
+    let mut out = String::new();
+    let mut pos = 0usize;
+    let start_marker = b"stream\n";
+    let end_marker = b"\nendstream";
+    while let Some(s_rel) = pdf_bytes[pos..]
+        .windows(start_marker.len())
+        .position(|w| w == start_marker)
+    {
+        let stream_start = pos + s_rel + start_marker.len();
+        if let Some(e_rel) = pdf_bytes[stream_start..]
+            .windows(end_marker.len())
+            .position(|w| w == end_marker)
+        {
+            let compressed = &pdf_bytes[stream_start..stream_start + e_rel];
+            let mut decoder = ZlibDecoder::new(compressed);
+            let mut text = String::new();
+            if decoder.read_to_string(&mut text).is_ok() {
+                out.push_str(&text);
+                out.push('\n');
+            }
+            pos = stream_start + e_rel + end_marker.len();
+        } else {
+            break;
+        }
+    }
+    out
+}
+
+#[test]
+fn test_pdf_generation_structure_multipage_wrapping_and_evidence() {
+    let db = Database::open_in_memory().unwrap();
+    let conn = db.lock();
+    let (scope_o1, _) = seed_export_fixture(&conn);
+    let now_s = Utc::now().to_rfc3339();
+
+    // Add 24 extra controls with long wrapping descriptions/remediations to force multi-page layout
+    for i in 4..=27 {
+        let cid = format!("DPDP-{i:02}");
+        let long_rem = format!(
+            "Implement deterministic control safeguard {i} across every production cluster, verify encryption at rest and in transit, and retain immutable audit artifacts for 365 days."
+        );
+        conn.execute(
+            "INSERT INTO controls (id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint, created_at, updated_at)
+             VALUES (?1, 'pack', ?2, 'DPDP', '2023', ?3, 'desc', 'cat', 'medium', '[]', 168, '{}', NULL, '[{\"source\":\"DPDP Act 2023\",\"clause\":\"Sec 8\"}]', ?4, 'admin', ?5, ?5)",
+            rusqlite::params![format!("c-dpdp-{i}"), cid, format!("Safeguard control {i} with extended title text"), long_rem, &now_s],
+        )
+        .unwrap();
+    }
+
+    let report =
+        build_audit_report_data(&conn, &scope_o1, "priya@acme.in", Some("DPDP"), None).unwrap();
+    let rendered = render_pdf_report(&report, "report-test-123456").unwrap();
+
+    assert!(rendered.bytes.starts_with(b"%PDF-1.4\n"));
+    assert!(rendered.bytes.ends_with(b"%%EOF\n"));
+    assert!(rendered.page_count >= 2, "expected multi-page PDF");
+    assert_eq!(rendered.normalized_char_count, 0);
+
+    let raw_pdf = String::from_utf8_lossy(&rendered.bytes);
+    assert!(raw_pdf.contains(&format!("/Count {}", rendered.page_count)));
+    assert!(raw_pdf.contains("xref\n"));
+    assert!(raw_pdf.contains("trailer\n"));
+
+    let stream_text = extract_pdf_stream_text(&rendered.bytes);
+    assert!(stream_text.contains("Compliance Audit Report"));
+    assert!(stream_text.contains("Acme India Pvt Ltd"));
+    assert!(stream_text.contains("DPDP v2023"));
+    assert!(stream_text.contains("Executive Summary"));
+    assert!(stream_text.contains("Control Assessment Details"));
+    assert!(stream_text.contains("Evidence Reference Appendix"));
+    assert!(stream_text.contains("DPDP-01"));
+    assert!(stream_text.contains("DPDP-27"));
+    assert!(stream_text.contains("hash-col-1"));
+    assert!(stream_text.contains("manual:man-expired"));
+    assert!(stream_text.contains("ev-missing"));
+    assert!(stream_text.contains(&format!("Page 1 of {}", rendered.page_count)));
+    assert!(stream_text.contains(&format!(
+        "Page {} of {}",
+        rendered.page_count, rendered.page_count
+    )));
+    // Repeating table header must appear more than once across continuation pages
+    assert!(stream_text.matches("Control / Status").count() >= 2);
+}
+
+#[test]
+fn test_pdf_unicode_normalization_and_visible_notice() {
+    let (norm, count) = normalize_pdf_text("₹500 — “सुरक्षा” → ok…");
+    assert!(count > 0);
+    assert!(norm.contains("INR 500"));
+    assert!(norm.contains("- \""));
+    assert!(norm.contains("-> ok..."));
+    // Unsupported Devanagari characters are visibly marked with '?' rather than silently dropped
+    assert!(norm.contains("??????"));
+
+    let db = Database::open_in_memory().unwrap();
+    let conn = db.lock();
+    let (scope_o1, _) = seed_export_fixture(&conn);
+
+    conn.execute(
+        "UPDATE organizations SET name = 'सुरक्षा भारत — ₹100' WHERE id = 'o1'",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE findings SET triage_note = '“Verified” → ok' WHERE id = 'f-dpdp-1'",
+        [],
+    )
+    .unwrap();
+
+    let report =
+        build_audit_report_data(&conn, &scope_o1, "priya@acme.in", Some("DPDP"), None).unwrap();
+    // Original UTF-8 is preserved in AuditReportData
+    assert_eq!(report.metadata.organization_name, "सुरक्षा भारत — ₹100");
+
+    // CSV preserves original UTF-8 text
+    let csv_exp =
+        generate_export(&conn, &scope_o1, "priya@acme.in", "csv", Some("DPDP"), None).unwrap();
+    assert!(csv_exp.content.contains("“Verified” → ok"));
+
+    // PDF normalizes unsupported glyphs and renders a visible normalization notice
+    let rendered = render_pdf_report(&report, "report-unicode-1").unwrap();
+    assert!(rendered.normalized_char_count > 0);
+    let stream_text = extract_pdf_stream_text(&rendered.bytes);
+    assert!(stream_text.contains("Text Normalization Notice:"));
+    assert!(stream_text.contains("INR 100"));
+}
+
+#[test]
+fn test_pdf_export_storage_checksum_isolation_and_empty_scope() {
+    let db = Database::open_in_memory().unwrap();
+    let conn = db.lock();
+    let (scope_o1, _) = seed_export_fixture(&conn);
+
+    let exp =
+        generate_export(&conn, &scope_o1, "priya@acme.in", "pdf", Some("DPDP"), None).unwrap();
+    assert_eq!(exp.format, "pdf");
+    assert_eq!(exp.row_count, 3);
+
+    // Base64 storage decodes to raw PDF matching stored SHA-256 checksum
+    let decoded = BASE64_STANDARD.decode(&exp.content).unwrap();
+    assert!(decoded.starts_with(b"%PDF-1.4\n"));
+    assert!(decoded.ends_with(b"%%EOF\n"));
+    let mut hasher = Sha256::new();
+    hasher.update(&decoded);
+    assert_eq!(hex::encode(hasher.finalize()), exp.checksum);
+
+    // Framework & tenant isolation inside PDF text
+    let stream_text = extract_pdf_stream_text(&decoded);
+    assert!(stream_text.contains("DPDP-01"));
+    assert!(!stream_text.contains("ISO-01"));
+    assert!(!stream_text.contains("hash-secret-o2"));
+
+    // Empty scope produces a valid PDF with row_count == 0
+    let empty_exp = generate_export(
+        &conn,
+        &scope_o1,
+        "priya@acme.in",
+        "pdf",
+        Some("DPDP"),
+        Some("partial"),
+    )
+    .unwrap();
+    assert_eq!(empty_exp.row_count, 0);
+    let empty_decoded = BASE64_STANDARD.decode(&empty_exp.content).unwrap();
+    assert!(empty_decoded.starts_with(b"%PDF-1.4\n"));
+    let empty_text = extract_pdf_stream_text(&empty_decoded);
+    assert!(
+        empty_text.contains("No assessment rows match the selected framework or status scope.")
+    );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -8,8 +8,11 @@ import {
   ArrowRight,
   ArrowUpRight,
   CheckCircle2,
+  FileSpreadsheet,
+  FileText,
   HelpCircle,
   Layers,
+  Loader2,
   PlugZap,
   RefreshCw,
   Rocket,
@@ -20,7 +23,7 @@ import { AppShell } from "@/components/AppShell";
 import { PostureRing } from "@/components/PostureRing";
 import { PostureTrend } from "@/components/PostureTrend";
 import { t } from "@/i18n";
-import { api } from "@/lib/api-client";
+import { api, exportAndDownload } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import type { Overview } from "@/lib/openapi.types";
 
@@ -29,7 +32,10 @@ export default function OverviewPage() {
   const [data, setData] = useState<Overview | null>(null);
   const [running, setRunning] = useState(false);
   const [trendRefresh, setTrendRefresh] = useState(0);
+  const [exportingKey, setExportingKey] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const exportInFlightRef = useRef(false);
 
   const load = async () => {
     try {
@@ -55,6 +61,26 @@ export default function OverviewPage() {
       setError(err instanceof Error ? err.message : "Evaluation failed");
     } finally {
       setRunning(false);
+    }
+  };
+
+  const handleFrameworkExport = async (framework: string, format: "pdf" | "csv") => {
+    if (exportInFlightRef.current) return;
+    exportInFlightRef.current = true;
+    const key = `${framework}:${format}`;
+    setExportingKey(key);
+    setError(null);
+    setExportNotice(null);
+    try {
+      const { record, filename } = await exportAndDownload({ format, framework });
+      setExportNotice(
+        `Downloaded ${filename} (${record.row_count} ${record.row_count === 1 ? "row" : "rows"} · SHA-256: ${record.checksum.slice(0, 12)}...)`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Failed to export ${framework} ${format.toUpperCase()}`);
+    } finally {
+      exportInFlightRef.current = false;
+      setExportingKey(null);
     }
   };
 
@@ -99,6 +125,17 @@ export default function OverviewPage() {
           </button>
         )}
       </div>
+
+      {exportNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          <span>{exportNotice}</span>
+        </div>
+      )}
 
       {error && (
         <div
@@ -350,23 +387,57 @@ export default function OverviewPage() {
                           )}
                         </div>
 
-                        <div className="mt-2.5 flex flex-wrap gap-3 text-xs font-medium">
-                          <span className="inline-flex items-center gap-1.5 text-emerald-700">
-                            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                            Pass: <strong className="tabular-nums">{fw.pass_count}</strong>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 text-rose-700">
-                            <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
-                            Fail: <strong className="tabular-nums">{fw.fail_count}</strong>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 text-amber-700">
-                            <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
-                            Partial: <strong className="tabular-nums">{fw.partial_count}</strong>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 text-slate-600">
-                            <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
-                            Unknown: <strong className="tabular-nums">{fw.unknown_count}</strong>
-                          </span>
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
+                          <div className="flex flex-wrap gap-3">
+                            <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                              <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                              Pass: <strong className="tabular-nums">{fw.pass_count}</strong>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-rose-700">
+                              <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
+                              Fail: <strong className="tabular-nums">{fw.fail_count}</strong>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-amber-700">
+                              <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
+                              Partial: <strong className="tabular-nums">{fw.partial_count}</strong>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-slate-600">
+                              <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
+                              Unknown: <strong className="tabular-nums">{fw.unknown_count}</strong>
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={exportingKey !== null}
+                              aria-busy={exportingKey === `${fw.framework}:pdf`}
+                              aria-label={`Export ${fw.framework} audit report as PDF`}
+                              onClick={() => handleFrameworkExport(fw.framework, "pdf")}
+                              className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2 py-1 text-[11px] font-semibold text-navy-700 transition hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-1 disabled:opacity-60"
+                            >
+                              {exportingKey === `${fw.framework}:pdf` ? (
+                                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <FileText className="h-3 w-3 text-rose-600" aria-hidden="true" />
+                              )}
+                              PDF
+                            </button>
+                            <button
+                              type="button"
+                              disabled={exportingKey !== null}
+                              aria-busy={exportingKey === `${fw.framework}:csv`}
+                              aria-label={`Export ${fw.framework} audit report as CSV`}
+                              onClick={() => handleFrameworkExport(fw.framework, "csv")}
+                              className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2 py-1 text-[11px] font-semibold text-navy-700 transition hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-1 disabled:opacity-60"
+                            >
+                              {exportingKey === `${fw.framework}:csv` ? (
+                                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <FileSpreadsheet className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+                              )}
+                              CSV
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
