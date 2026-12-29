@@ -66,7 +66,8 @@ function PluginsPageInner() {
   const [loadErrors, setLoadErrors] = useState<Array<Record<string, string>>>([]);
   const [instances, setInstances] = useState<PluginInstance[]>([]);
   const [jobs, setJobs] = useState<JobRun[]>([]);
-  const [catalogFilter, setCatalogFilter] = useState<"all" | "platform" | "compliance">("all");
+  const [activeTab, setActiveTab] = useState<"platform" | "compliance">("platform");
+  const catalogFilter = activeTab;
   const [marketplace, setMarketplace] = useState<MarketplaceFetchResponse | null>(null);
   const [mktLoading, setMktLoading] = useState(false);
   const [mktFilter, setMktFilter] = useState<
@@ -501,15 +502,14 @@ function PluginsPageInner() {
   });
 
   const visibleCatalog = catalog.filter(
-    (p) => catalogFilter === "all" || p.plugin_type === catalogFilter
+    (p) => p.plugin_type === catalogFilter
   );
 
   const visibleMarketplace = (marketplace?.plugins ?? []).filter((item) => {
     const activeVer = pickMarketplaceVersion(item);
     const isReviewed = isReleaseReviewed(item, activeVer ?? null);
     const isRevoked = activeVer?.verification.status === "revoked";
-    if (mktFilter === "platform" && item.plugin_type !== "platform") return false;
-    if (mktFilter === "compliance" && item.plugin_type !== "compliance") return false;
+    if (item.plugin_type !== activeTab) return false;
     if (mktFilter === "verified" && !isReviewed) return false;
     if (mktFilter === "unverified" && (isReviewed || isRevoked)) return false;
     const q = mktSearch.trim().toLowerCase();
@@ -561,6 +561,15 @@ function PluginsPageInner() {
             </button>
           </div>
         )}
+      </div>
+
+      <div className="mt-6 flex gap-2" role="tablist" aria-label="Plugin type">
+        {([["platform", "Platform Plugins", "Connect systems and collect evidence"], ["compliance", "Compliance Controls", "Framework control packs"]] as const).map(([id, label, hint]) => (
+          <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => setActiveTab(id)} className={`rounded-2xl border px-4 py-3 text-left transition ${activeTab === id ? "border-navy-600 bg-navy-600 text-white" : "border-slate-200 bg-white text-navy-900 hover:border-navy-200"}`}>
+            <span className="block text-sm font-bold">{label}</span>
+            <span className={`block text-xs ${activeTab === id ? "text-navy-100" : "text-slate-500"}`}>{hint}</span>
+          </button>
+        ))}
       </div>
 
       {loadErrors.length > 0 && (
@@ -792,34 +801,13 @@ function PluginsPageInner() {
             </span>
           </div>
 
-          <div
-            role="group"
-            aria-label="Filter installed plugins by type"
-            className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs"
-          >
-            {(["all", "platform", "compliance"] as const).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                aria-pressed={catalogFilter === kind}
-                onClick={() => setCatalogFilter(kind)}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold capitalize transition ${
-                  catalogFilter === kind
-                    ? "bg-navy-600 text-white"
-                    : "text-slate-600 hover:text-navy-900"
-                }`}
-              >
-                {kind}
-              </button>
-            ))}
-          </div>
         </div>
 
         {visibleCatalog.length === 0 ? (
           <div className="mt-3 flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600 shadow-card">
             <Archive className="h-8 w-8 text-slate-400" aria-hidden="true" />
             <p className="mt-2 max-w-md">
-              No {catalogFilter === "all" ? "" : `${catalogFilter} `}plugins installed yet. Use{" "}
+              No {catalogFilter} plugins installed yet. Use{" "}
               <strong>Install Plugin</strong> to upload a <code className="font-mono">.tar.gz</code>/
               <code className="font-mono">.zip</code> package or declarative YAML compliance pack — installed plugins persist across restarts until manually removed.
             </p>
@@ -1111,7 +1099,7 @@ function PluginsPageInner() {
               </a>
             </div>
           ) : (
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="mt-4 grid min-w-0 gap-4 md:grid-cols-2">
               {visibleMarketplace.map((item) => {
                 const verEntry = pickMarketplaceVersion(item);
                 const status = verEntry?.verification.status ?? "pending";
@@ -1124,7 +1112,7 @@ function PluginsPageInner() {
                 return (
                   <div
                     key={item.plugin_id}
-                    className={`flex flex-col rounded-2xl border p-4 transition hover:bg-white ${
+                    className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border p-4 transition hover:bg-white ${
                       isRevoked
                         ? "border-rose-300 bg-rose-50/40"
                         : isReviewed
@@ -1190,7 +1178,7 @@ function PluginsPageInner() {
                         </span>
                       ))}
                     </div>
-                    <p className="mt-2 flex-1 text-xs leading-relaxed text-slate-600">
+                    <p className="mt-2 min-w-0 flex-1 break-words text-xs leading-relaxed text-slate-600">
                       {item.description}
                     </p>
                     {!isReviewed && !isRevoked && (
@@ -1210,7 +1198,7 @@ function PluginsPageInner() {
                       </div>
                     )}
                     {verEntry && (
-                      <div className="mt-3 space-y-1 rounded-lg border border-slate-200/80 bg-white px-3 py-2 font-mono text-[11px] text-slate-600">
+                      <div className="mt-3 min-w-0 space-y-1 overflow-hidden rounded-lg border border-slate-200/80 bg-white px-3 py-2 font-mono text-[11px] text-slate-600">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           {isReviewed ? (
                             <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
@@ -1233,7 +1221,7 @@ function PluginsPageInner() {
                             {verEntry.commit_sha.slice(0, 12)}
                           </span>
                         </div>
-                        <div className="truncate text-[10px] text-slate-500">
+                        <div className="min-w-0 truncate text-[10px] text-slate-500">
                           SHA-256: {verEntry.artifact_sha256}
                         </div>
                       </div>
