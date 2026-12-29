@@ -48,7 +48,7 @@ Taken from a fresh install with dummy data (no platform plugins connected yet, s
 
 | Repository | License | Purpose |
 |---|---|---|
-| **`Sampati-CE` (`sampati-ce`)** *(this repo)* | **`AGPL-3.0-or-later`** | Rust (`axum` + embedded SQLite + Tokio worker) core engine, `/v1` REST API, deterministic rule evaluator, Next.js 15 TypeScript dashboard, local RBAC auth (`admin`/`editor`/`viewer`), CSV/JSON exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
+| **`Sampati-CE` (`sampati-ce`)** *(this repo)* | **`AGPL-3.0-or-later`** | Rust (`axum` + embedded SQLite + Tokio worker) core engine, `/v1` REST API, deterministic rule evaluator, Next.js 15 TypeScript dashboard, local RBAC auth (`admin`/`editor`/`viewer`), PDF/CSV/JSON audit exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
 | [`sampati-plugin-sdk`](https://github.com/VayuX-Systems/sampati-plugin-sdk) | **MIT** | Dual SDK (`@sampati/sdk` TypeScript/Node + `sampati-sdk` Rust crate), frozen v1 JSON schemas (`manifest`, `evidence`, `control`, `plugin-protocol`, `marketplace-listing`), secret redaction & resilience utilities, CLI scaffolding, and the curated commit/SHA-256 verified Plugin Marketplace. |
 | `Sampati-EE` *(private repo)* | **PCL** | Multi-entity CA/CS console, scoped auditor portal, SAML/OIDC SSO, granular RBAC, signed evidence packs, and Helm charts extending CE via [`AppExtensionHooks`](backend/crates/sampati-core/src/core/extensions.rs). |
 
@@ -73,13 +73,19 @@ flowchart LR
 - **Subprocess JS/TS & Rust plugin host:** Platform and compliance plugins run as child processes (`env_clear()`, 30s timeout) over the frozen v1 stdin/stdout JSON protocol defined in [`VayuX-Systems/sampati-plugin-sdk`](https://github.com/VayuX-Systems/sampati-plugin-sdk). **Security note:** plugins currently run with the same OS user privileges as the server (no OS-level UID/filesystem/network sandbox yet) — only install plugins you trust as code.
 - **Deterministic rule evaluator:** Declarative YAML clauses (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `not_in`, `contains`, `not_contains`, `exists`, `not_exists`, `regex`) + subprocess `check_function` hooks + manual-evidence policy uploads. Missing, stale, `partial`, or `error` evidence **always** evaluates to `unknown` (never `pass`).
 - **Credential security:** AES-256-GCM envelope encryption via `KeyRing` in `encrypted_secrets`, zero-downtime key rotation (`sampati-ce rotate-encryption-keys`), and automatic secret redaction across evidence and audit logs.
-- **Dashboard ([`frontend/`](frontend/)):** Next.js 15 App Router, React 19, TypeScript, Tailwind CSS with VayuX tokens (`#1A3A6B`, `#F2A33A`, `Carlito`), dynamic plugin config forms rendered from manifests, and externalized i18n strings (`en.json` only; locale switcher planned).
+- **Dashboard ([`frontend/`](frontend/)):** Next.js 15 App Router, React 19, TypeScript, Tailwind CSS with VayuX tokens (`#1A3A6B`, `#F2A33A`, `Carlito`), dynamic plugin config forms rendered from manifests, and externalized i18n strings with locale plumbing (`frontend/src/i18n/`: cookie/Accept-Language resolution drives `<html lang>`, direction and Intl formatting; English UI today, translations welcome as reviewed `<locale>.json` catalogues with English fallback).
 - **Demo mode:** **Explore the demo** on the first-run screen (or in the sidebar once signed in) opens a separate sample workspace filled with fictional data, so you can see a posture, a failing control and an export before connecting anything. It is labelled on every page, kept in its own database, and can be reset or removed at any time.
 - **Observability (CE):** Request IDs, `/healthz` + `/readyz` health endpoints, and Prometheus `/metrics` (structured JSON log formatter and OTLP tracing export are planned).
 - **Applicability wizard:** A three-question page (**Which packs apply?**) that sorts the installed packs by how their declared scope fits your answers and shows the reasons. It is a starting point for scoping, not legal advice.
 - **Access control (CE):** Argon2id passwords, HS256 JWTs with `jti` revocation denylist, login rate limiting, CSRF `Origin` checks, and backend-enforced roles (`admin`, `editor`, `viewer`).
-- **Exports (CE):** Neutralized CSV (formula-injection safe) and JSON exports carrying `evidence_ids`, citations, and SHA-256 checksums.
+- **Exports (CE):** One-click framework-scoped **PDF**, neutralized **CSV** (formula-injection safe), and **JSON** compliance reports carrying resolved evidence references, SHA-256 content hashes, regulatory citations, and report-level SHA-256 checksums.
 - **Assistive AI (BYOK / Ollama):** Provider-agnostic adapter (`openai`, `anthropic`, `ollama`, or offline deterministic retrieval) with Verhoeff-checked Indian PII redaction (`GSTIN`, `PAN`, `AADHAAR`, `EMAIL`, `PHONE_IN`) before outbound prompts. AI never sets `pass` or `fail`.
+
+### Audit-Ready Exports (PDF / CSV / JSON)
+
+- **How to export:** Open **Exports** (`/exports`), pick a framework (or *All frameworks*) and optional status scope, and choose **Export PDF**, **Export CSV**, or **Export JSON** to generate and download immediately. Compact **PDF** and **CSV** quick-export actions are also available on each framework card on **Compliance Overview** (`/`). Every generated export is recorded in **Export history** with its scope, row count, SHA-256 checksum, and re-download action.
+- **PDF report contents:** Multi-page A4 report generated directly from the same compliance snapshot as CSV, containing organization/entity and framework metadata, an executive summary (posture score, pass/fail/partial/unknown counts, and severity breakdown), control assessment details (including unevaluated controls as `unknown`, owners, citations, and evidence references), a deduplicated evidence reference appendix (collected, manual, expired, and missing evidence with SHA-256 hashes), and a footer with the report ID and page numbers on every page.
+- **Known PDF limitations:** The pure-Rust PDF renderer uses standard PDF Type1 WinAnsi fonts with zero external font dependencies. Non-Latin characters unsupported by those fonts are normalized (currency/punctuation transliterated and unsupported glyphs marked as `?`) and flagged via a visible **Text Normalization Notice** in the PDF; export **CSV** or **JSON** to preserve original UTF-8 text. Extremely tall individual table rows exceeding a single A4 printable page height may clip at the bottom margin rather than splitting mid-row across pages.
 
 ---
 
@@ -141,13 +147,14 @@ With non-interactive parameters (or from a cloned repository):
 cp .env.example .env
 ```
 
-Edit `.env` and change these three lines (the placeholder secrets shipped in `.env.example` are rejected when `SAMPATI_ENV=production`):
+Edit `.env` and change these four lines (the placeholder secrets shipped in `.env.example` are rejected when `SAMPATI_ENV=production`):
 
 ```bash
 SAMPATI_ENV=production
 # Keep the "v1:" version prefix in front of the key:
 SAMPATI_ENCRYPTION_KEYS=v1:<output of: openssl rand -base64 32>
 SAMPATI_JWT_SECRET=<output of: openssl rand -base64 48>
+SAMPATI_API_KEY_DIGEST_SECRET=<output of: openssl rand -base64 48>
 ```
 
 If host port 8000 or 3000 is already in use, also add `SAMPATI_API_PORT=8001` and/or `SAMPATI_WEB_LISTEN=3001` to `.env`. Then build and start:
@@ -157,7 +164,7 @@ docker compose up --build -d
 docker compose ps          # core should be "healthy", frontend "Up"
 ```
 
-The first build compiles the Rust core engine and takes a few minutes; later starts are instant. Back up `.env` — losing `SAMPATI_ENCRYPTION_KEYS` makes stored plugin credentials unreadable.
+The first build compiles the Rust core engine and takes a few minutes; later starts are instant. Back up `.env` — losing `SAMPATI_ENCRYPTION_KEYS` makes stored plugin credentials unreadable, and losing `SAMPATI_API_KEY_DIGEST_SECRET` invalidates issued API keys.
 
 </details>
 
@@ -184,7 +191,7 @@ curl http://127.0.0.1:8000/healthz
 | `failed to authorize` / `DeadlineExceeded` while building | A transient registry (Docker Hub) timeout while fetching base images. Re-run the same command. |
 | Start again from an empty database | `docker compose down -v` removes the containers **and** the `sampati_data` / `sampati_plugins` volumes. This deletes all data. |
 
-> **Branching & Maintainer Release Note:** Active development commits land on the **`Development`** branch until ready for release, keeping `main` clean for one-command installs. CI test workflows ([`ci.yml`](.github/workflows/ci.yml), [`dco.yml`](.github/workflows/dco.yml)) run manually via **workflow_dispatch**, while [`docker.yml`](.github/workflows/docker.yml) builds multi-arch `ghcr.io` images natively (`linux/amd64` + `linux/arm64`) on release tags (`git tag v0.1.0 && git push origin v0.1.0`) or manual runs. After the very first push, set both GHCR packages (`sampati-ce` and `sampati-web`) to **Public** in GitHub package settings so pilot hosts can `docker pull` without credentials.
+> **Branching & Maintainer Release Note:** Active development commits land on the **`Development`** branch until ready for release, keeping `main` clean for one-command installs. CI test workflows ([`ci.yml`](.github/workflows/ci.yml), [`dco.yml`](.github/workflows/dco.yml)) run on pull requests and pushes to `Development`, while [`docker.yml`](.github/workflows/docker.yml) builds multi-arch `ghcr.io` images natively (`linux/amd64` + `linux/arm64`) on release tags (for example `git tag v0.1.2-beta`) or manual runs. After the very first push, set both GHCR packages (`sampati-ce` and `sampati-web`) to **Public** in GitHub package settings so pilot hosts can `docker pull` without credentials.
 
 ---
 
@@ -240,6 +247,7 @@ Or run `make check-all` from the repository root.
 - **[Engineering Handbook (`docs/handbook/`)](docs/handbook/README.md)** — Developer guides (`01`–`07`)
 - **[Architecture Decision Records (`docs/adr/`)](docs/adr/)** — `ADR-0001` through `ADR-0006`
 - **[OpenAPI 3.1 Spec (`docs/openapi.json`)](docs/openapi.json)** — Generated REST API contract
+- **[Pricing & CE vs EE (`docs/pricing.md`)](docs/pricing.md)** — Transparent pricing and edition comparison
 - **[Threat Model (`docs/threat-model.md`)](docs/threat-model.md)** — Security mitigations & local-first invariants
 - **[Contributing (`CONTRIBUTING.md`)](CONTRIBUTING.md) & [CLA (`CONTRIBUTOR_LICENSE_AGREEMENT.md`)](CONTRIBUTOR_LICENSE_AGREEMENT.md)** — DCO + one-way CLA (zero licensing rights granted to contributors)
 

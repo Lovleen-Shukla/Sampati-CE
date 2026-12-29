@@ -14,6 +14,7 @@ use sampati_core::core::demo::{
 };
 use sampati_core::core::extensions::AppExtensionHooks;
 use sampati_core::core::plugin_loader::discover_plugins;
+use sampati_core::core::security::hash_password;
 use sampati_core::db::FindingRow;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -482,7 +483,12 @@ async fn after_setup_the_demo_needs_a_signed_in_user_and_nobody_is_admin_in_it()
         })),
     )
     .await;
-    assert_eq!(code, StatusCode::CREATED);
+    assert_eq!(code, StatusCode::PAYMENT_REQUIRED);
+    {
+        let conn = inst.state.db.lock();
+        let hash = hash_password("StrongViewerPassword123!").unwrap();
+        conn.execute("INSERT INTO users (id, org_id, default_entity_id, email, full_name, password_hash, role, is_active, created_at, updated_at) SELECT 'viewer-id', org_id, default_entity_id, 'viewer@example.com', 'Real Viewer', ?1, 'viewer', 1, created_at, updated_at FROM users WHERE email='admin@example.com'", rusqlite::params![hash]).unwrap();
+    }
     let (_, login, _) = send(
         app,
         "POST",
@@ -812,6 +818,7 @@ async fn the_demo_has_its_own_keys_and_never_calls_the_primary_extension_hooks()
             .all(|d| !d.contains(key.as_str()))
     }));
     assert_ne!(demo.jwt_secret, settings.jwt_secret);
+    assert_ne!(demo.api_key_digest_secret, settings.api_key_digest_secret);
     assert_eq!(demo.max_upload_bytes, DEMO_MAX_UPLOAD_BYTES);
 
     let hooks = Arc::new(CountingHooks::default());

@@ -21,7 +21,8 @@
 | `SAMPATI_DEMO_DIR` | `demo-workspace/` next to the database | Where the demo workspace keeps its database, blobs and pack copies. In Docker this is `/app/data/demo-workspace`, inside the data volume. It must be a directory of its own: if it is the same as, contains or sits inside the primary database, evidence or plugins location, demo mode stays off and nothing is created or deleted there. |
 | `SAMPATI_ENCRYPTION_KEYS` | Ephemeral in dev | Comma-separated `version:key` entries for AES-256-GCM `KeyRing` (required in prod). |
 | `SAMPATI_JWT_SECRET` | Ephemeral in dev | HS256 signing key (`>=32` chars required in prod). |
-| `SAMPATI_CORS_ORIGINS` | `http://localhost:3000` | Allowlisted CORS and CSRF `Origin` values. |
+| `SAMPATI_API_KEY_DIGEST_SECRET` | Ephemeral in dev | Independent API-key digest key (`>=32` chars required in prod). Keep it stable to preserve issued API keys. |
+| `SAMPATI_CORS_ORIGINS` | `http://localhost:3000` | Allowlisted CORS and CSRF `Origin` values, comma-separated. Explicit origins only: a `*` entry is not honoured, because credentialed CORS must never reflect arbitrary origins. |
 | `SAMPATI_SCHEDULER_ENABLED` | `true` | Enables 6-hourly UTC cron dispatch in Tokio worker. |
 | `SAMPATI_AI_PROVIDER` | `none` | `none`, `openai`, `anthropic`, or `ollama`. |
 
@@ -49,7 +50,7 @@ Frontend API requests use same-origin `/v1/*` proxied at runtime ([`frontend/src
 ```bash
 # Quick manual local Docker build
 cp .env.example .env
-# Set SAMPATI_ENV=production and populate SAMPATI_ENCRYPTION_KEYS (keep the "v1:" prefix) & SAMPATI_JWT_SECRET
+# Set SAMPATI_ENV=production and populate SAMPATI_ENCRYPTION_KEYS (keep the "v1:" prefix), SAMPATI_JWT_SECRET and SAMPATI_API_KEY_DIGEST_SECRET
 docker compose up --build -d
 ```
 

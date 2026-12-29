@@ -1,5 +1,79 @@
 {
   "components": {
+    "responses": {
+      "BadRequest": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "detail"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "description": "Invalid request"
+      },
+      "Forbidden": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "detail"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "description": "Insufficient scope"
+      },
+      "NotFound": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "detail"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "description": "Resource not found"
+      },
+      "Unauthorized": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "detail"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "description": "Authentication required or invalid"
+      }
+    },
     "schemas": {
       "AIStatus": {
         "properties": {
@@ -41,6 +115,52 @@
           "enabled",
           "assistive_only",
           "local_model_supported"
+        ],
+        "type": "object"
+      },
+      "ApiKeyMetadata": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revoked_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scopes": {
+            "items": {
+              "enum": [
+                "controls:read",
+                "findings:read",
+                "evidence:read",
+                "posture:read"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "expires_at",
+          "revoked_at",
+          "created_at"
         ],
         "type": "object"
       },
@@ -198,6 +318,42 @@
           "owner_role_hint"
         ],
         "type": "object"
+      },
+      "CreatedApiKey": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ApiKeyMetadata"
+          },
+          {
+            "properties": {
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "CreatedWebhook": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WebhookSubscription"
+          },
+          {
+            "properties": {
+              "signing_secret": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "signing_secret"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "DemoSeedSummary": {
         "properties": {
@@ -424,7 +580,8 @@
           "format": {
             "enum": [
               "csv",
-              "json"
+              "json",
+              "pdf"
             ],
             "type": "string"
           },
@@ -825,6 +982,60 @@
         ],
         "type": "object"
       },
+      "NewApiKey": {
+        "properties": {
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "enum": [
+                "controls:read",
+                "findings:read",
+                "evidence:read",
+                "posture:read"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "scopes"
+        ],
+        "type": "object"
+      },
+      "NewWebhook": {
+        "properties": {
+          "destination_url": {
+            "format": "uri",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "enum": [
+                "finding.created",
+                "evidence.collected",
+                "posture.changed"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "destination_url",
+          "events"
+        ],
+        "type": "object"
+      },
       "OverallPosturePoint": {
         "properties": {
           "control_count": {
@@ -1199,6 +1410,236 @@
         ],
         "type": "object"
       },
+      "PublicControl": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "control_id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "framework": {
+            "type": "string"
+          },
+          "framework_version": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "remediation": {
+            "type": "string"
+          },
+          "requires": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "control_id",
+          "framework",
+          "framework_version",
+          "title",
+          "description",
+          "category",
+          "severity",
+          "requires",
+          "citations",
+          "remediation"
+        ],
+        "type": "object"
+      },
+      "PublicEvidence": {
+        "properties": {
+          "collected_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "collection_status": {
+            "type": "string"
+          },
+          "content_hash": {
+            "type": "string"
+          },
+          "evidence_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "string"
+          },
+          "resource_name": {
+            "type": "string"
+          },
+          "source_plugin_id": {
+            "type": "string"
+          },
+          "supersedes_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "source_plugin_id",
+          "evidence_type",
+          "resource_id",
+          "resource_name",
+          "collection_status",
+          "content_hash",
+          "supersedes_id",
+          "collected_at"
+        ],
+        "type": "object"
+      },
+      "PublicFinding": {
+        "properties": {
+          "control_id": {
+            "type": "string"
+          },
+          "control_title": {
+            "type": "string"
+          },
+          "first_seen": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "framework": {
+            "type": "string"
+          },
+          "framework_version": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_seen": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "remediation": {
+            "type": "string"
+          },
+          "resource_id": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "framework",
+          "framework_version",
+          "control_id",
+          "control_title",
+          "severity",
+          "resource_id",
+          "status",
+          "reason",
+          "remediation",
+          "first_seen",
+          "last_seen"
+        ],
+        "type": "object"
+      },
+      "PublicManualEvidence": {
+        "properties": {
+          "content_hash": {
+            "type": "string"
+          },
+          "control_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "control_id",
+          "title",
+          "file_type",
+          "summary",
+          "content_hash",
+          "expires_at",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "PublicPosture": {
+        "properties": {
+          "frameworks": {
+            "items": {
+              "$ref": "#/components/schemas/FrameworkSummary"
+            },
+            "type": "array"
+          },
+          "overall_posture_score": {
+            "type": "number"
+          },
+          "pass_count": {
+            "type": "integer"
+          },
+          "total_controls": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overall_posture_score",
+          "total_controls",
+          "pass_count",
+          "frameworks"
+        ],
+        "type": "object"
+      },
       "User": {
         "properties": {
           "created_at": {
@@ -1248,6 +1689,152 @@
           "created_at"
         ],
         "type": "object"
+      },
+      "WebhookAttempt": {
+        "properties": {
+          "attempted_at": {
+            "type": "string"
+          },
+          "http_status": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "integer"
+          },
+          "outcome": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "attempted_at",
+          "http_status",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "WebhookDelivery": {
+        "properties": {
+          "attempts": {
+            "type": "integer"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "next_attempt_at": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event_id",
+          "event_type",
+          "status",
+          "attempts",
+          "next_attempt_at",
+          "finished_at"
+        ],
+        "type": "object"
+      },
+      "WebhookEvent": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "finding.created",
+              "evidence.collected",
+              "posture.changed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "created_at",
+          "data"
+        ],
+        "type": "object"
+      },
+      "WebhookSubscription": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "destination_url": {
+            "format": "uri",
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "items": {
+              "enum": [
+                "finding.created",
+                "evidence.collected",
+                "posture.changed"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "destination_url",
+          "events",
+          "enabled",
+          "created_at"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "ApiKey": {
+        "in": "header",
+        "name": "X-Sampati-Api-Key",
+        "type": "apiKey"
+      },
+      "SessionBearer": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "SessionCookie": {
+        "in": "cookie",
+        "name": "sampati_session",
+        "type": "apiKey"
       }
     }
   },
@@ -1257,7 +1844,7 @@
       "name": "GNU AGPL-3.0-or-later"
     },
     "title": "Sampati Community Edition API",
-    "version": "0.1.0"
+    "version": "0.1.2"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1380,6 +1967,101 @@
           }
         },
         "summary": "Suggest control mappings from redacted policy text"
+      }
+    },
+    "/v1/api-keys": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApiKeyMetadata"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Keys"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "SessionBearer": []
+          }
+        ],
+        "summary": "List API key metadata (admin)"
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewApiKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedApiKey"
+                }
+              }
+            },
+            "description": "Key returned once"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "SessionBearer": []
+          }
+        ],
+        "summary": "Create scoped API key (admin)"
+      }
+    },
+    "/v1/api-keys/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "SessionBearer": []
+          }
+        ],
+        "summary": "Revoke API key (admin)"
       }
     },
     "/v1/applicability/packs": {
@@ -1830,7 +2512,7 @@
             "description": "Created export"
           }
         },
-        "summary": "Generate CSV or JSON compliance report with SHA-256 checksum"
+        "summary": "Generate CSV, JSON, or PDF compliance report with SHA-256 checksum"
       }
     },
     "/v1/exports/{id}/download": {
@@ -2337,6 +3019,508 @@
         "summary": "Daily posture per framework for the active tenant scope"
       }
     },
+    "/v1/public/controls": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Default 50",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Default 0; filtering precedes pagination",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "framework",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicControl"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Page of resources"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "summary": "List controls"
+      }
+    },
+    "/v1/public/controls/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicControl"
+                }
+              }
+            },
+            "description": "Resource"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "summary": "Get controls by stable row id"
+      }
+    },
+    "/v1/public/evidence": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Default 50",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Default 0; filtering precedes pagination",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "evidence_type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource_id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicEvidence"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Page of resources"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "summary": "List evidence"
+      }
+    },
+    "/v1/public/evidence/manual": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Default 50",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Default 0; filtering precedes pagination",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "control_id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicManualEvidence"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Page of resources"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "summary": "List evidence/manual"
+      }
+    },
+    "/v1/public/evidence/manual/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicManualEvidence"
+                }
+              }
+            },
+            "description": "Resource"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "summary": "Get evidence/manual by stable row id"
+      }
+    },
+    "/v1/public/evidence/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicEvidence"
+                }
+              }
+            },
+            "description": "Resource"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "summary": "Get evidence by stable row id"
+      }
+    },
+    "/v1/public/findings": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Default 50",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Default 0; filtering precedes pagination",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "framework",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicFinding"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Page of resources"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "summary": "List findings"
+      }
+    },
+    "/v1/public/findings/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicFinding"
+                }
+              }
+            },
+            "description": "Resource"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "summary": "Get findings by stable row id"
+      }
+    },
+    "/v1/public/posture": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPosture"
+                }
+              }
+            },
+            "description": "Current posture"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "summary": "Current tenant posture"
+      }
+    },
+    "/v1/public/posture/history": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "framework",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostureHistory"
+                }
+              }
+            },
+            "description": "History"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "summary": "Daily tenant posture history"
+      }
+    },
     "/v1/users": {
       "get": {
         "responses": {
@@ -2397,6 +3581,177 @@
           }
         },
         "summary": "Update user role or active flag (admin)"
+      }
+    },
+    "/v1/webhook-deliveries/{id}/attempts": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookAttempt"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Attempts"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "SessionBearer": []
+          }
+        ],
+        "summary": "Delivery attempts (admin)"
+      }
+    },
+    "/v1/webhooks": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookSubscription"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Subscriptions"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "SessionBearer": []
+          }
+        ],
+        "summary": "List webhook subscriptions (admin)"
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewWebhook"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedWebhook"
+                }
+              }
+            },
+            "description": "Signing secret returned once"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "SessionBearer": []
+          }
+        ],
+        "summary": "Register webhook (admin)"
+      }
+    },
+    "/v1/webhooks/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Disabled"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "SessionBearer": []
+          }
+        ],
+        "summary": "Disable webhook (admin)"
+      }
+    },
+    "/v1/webhooks/{id}/deliveries": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookDelivery"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Deliveries"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "SessionBearer": []
+          }
+        ],
+        "summary": "Latest 100 deliveries (admin)"
       }
     }
   }

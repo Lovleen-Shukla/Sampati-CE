@@ -7,6 +7,43 @@ export type EvaluationStatus = "pass" | "fail" | "partial" | "unknown";
 export type Severity = "critical" | "high" | "medium" | "low";
 export type Role = "admin" | "editor" | "viewer";
 
+export type PublicScope = "controls:read" | "findings:read" | "evidence:read" | "posture:read";
+export type WebhookEventType = "finding.created" | "evidence.collected" | "posture.changed";
+
+export interface ApiKeyMetadata {
+  id: string;
+  name: string;
+  scopes: PublicScope[];
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface WebhookSubscription {
+  id: string;
+  destination_url: string;
+  events: WebhookEventType[];
+  enabled: boolean;
+  created_at: string;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  event_id: string;
+  event_type: WebhookEventType;
+  status: string;
+  attempts: number;
+  next_attempt_at: string;
+  finished_at: string | null;
+}
+
+export interface WebhookAttempt {
+  number: number;
+  attempted_at: string;
+  http_status: number | null;
+  outcome: string;
+}
+
 export interface User {
   id: string;
   org_id: string;
@@ -294,10 +331,12 @@ export interface FindingDetail extends Finding {
   citations: Array<{ source: string; clause: string; excerpt?: string }>;
 }
 
+export type ExportFormat = "csv" | "json" | "pdf";
+
 export interface ExportRecord {
   id: string;
   scope: Record<string, unknown>;
-  format: "csv" | "json";
+  format: ExportFormat;
   status: string;
   created_by: string;
   checksum: string;

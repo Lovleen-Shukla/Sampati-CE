@@ -322,7 +322,7 @@ fn paths_evidence_findings_ai() -> Value {
                 "responses": { "200": { "description": "Exports", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ExportRecord" } } } } } }
             },
             "post": {
-                "summary": "Generate CSV or JSON compliance report with SHA-256 checksum",
+                "summary": "Generate CSV, JSON, or PDF compliance report with SHA-256 checksum",
                 "responses": { "201": { "description": "Created export", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ExportRecord" } } } } }
             }
         },
@@ -673,7 +673,7 @@ fn schemas_exports_jobs_ai() -> Value {
             "properties": {
                 "id": { "type": "string" },
                 "scope": { "type": "object" },
-                "format": { "type": "string", "enum": ["csv", "json"] },
+                "format": { "type": "string", "enum": ["csv", "json", "pdf"] },
                 "status": { "type": "string" },
                 "created_by": { "type": "string" },
                 "checksum": { "type": "string" },
@@ -832,24 +832,32 @@ fn schemas_demo() -> Value {
     })
 }
 
+fn integration_spec() -> Value {
+    serde_json::from_str(include_str!("integration_openapi.json"))
+        .expect("checked integration OpenAPI fragment")
+}
+
 pub fn generate_openapi_spec() -> Value {
     let mut paths = Map::new();
     insert_all(&mut paths, paths_health_and_auth());
     insert_all(&mut paths, paths_overview_and_plugins());
     insert_all(&mut paths, paths_evidence_findings_ai());
     insert_all(&mut paths, paths_demo());
+    let integration = integration_spec();
+    insert_all(&mut paths, integration["paths"].clone());
 
     let mut schemas = Map::new();
     insert_all(&mut schemas, schemas_identity_and_posture());
     insert_all(&mut schemas, schemas_plugins_and_findings());
     insert_all(&mut schemas, schemas_exports_jobs_ai());
     insert_all(&mut schemas, schemas_demo());
+    insert_all(&mut schemas, integration["components"]["schemas"].clone());
 
     json!({
         "openapi": "3.1.0",
         "info": {
             "title": "Sampati Community Edition API",
-            "version": "0.1.0",
+            "version": "0.1.2",
             "description": "Local-first compliance automation engine API implemented in Rust (Axum + embedded SQLite + isolated JS/Rust subprocess plugins).",
             "license": {
                 "name": "GNU AGPL-3.0-or-later"
@@ -857,7 +865,9 @@ pub fn generate_openapi_spec() -> Value {
         },
         "paths": Value::Object(paths),
         "components": {
-            "schemas": Value::Object(schemas)
+            "schemas": Value::Object(schemas),
+            "securitySchemes": integration["components"]["securitySchemes"].clone(),
+            "responses": integration["components"]["responses"].clone()
         }
     })
 }

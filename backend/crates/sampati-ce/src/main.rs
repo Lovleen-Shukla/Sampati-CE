@@ -9,6 +9,7 @@ use sampati_core::api::{AppState, build_router, serve_with_shutdown};
 use sampati_core::config::Settings;
 use sampati_core::core::crypto::{KeyRing, rotate_all_secrets};
 use sampati_core::core::plugin_loader::{discover_plugins, reconcile_compliance_plugins};
+use sampati_core::core::webhooks::spawn_worker as spawn_webhook_worker;
 use sampati_core::db::Database;
 use sampati_core::worker::spawn_background_worker;
 
@@ -273,6 +274,7 @@ async fn main() -> ExitCode {
             };
 
             let worker_handle = spawn_background_worker(state.worker_context());
+            let webhook_handle = spawn_webhook_worker(state.db.clone(), state.keyring.clone());
             let app = build_router(state);
 
             let listener = match tokio::net::TcpListener::bind(&bind_addr).await {
@@ -280,6 +282,7 @@ async fn main() -> ExitCode {
                 Err(e) => {
                     eprintln!("Failed binding HTTP listener on '{bind_addr}': {e}");
                     worker_handle.abort();
+                    webhook_handle.abort();
                     return ExitCode::FAILURE;
                 }
             };
@@ -288,6 +291,7 @@ async fn main() -> ExitCode {
             let serve_res = serve_with_shutdown(listener, app, shutdown_signal()).await;
 
             worker_handle.abort();
+            webhook_handle.abort();
             match serve_res {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {

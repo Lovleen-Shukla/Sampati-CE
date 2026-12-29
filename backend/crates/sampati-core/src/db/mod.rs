@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 const SCHEMA_SQL: &str = include_str!("schema.sql");
+const INTEGRATION_V2_SQL: &str = include_str!("integration_v2.sql");
 
 #[derive(Debug, Clone)]
 pub struct TenantScope {
@@ -63,7 +64,7 @@ impl Database {
         })
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 1;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 2;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -83,6 +84,19 @@ impl Database {
                     return Err(err);
                 }
             }
+        }
+        if current < 2 {
+            conn.execute_batch("BEGIN IMMEDIATE;")
+                .map_err(|e| format!("Failed starting integration migration: {e}"))?;
+            let result = conn
+                .execute_batch(INTEGRATION_V2_SQL)
+                .and_then(|_| conn.execute_batch("PRAGMA user_version = 2;"));
+            if let Err(err) = result {
+                let _ = conn.execute_batch("ROLLBACK;");
+                return Err(format!("Failed migrating integration tables: {err}"));
+            }
+            conn.execute_batch("COMMIT;")
+                .map_err(|e| format!("Failed committing integration migration: {e}"))?;
         }
         Ok(())
     }

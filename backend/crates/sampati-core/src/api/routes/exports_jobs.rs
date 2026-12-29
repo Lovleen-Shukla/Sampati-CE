@@ -2,6 +2,8 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::IntoResponse;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use chrono::{DateTime, Utc};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -11,6 +13,7 @@ use crate::api::AppState;
 use crate::api::auth::authenticate;
 use crate::api::error::ApiError;
 use crate::core::exporters::generate_export;
+use crate::core::storage::sanitize_filename;
 use crate::db::{AuditEventRow, JobRunRow, parse_dt};
 use crate::worker::list_job_runs;
 
@@ -127,28 +130,46 @@ pub async fn download_export(
     let scope = user.scope();
     let conn = state.db.lock();
 
-    let row: Option<(String, String, String)> = conn
+    let row: Option<(String, String, String, String, String)> = conn
         .query_row(
-            "SELECT format, checksum, content FROM exports WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
+            "SELECT format, scope, checksum, content, created_at FROM exports WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
             params![&id, &scope.org_id, &scope.entity_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )
         .optional()
         .map_err(|e| ApiError::internal(format!("Failed loading export: {e}")))?;
 
-    let (format, checksum, content) = row.ok_or_else(|| ApiError::not_found("Export not found"))?;
+    let (format, scope_str, checksum, content, created_at) =
+        row.ok_or_else(|| ApiError::not_found("Export not found"))?;
 
-    let content_type = if format == "csv" {
-        "text/csv; charset=utf-8"
-    } else {
-        "application/json; charset=utf-8"
+    let (content_type, body_bytes): (&'static str, Vec<u8>) = match format.as_str() {
+        "pdf" => {
+            let decoded = BASE64_STANDARD
+                .decode(&content)
+                .map_err(|e| ApiError::internal(format!("Failed decoding PDF export: {e}")))?;
+            ("application/pdf", decoded)
+        }
+        "csv" => ("text/csv; charset=utf-8", content.into_bytes()),
+        _ => ("application/json; charset=utf-8", content.into_bytes()),
     };
-    // A file exported from the demo workspace says so in its name.
-    let filename = if state.settings.demo_workspace {
-        format!("sampati-DEMO-findings-{id}.{format}")
+
+    let scope_val: Value = serde_json::from_str(&scope_str).unwrap_or_else(|_| json!({}));
+    let date_part = parse_dt(&created_at).format("%Y-%m-%d").to_string();
+    let prefix = if state.settings.demo_workspace {
+        "sampati-DEMO"
     } else {
-        format!("sampati-findings-{id}.{format}")
+        "sampati"
     };
+    let raw_filename = match scope_val
+        .get("framework")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(fw) => format!("{prefix}-{fw}-{date_part}.{format}"),
+        None => format!("{prefix}-findings-{id}.{format}"),
+    };
+    let filename = sanitize_filename(&raw_filename);
 
     let mut resp_headers = HeaderMap::new();
     resp_headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
@@ -163,7 +184,7 @@ pub async fn download_export(
         resp_headers.insert("x-sampati-checksum-sha256", chk);
     }
 
-    Ok((StatusCode::OK, resp_headers, content))
+    Ok((StatusCode::OK, resp_headers, body_bytes))
 }
 
 pub async fn list_jobs(

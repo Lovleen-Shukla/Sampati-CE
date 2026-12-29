@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useRef, useState } from "react";
+import { currentLocale, formatDateTime } from "@/i18n/locale";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -25,13 +26,20 @@ import {
   ShieldCheck,
   Store,
   Trash2,
-  Upload,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { ArchiveInstallSection, YamlInstallSection } from "./install-sections";
 import { SchemaConfigForm } from "@/components/SchemaConfigForm";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import {
+  derivePublisherStatus,
+  deriveQualityBadges,
+  isReleaseReviewed,
+  requiresInstallWarning,
+  type BadgeTone,
+} from "@/lib/marketplace-badges";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 import type {
   InstalledPluginRecord,
@@ -43,6 +51,13 @@ import type {
   PluginManifest,
 } from "@/lib/openapi.types";
 
+function badgeClass(tone: BadgeTone): string {
+  if (tone === "verified") return "border-emerald-200 bg-emerald-50 text-emerald-800";
+  if (tone === "danger") return "border-rose-200 bg-rose-50 text-rose-800";
+  if (tone === "warning") return "border-amber-200 bg-amber-50 text-amber-900";
+  return "border-slate-200 bg-slate-100 text-slate-700";
+}
+
 function PluginsPageInner() {
   const searchParams = useSearchParams();
   const { hasRole } = useAuth();
@@ -51,7 +66,10 @@ function PluginsPageInner() {
   const [loadErrors, setLoadErrors] = useState<Array<Record<string, string>>>([]);
   const [instances, setInstances] = useState<PluginInstance[]>([]);
   const [jobs, setJobs] = useState<JobRun[]>([]);
-  const [catalogFilter, setCatalogFilter] = useState<"all" | "platform" | "compliance">("all");
+  const [activeTab, setActiveTab] = useState<"platform" | "compliance">(
+    searchParams.get("tab") === "compliance" ? "compliance" : "platform"
+  );
+  const catalogFilter = activeTab;
   const [marketplace, setMarketplace] = useState<MarketplaceFetchResponse | null>(null);
   const [mktLoading, setMktLoading] = useState(false);
   const [mktFilter, setMktFilter] = useState<
@@ -63,6 +81,10 @@ function PluginsPageInner() {
     versionEntry: MarketplaceVersionEntry;
   } | null>(null);
   const [unverifiedAccepted, setUnverifiedAccepted] = useState(false);
+  const [detailTarget, setDetailTarget] = useState<{
+    listing: MarketplaceListing;
+    versionEntry: MarketplaceVersionEntry | null;
+  } | null>(null);
 
   const [connecting, setConnecting] = useState<PluginManifest | null>(null);
   const [editingInstance, setEditingInstance] = useState<PluginInstance | null>(null);
@@ -108,6 +130,7 @@ function PluginsPageInner() {
     setUnverifiedTarget(null);
     setUnverifiedAccepted(false);
   });
+  const detailDialogRef = useDialogFocus(Boolean(detailTarget), () => setDetailTarget(null));
   const editInstanceDialogRef = useDialogFocus(Boolean(editingInstance), () =>
     setEditingInstance(null)
   );
@@ -163,20 +186,28 @@ function PluginsPageInner() {
   useEffect(() => {
     load();
     loadMarketplace();
+    if (window.location.hash === "#marketplace") {
+      requestAnimationFrame(() =>
+        document.getElementById("marketplace")?.scrollIntoView({ behavior: "smooth" })
+      );
+    }
   }, []);
 
   const handleInstallFromMarketplace = async (
     listing: MarketplaceListing,
     version?: string,
-    allowUnverified = false
+    acknowledged = false
   ) => {
     const picked = pickMarketplaceVersion(listing, version);
     if (!picked) return;
-    if (picked.verification.status === "pending" && !allowUnverified) {
+    const warning = requiresInstallWarning(listing, picked);
+    if (warning.required && !acknowledged) {
       setUnverifiedAccepted(false);
+      setDetailTarget(null);
       setUnverifiedTarget({ listing, versionEntry: picked });
       return;
     }
+    const allowUnverified = !warning.isReviewed;
     setBusyId(`mkt:${listing.plugin_id}`);
     setError(null);
     setMessage(null);
@@ -192,7 +223,9 @@ function PluginsPageInner() {
       const shortSha = res.installed.commit_sha ? res.installed.commit_sha.slice(0, 7) : "";
       setMessage(
         `${
-          res.installed.source === "marketplace" ? "Verified & installed" : "Installed unverified community plugin"
+          warning.isReviewed
+            ? "Installed reviewed (unsigned) plugin"
+            : "Installed unreviewed (unsigned) community plugin"
         } '${res.installed.name}' v${res.installed.version}${
           shortSha ? ` (@${shortSha})` : ""
         } persistently.`
@@ -476,16 +509,16 @@ function PluginsPageInner() {
   });
 
   const visibleCatalog = catalog.filter(
-    (p) => catalogFilter === "all" || p.plugin_type === catalogFilter
+    (p) => p.plugin_type === catalogFilter
   );
 
   const visibleMarketplace = (marketplace?.plugins ?? []).filter((item) => {
     const activeVer = pickMarketplaceVersion(item);
-    const isVerified = activeVer?.verification.status === "verified";
-    if (mktFilter === "platform" && item.plugin_type !== "platform") return false;
-    if (mktFilter === "compliance" && item.plugin_type !== "compliance") return false;
-    if (mktFilter === "verified" && !isVerified) return false;
-    if (mktFilter === "unverified" && activeVer?.verification.status !== "pending") return false;
+    const isReviewed = isReleaseReviewed(item, activeVer ?? null);
+    const isRevoked = activeVer?.verification.status === "revoked";
+    if (item.plugin_type !== activeTab) return false;
+    if (mktFilter === "verified" && !isReviewed) return false;
+    if (mktFilter === "unverified" && (isReviewed || isRevoked)) return false;
     const q = mktSearch.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -535,6 +568,15 @@ function PluginsPageInner() {
             </button>
           </div>
         )}
+      </div>
+
+      <div className="mt-6 flex gap-2" role="tablist" aria-label="Plugin type">
+        {([["platform", "Platform Plugins", "Connect systems and collect evidence"], ["compliance", "Compliance Controls", "Framework control packs"]] as const).map(([id, label, hint]) => (
+          <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => setActiveTab(id)} className={`rounded-2xl border px-4 py-3 text-left transition ${activeTab === id ? "border-navy-600 bg-navy-600 text-white" : "border-slate-200 bg-white text-navy-900 hover:border-navy-200"}`}>
+            <span className="block text-sm font-bold">{label}</span>
+            <span className={`block text-xs ${activeTab === id ? "text-navy-100" : "text-slate-500"}`}>{hint}</span>
+          </button>
+        ))}
       </div>
 
       {loadErrors.length > 0 && (
@@ -664,7 +706,7 @@ function PluginsPageInner() {
                   <span className="tabular-nums">
                     Last collected:{" "}
                     {inst.last_collected_at
-                      ? new Date(inst.last_collected_at).toLocaleString()
+                      ? formatDateTime(currentLocale(), inst.last_collected_at)
                       : "never"}
                   </span>
                 </div>
@@ -766,34 +808,13 @@ function PluginsPageInner() {
             </span>
           </div>
 
-          <div
-            role="group"
-            aria-label="Filter installed plugins by type"
-            className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs"
-          >
-            {(["all", "platform", "compliance"] as const).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                aria-pressed={catalogFilter === kind}
-                onClick={() => setCatalogFilter(kind)}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold capitalize transition ${
-                  catalogFilter === kind
-                    ? "bg-navy-600 text-white"
-                    : "text-slate-600 hover:text-navy-900"
-                }`}
-              >
-                {kind}
-              </button>
-            ))}
-          </div>
         </div>
 
         {visibleCatalog.length === 0 ? (
           <div className="mt-3 flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600 shadow-card">
             <Archive className="h-8 w-8 text-slate-400" aria-hidden="true" />
             <p className="mt-2 max-w-md">
-              No {catalogFilter === "all" ? "" : `${catalogFilter} `}plugins installed yet. Use{" "}
+              No {catalogFilter} plugins installed yet. Use{" "}
               <strong>Install Plugin</strong> to upload a <code className="font-mono">.tar.gz</code>/
               <code className="font-mono">.zip</code> package or declarative YAML compliance pack — installed plugins persist across restarts until manually removed.
             </p>
@@ -853,28 +874,47 @@ function PluginsPageInner() {
                             meta ? ` (${meta.control_count} controls)` : ""
                           }`}
                     </span>
-                    {meta && (
+                    {meta && (() => {
+                        const isMkt =
+                          meta.source === "marketplace" || meta.source === "marketplace_unverified";
+                        const mktListing = mktById[p.id];
+                        const mktVer =
+                          mktListing?.versions.find((v) => v.version === p.version) ?? null;
+                        const hasRegistryAttestation = Boolean(mktListing && mktVer);
+                        const installedReviewed = hasRegistryAttestation
+                          ? isReleaseReviewed(mktListing, mktVer)
+                          : null;
+                        return (
                         <span
                           className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                            meta.source === "marketplace"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : meta.source === "marketplace_unverified"
-                                ? "bg-amber-50 text-amber-800"
-                                : "bg-white text-navy-600"
+                            isMkt
+                              ? installedReviewed === true
+                                ? "bg-emerald-50 text-emerald-700"
+                                : installedReviewed === false
+                                  ? "bg-amber-50 text-amber-800"
+                                  : "bg-slate-100 text-slate-600"
+                              : "bg-white text-navy-600"
                           }`}
                         >
-                          {meta.source === "marketplace" ? (
-                            <>
-                              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                              Marketplace Verified
-                              {meta.commit_sha ? ` @${meta.commit_sha.slice(0, 7)}` : ""}
-                            </>
-                          ) : meta.source === "marketplace_unverified" ? (
-                            <>
-                              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                              Marketplace Unverified
-                              {meta.commit_sha ? ` @${meta.commit_sha.slice(0, 7)}` : ""}
-                            </>
+                          {isMkt ? (
+                            installedReviewed === true ? (
+                              <>
+                                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                                Marketplace Reviewed
+                                {meta.commit_sha ? ` @${meta.commit_sha.slice(0, 7)}` : ""}
+                              </>
+                            ) : installedReviewed === false ? (
+                              <>
+                                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                                Marketplace Unreviewed
+                                {meta.commit_sha ? ` @${meta.commit_sha.slice(0, 7)}` : ""}
+                              </>
+                            ) : (
+                              <>
+                                Marketplace
+                                {meta.commit_sha ? ` @${meta.commit_sha.slice(0, 7)}` : ""}
+                              </>
+                            )
                           ) : meta.source === "ui_archive" ? (
                             "UI Archive"
                           ) : meta.source === "ui_yaml" ? (
@@ -883,7 +923,8 @@ function PluginsPageInner() {
                             "Disk"
                           )}
                         </span>
-                      )}
+                        );
+                      })()}
                   </div>
                   {(meta?.source === "marketplace" || meta?.source === "marketplace_unverified") &&
                     mktById[p.id]?.latest_verified_version &&
@@ -963,7 +1004,7 @@ function PluginsPageInner() {
         )}
       </section>
 
-      <section className="mt-8 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
+      <section id="marketplace" className="mt-8 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1065,21 +1106,23 @@ function PluginsPageInner() {
               </a>
             </div>
           ) : (
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="mt-4 grid min-w-0 gap-4 md:grid-cols-2">
               {visibleMarketplace.map((item) => {
                 const verEntry = pickMarketplaceVersion(item);
                 const status = verEntry?.verification.status ?? "pending";
-                const isVerified = status === "verified";
+                const isReviewed = isReleaseReviewed(item, verEntry ?? null);
                 const isRevoked = status === "revoked";
                 const installed = installedMeta[item.plugin_id];
                 const isSameInstalled = installed && verEntry && installed.version === verEntry.version;
+                const publisher = derivePublisherStatus(item, verEntry ?? null);
+                const badges = deriveQualityBadges(item, verEntry ?? null);
                 return (
                   <div
                     key={item.plugin_id}
-                    className={`flex flex-col rounded-2xl border p-4 transition hover:bg-white ${
+                    className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border p-4 transition hover:bg-white ${
                       isRevoked
                         ? "border-rose-300 bg-rose-50/40"
-                        : isVerified
+                        : isReviewed
                           ? "border-slate-200/80 bg-slate-50/40 hover:border-navy-200"
                           : "border-amber-200 bg-amber-50/30 hover:border-amber-300"
                     }`}
@@ -1087,22 +1130,69 @@ function PluginsPageInner() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <h3 className="text-sm font-bold text-navy-900">{item.name}</h3>
-                        <div className="mt-0.5 font-mono text-[11px] text-slate-500">
-                          {item.plugin_id} · {item.license} · by {item.author.name}
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-500">
+                          <span>
+                            {item.plugin_id} · {item.license} · by{" "}
+                            {publisher.url ? (
+                              <a
+                                href={publisher.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-semibold text-navy-700 hover:underline"
+                              >
+                                {item.author.name}
+                              </a>
+                            ) : (
+                              item.author.name
+                            )}
+                          </span>
+                          {publisher.label && (
+                            <span
+                              title={publisher.criteria}
+                              aria-label={`${publisher.label}: ${publisher.criteria}`}
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-sans text-[10px] font-semibold ${
+                                publisher.verified
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                  : "border-slate-200 bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {publisher.verified ? (
+                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                              ) : (
+                                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                              )}
+                              {publisher.label}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <span className="rounded-md bg-navy-50 px-2 py-0.5 text-[10px] font-bold uppercase text-navy-700">
                         {item.plugin_type}
                       </span>
                     </div>
-                    <p className="mt-2 flex-1 text-xs leading-relaxed text-slate-600">
+                    <div
+                      className="mt-2.5 flex flex-wrap gap-1.5"
+                      aria-label="Marketplace quality badges"
+                    >
+                      {badges.map((badge) => (
+                        <span
+                          key={badge.id}
+                          title={badge.criteria}
+                          aria-label={`${badge.label}: ${badge.criteria}`}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badgeClass(badge.tone)}`}
+                        >
+                          {badge.label}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="mt-2 min-w-0 flex-1 break-words text-xs leading-relaxed text-slate-600">
                       {item.description}
                     </p>
-                    {!isVerified && !isRevoked && (
+                    {!isReviewed && !isRevoked && (
                       <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
                         <span>
-                          <strong>Unverified community plugin:</strong> Not yet reviewed by Sampati maintainers. Inspect the pinned source commit before installing.
+                          <strong>Unreviewed &amp; unsigned plugin:</strong> Incomplete or pending maintainer review. Inspect the pinned source commit before installing.
                         </span>
                       </div>
                     )}
@@ -1115,12 +1205,12 @@ function PluginsPageInner() {
                       </div>
                     )}
                     {verEntry && (
-                      <div className="mt-3 space-y-1 rounded-lg border border-slate-200/80 bg-white px-3 py-2 font-mono text-[11px] text-slate-600">
+                      <div className="mt-3 min-w-0 space-y-1 overflow-hidden rounded-lg border border-slate-200/80 bg-white px-3 py-2 font-mono text-[11px] text-slate-600">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          {isVerified ? (
+                          {isReviewed ? (
                             <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
                               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                              Verified v{verEntry.version}
+                              Reviewed v{verEntry.version}
                             </span>
                           ) : isRevoked ? (
                             <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
@@ -1130,7 +1220,7 @@ function PluginsPageInner() {
                           ) : (
                             <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
                               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                              Unverified v{verEntry.version}
+                              Unreviewed v{verEntry.version}
                             </span>
                           )}
                           <span className="inline-flex items-center gap-1 text-slate-500">
@@ -1138,32 +1228,41 @@ function PluginsPageInner() {
                             {verEntry.commit_sha.slice(0, 12)}
                           </span>
                         </div>
-                        <div className="truncate text-[10px] text-slate-500">
+                        <div className="min-w-0 truncate text-[10px] text-slate-500">
                           SHA-256: {verEntry.artifact_sha256}
                         </div>
                       </div>
                     )}
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                      <a
-                        href={
-                          verEntry
-                            ? `${item.repository.replace(/\/$/, "")}/tree/${verEntry.commit_sha}`
-                            : item.repository
-                        }
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-navy-700 hover:underline"
-                      >
-                        Inspect pinned commit
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setDetailTarget({ listing: item, versionEntry: verEntry ?? null })}
+                          className="text-xs font-semibold text-navy-700 hover:underline"
+                        >
+                          View details
+                        </button>
+                        <a
+                          href={
+                            verEntry
+                              ? `${item.repository.replace(/\/$/, "")}/tree/${verEntry.commit_sha}`
+                              : item.repository
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-navy-700 hover:underline"
+                        >
+                          Inspect pinned commit
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                      </div>
                       {hasRole("admin") && verEntry && !isRevoked && (
                         <button
                           type="button"
                           disabled={Boolean(isSameInstalled) || busyId === `mkt:${item.plugin_id}`}
                           onClick={() => handleInstallFromMarketplace(item, verEntry.version)}
                           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition disabled:bg-slate-200 disabled:text-slate-600 ${
-                            isVerified
+                            isReviewed
                               ? "bg-navy-600 text-white hover:bg-navy-700"
                               : "border border-amber-400 bg-amber-100 text-amber-950 hover:bg-amber-200"
                           }`}
@@ -1172,8 +1271,8 @@ function PluginsPageInner() {
                             ? `Installed v${verEntry.version}`
                             : busyId === `mkt:${item.plugin_id}`
                               ? "Verifying & Installing..."
-                              : !isVerified
-                                ? `Install Unverified v${verEntry.version}`
+                              : !isReviewed
+                                ? `Install Unreviewed v${verEntry.version}`
                                 : installed
                                   ? `Update to v${verEntry.version}`
                                   : `Install v${verEntry.version}`}
@@ -1227,7 +1326,7 @@ function PluginsPageInner() {
                     </td>
                     <td className="tabular-nums py-2.5 pr-4">{j.attempts}</td>
                     <td className="tabular-nums py-2.5 pr-4 text-slate-500">
-                      {new Date(j.created_at).toLocaleString()}
+                      {formatDateTime(currentLocale(), j.created_at)}
                     </td>
                     <td className="py-2.5 text-rose-600">{j.error_message || "—"}</td>
                   </tr>
@@ -1315,181 +1414,159 @@ function PluginsPageInner() {
             </div>
 
             {installTab === "archive" ? (
-              <form
-                id="install-panel-archive"
-                role="tabpanel"
-                aria-labelledby="install-tab-archive"
+              <ArchiveInstallSection
+                archiveFile={archiveFile}
+                archiveTrustAck={archiveTrustAck}
+                busy={busyId === "install"}
+                archiveInputRef={archiveInputRef}
+                onFileChange={(file) => {
+                  setArchiveFile(file);
+                  setArchiveTrustAck(false);
+                }}
+                onTrustAckChange={setArchiveTrustAck}
+                onCancel={() => setInstallOpen(false)}
                 onSubmit={handleInstallArchive}
-                className="mt-4 space-y-4"
-              >
-                <div className="rounded-xl border border-navy-100 bg-navy-50/50 p-3.5 text-xs text-navy-900">
-                  Upload any compiled <strong>Platform</strong> (<code className="font-mono font-semibold">dist/plugin.js</code> or Rust binary) or{" "}
-                  <strong>Compliance</strong> bundle built with{" "}
-                  <code className="font-mono font-semibold">@sampati/sdk</code> /{" "}
-                  <code className="font-mono font-semibold">sampati-sdk</code> containing{" "}
-                  <code className="font-mono">manifest.yaml</code>.
-                </div>
-
-                <div>
-                  <label htmlFor="plugin-archive" className="block text-xs font-bold text-navy-800">
-                    Select plugin bundle (<code className="font-mono">.tar.gz</code>,{" "}
-                    <code className="font-mono">.tgz</code>, or <code className="font-mono">.zip</code>, max 50 MB)
-                  </label>
-                  <input
-                    ref={archiveInputRef}
-                    id="plugin-archive"
-                    type="file"
-                    required
-                    accept=".tar.gz,.tgz,.zip"
-                    onChange={(e) => {
-                      setArchiveFile(e.target.files?.[0] || null);
-                      setArchiveTrustAck(false);
-                    }}
-                    className="mt-1.5 w-full rounded-xl border border-dashed border-navy-300 bg-navy-50/30 px-3.5 py-3 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-navy-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-navy-700"
-                  />
-                </div>
-
-                <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-[11px] text-amber-900">
-                  <input
-                    type="checkbox"
-                    checked={archiveTrustAck}
-                    onChange={(e) => setArchiveTrustAck(e.target.checked)}
-                    className="mt-0.5 h-3.5 w-3.5 rounded border-amber-300 text-navy-600"
-                  />
-                  <span>
-                    I understand uploaded subprocess plugins run with the{" "}
-                    <strong>same OS user privileges as the Sampati backend</strong> (no OS-level
-                    sandbox) and should only be installed from trusted, reviewed sources.
-                  </span>
-                </label>
-
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setInstallOpen(false)}
-                    className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={!archiveFile || !archiveTrustAck || busyId === "install"}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-700 disabled:opacity-60"
-                  >
-                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                    {busyId === "install" ? "Validating & Installing..." : "Install Plugin Package"}
-                  </button>
-                </div>
-              </form>
+              />
             ) : (
-              <form
-                id="install-panel-yaml"
-                role="tabpanel"
-                aria-labelledby="install-tab-yaml"
+              <YamlInstallSection
+                manifestYaml={manifestYaml}
+                controlsYaml={controlsYaml}
+                yamlTrustAck={yamlTrustAck}
+                busy={busyId === "install"}
+                onManifestChange={setManifestYaml}
+                onControlsChange={setControlsYaml}
+                onTrustAckChange={setYamlTrustAck}
+                onCancel={() => setInstallOpen(false)}
                 onSubmit={handleInstallYaml}
-                className="mt-4 space-y-3.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-slate-600">
-                    Load files or paste <code className="font-mono">manifest.yaml</code> and{" "}
-                    <code className="font-mono">controls.yaml</code> for your declarative YAML compliance pack.
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-navy-700 hover:bg-slate-50 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-navy-600">
-                      Load manifest.yaml
-                      <input
-                        type="file"
-                        accept=".yaml,.yml"
-                        className="sr-only"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (f) setManifestYaml(await f.text());
-                        }}
-                      />
-                    </label>
-                    <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-navy-700 hover:bg-slate-50 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-navy-600">
-                      Load controls.yaml
-                      <input
-                        type="file"
-                        accept=".yaml,.yml"
-                        className="sr-only"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (f) setControlsYaml(await f.text());
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="yaml-manifest" className="block text-xs font-bold text-navy-800">
-                    manifest.yaml
-                  </label>
-                  <textarea
-                    id="yaml-manifest"
-                    rows={6}
-                    required
-                    value={manifestYaml}
-                    onChange={(e) => setManifestYaml(e.target.value)}
-                    placeholder="schema_version: &quot;1.0.0&quot;..."
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 p-3 font-mono text-xs text-navy-900 focus:bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="yaml-controls" className="block text-xs font-bold text-navy-800">
-                    controls.yaml
-                  </label>
-                  <textarea
-                    id="yaml-controls"
-                    rows={8}
-                    required
-                    value={controlsYaml}
-                    onChange={(e) => setControlsYaml(e.target.value)}
-                    placeholder="controls: ..."
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 p-3 font-mono text-xs text-navy-900 focus:bg-white"
-                  />
-                </div>
-
-                <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-[11px] text-amber-900">
-                  <input
-                    type="checkbox"
-                    checked={yamlTrustAck}
-                    onChange={(e) => setYamlTrustAck(e.target.checked)}
-                    className="mt-0.5 h-3.5 w-3.5 rounded border-amber-300 text-navy-600"
-                  />
-                  <span>
-                    I understand uploaded compliance packs execute rule/subprocess definitions with
-                    the <strong>same OS user privileges as the Sampati backend</strong> (no OS-level
-                    sandbox) and are reviewed by me before installation.
-                  </span>
-                </label>
-
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setInstallOpen(false)}
-                    className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={!yamlTrustAck || busyId === "install"}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-700 disabled:opacity-60"
-                  >
-                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                    {busyId === "install" ? "Validating..." : "Install YAML Pack"}
-                  </button>
-                </div>
-              </form>
+              />
             )}
           </div>
         </div>
       )}
 
-      {unverifiedTarget && (
+      {detailTarget && (() => {
+        const dPub = derivePublisherStatus(detailTarget.listing, detailTarget.versionEntry);
+        const dBadges = deriveQualityBadges(detailTarget.listing, detailTarget.versionEntry);
+        const dVer = detailTarget.versionEntry;
+        const dReviewed = isReleaseReviewed(detailTarget.listing, dVer);
+        const dRevoked = dVer?.verification.status === "revoked";
+        const dInstalled = installedMeta[detailTarget.listing.plugin_id];
+        const dSame = dInstalled && dVer && dInstalled.version === dVer.version;
+        return (
+          <div
+            ref={detailDialogRef}
+            tabIndex={-1}
+            className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="marketplace-detail-dialog-title"
+          >
+            <div className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2
+                    id="marketplace-detail-dialog-title"
+                    className="text-lg font-extrabold tracking-tight text-navy-900"
+                  >
+                    {detailTarget.listing.name}
+                  </h2>
+                  <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                    {detailTarget.listing.plugin_id} · {detailTarget.listing.license} ·{" "}
+                    {dPub.url ? (
+                      <a
+                        href={dPub.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-navy-700 hover:underline"
+                      >
+                        {detailTarget.listing.author.name}
+                      </a>
+                    ) : (
+                      detailTarget.listing.author.name
+                    )}
+                    {dPub.label ? ` (${dPub.label})` : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailTarget(null)}
+                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Close
+                </button>
+              </div>
+              <p className="text-xs leading-relaxed text-slate-600">{dPub.criteria}</p>
+              <p className="text-xs leading-relaxed text-slate-700">
+                {detailTarget.listing.description}
+              </p>
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="text-xs font-bold text-navy-900">Quality badge criteria</div>
+                <ul className="space-y-1.5 text-[11px] text-slate-600">
+                  {dBadges.map((badge) => (
+                    <li key={badge.id} className="flex flex-wrap items-start gap-2">
+                      <span
+                        className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badgeClass(badge.tone)}`}
+                      >
+                        {badge.label}
+                      </span>
+                      <span className="flex-1">{badge.criteria}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {dVer && (
+                <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3 font-mono text-[11px] text-slate-600">
+                  <div>Version: {dVer.version}</div>
+                  <div className="break-all">Commit: {dVer.commit_sha}</div>
+                  <div className="break-all">Artifact SHA-256: {dVer.artifact_sha256}</div>
+                  <div className="break-all">Manifest SHA-256: {dVer.manifest_sha256}</div>
+                </div>
+              )}
+              {detailTarget.listing.permissions.length > 0 && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                  <div className="font-bold text-navy-800">Declared permissions</div>
+                  <ul className="mt-1.5 space-y-1 text-slate-600">
+                    {detailTarget.listing.permissions.map((perm) => (
+                      <li key={perm.scope}>
+                        <code className="font-mono font-semibold text-navy-700">{perm.scope}</code> —{" "}
+                        {perm.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDetailTarget(null)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+                >
+                  Close
+                </button>
+                {hasRole("admin") && dVer && !dRevoked && (
+                  <button
+                    type="button"
+                    disabled={Boolean(dSame) || busyId === `mkt:${detailTarget.listing.plugin_id}`}
+                    onClick={() => handleInstallFromMarketplace(detailTarget.listing, dVer.version)}
+                    className={`rounded-xl px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                      dReviewed
+                        ? "bg-navy-600 text-white hover:bg-navy-700"
+                        : "bg-amber-700 text-white hover:bg-amber-800"
+                    }`}
+                  >
+                    {dSame ? `Installed v${dVer.version}` : `Install v${dVer.version}`}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {unverifiedTarget && (() => {
+        const wReviewed = isReleaseReviewed(unverifiedTarget.listing, unverifiedTarget.versionEntry);
+        const wBadges = deriveQualityBadges(unverifiedTarget.listing, unverifiedTarget.versionEntry);
+        return (
         <div
           ref={unverifiedDialogRef}
           tabIndex={-1}
@@ -1508,15 +1585,30 @@ function PluginsPageInner() {
                   id="unverified-plugin-dialog-title"
                   className="text-lg font-extrabold tracking-tight text-navy-900"
                 >
-                  Install Unverified Plugin?
+                  {wReviewed ? "Install Unsigned Plugin?" : "Install Unreviewed & Unsigned Plugin?"}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
                   <strong>{unverifiedTarget.listing.name}</strong> (
                   <code className="font-mono">
                     {unverifiedTarget.listing.plugin_id} v{unverifiedTarget.versionEntry.version}
                   </code>
-                  ) is a community submission awaiting Sampati maintainer review.
+                  ){" "}
+                  {wReviewed
+                    ? "is a maintainer-reviewed release, but it is unsigned because registry v1 has no cryptographic signature metadata yet."
+                    : "is an unreviewed and unsigned community submission awaiting complete Sampati maintainer review (registry v1 has no cryptographic signature metadata yet)."}
                 </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {wBadges.map((badge) => (
+                    <span
+                      key={badge.id}
+                      title={badge.criteria}
+                      aria-label={`${badge.label}: ${badge.criteria}`}
+                      className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badgeClass(badge.tone)}`}
+                    >
+                      {badge.label}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1564,7 +1656,15 @@ function PluginsPageInner() {
                 className="mt-0.5 h-4 w-4 rounded border-slate-300 text-navy-600"
               />
               <span>
-                I understand this unverified community plugin is provided <strong>AS-IS</strong> without Sampati maintainer review or warranty. Subprocess plugins execute with the <strong>same OS user privileges as the Sampati backend (no OS-level sandbox)</strong>, and I accept full responsibility for running it in my workspace.
+                {wReviewed ? (
+                  <>
+                    I understand this plugin release is <strong>unsigned</strong> (no cryptographic signature metadata in registry v1) and subprocess plugins execute with the <strong>same OS user privileges as the Sampati backend (no OS-level sandbox)</strong>.
+                  </>
+                ) : (
+                  <>
+                    I understand this unreviewed, unsigned community plugin is provided <strong>AS-IS</strong> without Sampati maintainer review or warranty. Subprocess plugins execute with the <strong>same OS user privileges as the Sampati backend (no OS-level sandbox)</strong>, and I accept full responsibility for running it in my workspace.
+                  </>
+                )}
               </span>
             </label>
 
@@ -1591,12 +1691,13 @@ function PluginsPageInner() {
                 }
                 className="rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
               >
-                Install Unverified Plugin
+                {wReviewed ? "Install Unsigned Plugin" : "Install Unreviewed Plugin"}
               </button>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {editingInstance && catalogById[editingInstance.plugin_id] && (
         <div

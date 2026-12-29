@@ -7,3 +7,5 @@ pub mod findings;
 pub mod health;
 pub mod overview;
 pub mod plugins;
+pub mod public;
+pub mod webhooks;

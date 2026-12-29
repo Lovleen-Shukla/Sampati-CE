@@ -214,18 +214,32 @@
   },
   "exports": {
     "title": "Exports",
-    "subtitle": "Generate CSV and JSON compliance reports with embedded evidence references and SHA-256 checksums.",
+    "subtitle": "Generate audit-ready PDF, CSV, and JSON compliance reports with embedded evidence references and SHA-256 checksums.",
+    "quickExportTitle": "One-click audit report",
+    "quickExportSubtitle": "Select a compliance framework and download an audit-ready PDF or CSV snapshot immediately.",
+    "historyHeading": "Export history",
+    "generatePdf": "Export PDF",
     "generateCsv": "Export CSV",
     "generateJson": "Export JSON",
     "download": "Download"
   },
   "settings": {
     "title": "Settings & Audit",
-    "subtitle": "Local users & basic roles, BYOK AI assistant status, Indian PII redaction preview, and append-only audit log.",
-    "usersHeading": "Local users & roles",
+    "subtitle": "Single local admin, BYOK AI assistant status, Indian PII redaction preview, and append-only audit log.",
+    "usersHeading": "Team access",
     "aiHeading": "AI assistant (BYOK)",
     "piiTesterHeading": "Indian PII redaction tester",
-    "auditHeading": "Append-only audit log"
+    "auditHeading": "Append-only audit log",
+    "integrationsHeading": "Public API & webhooks",
+    "keysHeading": "API keys",
+    "webhooksHeading": "Webhook subscriptions",
+    "createKey": "Create API key",
+    "createWebhook": "Add webhook",
+    "revokeKey": "Revoke",
+    "disableWebhook": "Disable",
+    "deliveries": "Deliveries",
+    "attempts": "Attempts",
+    "oneTimeSecret": "Copy this secret now. It will not be shown again."
   },
   "status": {
     "pass": "Pass",
@@ -255,5 +269,10 @@
     "guideExportTitle": "3. Evidence export",
     "guideExportBody": "Download the findings with their evidence references as CSV or JSON. Files from the demo have DEMO in the name.",
     "guideExportLink": "Open exports"
+  },
+  "language": {
+    "label": "Language",
+    "english": "English",
+    "note": "English UI today; translations welcome via frontend/src/i18n."
   }
 }
