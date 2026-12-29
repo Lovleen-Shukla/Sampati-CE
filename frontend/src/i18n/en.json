@@ -225,7 +225,17 @@
     "usersHeading": "Local users & roles",
     "aiHeading": "AI assistant (BYOK)",
     "piiTesterHeading": "Indian PII redaction tester",
-    "auditHeading": "Append-only audit log"
+    "auditHeading": "Append-only audit log",
+    "integrationsHeading": "Public API & webhooks",
+    "keysHeading": "API keys",
+    "webhooksHeading": "Webhook subscriptions",
+    "createKey": "Create API key",
+    "createWebhook": "Add webhook",
+    "revokeKey": "Revoke",
+    "disableWebhook": "Disable",
+    "deliveries": "Deliveries",
+    "attempts": "Attempts",
+    "oneTimeSecret": "Copy this secret now. It will not be shown again."
   },
   "status": {
     "pass": "Pass",

@@ -119,6 +119,11 @@ jobs:
           cargo run --locked --bin sampati-ce -- export-openapi --out /tmp/openapi.generated.json
           diff -u ../docs/openapi.json /tmp/openapi.generated.json
 
+      - name: Validate OpenAPI 3.1 document
+        run: |
+          python3 -m pip install --disable-pip-version-check openapi-spec-validator==0.7.2
+          openapi-spec-validator sampati/docs/openapi.json
+
   frontend:
     name: Next.js Dashboard Lint, Typecheck & Build
     runs-on: ubuntu-latest
@@ -156,6 +161,7 @@ jobs:
         env:
           SAMPATI_ENCRYPTION_KEYS: v1:ci-placeholder-key
           SAMPATI_JWT_SECRET: ci-placeholder-jwt-secret-minimum-32-chars
+          SAMPATI_API_KEY_DIGEST_SECRET: ci-placeholder-api-digest-secret-minimum-32-chars
         run: docker compose config -q
 
       

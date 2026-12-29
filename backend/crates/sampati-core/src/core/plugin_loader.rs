@@ -1,3 +1,4 @@
+use chrono::Utc;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
 use std::path::{Component, Path, PathBuf};
@@ -18,7 +19,8 @@ use crate::contracts::{
     ProtocolRequest, ProtocolResponse, RuleEngine, RuntimeKind, redact_string, validate_control,
     validate_manifest,
 };
-use crate::db::now_iso;
+use crate::core::posture::record_posture_snapshot;
+use crate::db::{TenantScope, now_iso};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send + 'a>>;
 
@@ -632,6 +634,45 @@ pub fn discover_plugins(plugins_dir: &Path) -> PluginRegistry {
 }
 
 pub fn reconcile_compliance_plugins(
+    conn: &Connection,
+    registry: &PluginRegistry,
+) -> Result<SyncSummary, String> {
+    conn.execute_batch("BEGIN IMMEDIATE")
+        .map_err(|e| e.to_string())?;
+    let result = (|| -> Result<SyncSummary, String> {
+        let summary = reconcile_compliance_plugins_inner(conn, registry)?;
+        let mut stmt = conn
+            .prepare("SELECT org_id, id FROM entities")
+            .map_err(|e| e.to_string())?;
+        let scopes: Vec<TenantScope> = stmt
+            .query_map([], |r| {
+                Ok(TenantScope {
+                    org_id: r.get(0)?,
+                    entity_id: r.get(1)?,
+                })
+            })
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        drop(stmt);
+        for scope in scopes {
+            record_posture_snapshot(conn, &scope, Utc::now())?;
+        }
+        Ok(summary)
+    })();
+    match result {
+        Ok(summary) => {
+            conn.execute_batch("COMMIT").map_err(|e| e.to_string())?;
+            Ok(summary)
+        }
+        Err(err) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            Err(err)
+        }
+    }
+}
+
+fn reconcile_compliance_plugins_inner(
     conn: &Connection,
     registry: &PluginRegistry,
 ) -> Result<SyncSummary, String> {

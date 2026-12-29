@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
+import { IntegrationSettings } from "@/components/IntegrationSettings";
 import type { AIStatus, AuditEvent, Role, User } from "@/lib/openapi.types";
 
 export default function SettingsPage() {
@@ -541,6 +542,7 @@ export default function SettingsPage() {
           </table>
         </div>
       </section>
+      {hasRole("admin") && <IntegrationSettings />}
       {resetTarget && (
         <div
           ref={resetDialogRef}

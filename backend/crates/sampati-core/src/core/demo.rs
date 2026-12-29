@@ -710,6 +710,10 @@ pub fn demo_settings(primary: &Settings, paths: &DemoPaths) -> Settings {
     settings.plugins_dir = paths.plugins_dir.clone();
     // A separate signing key: a demo session token is never valid on the primary workspace.
     settings.jwt_secret = derived(b"sampati-demo-workspace|");
+    let mut digest_hasher = Sha256::new();
+    digest_hasher.update(b"sampati-demo-api-key-digest|");
+    digest_hasher.update(primary.api_key_digest_secret.as_bytes());
+    settings.api_key_digest_secret = hex::encode(digest_hasher.finalize());
     // A key ring of its own as well: the demo never holds the keys that protect real secrets.
     settings.encryption_keys = vec![format!("demo:{}", derived(b"sampati-demo-keyring|"))];
     settings.max_upload_bytes = primary.max_upload_bytes.min(DEMO_MAX_UPLOAD_BYTES);

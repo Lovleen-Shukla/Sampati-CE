@@ -13,6 +13,7 @@ pub struct Settings {
     pub plugins_dir: PathBuf,
     pub encryption_keys: Vec<String>,
     pub jwt_secret: String,
+    pub api_key_digest_secret: String,
     pub jwt_expire_minutes: i64,
     pub auth_cookie_name: String,
     pub auth_cookie_secure: bool,
@@ -115,11 +116,33 @@ impl Settings {
         if is_prod && jwt_secret.len() < 32 {
             return Err("SAMPATI_JWT_SECRET must be at least 32 characters".to_string());
         }
+        let mut api_key_digest_secret = std::env::var("SAMPATI_API_KEY_DIGEST_SECRET")
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        if api_key_digest_secret.is_empty() {
+            if is_prod {
+                return Err(
+                    "SAMPATI_API_KEY_DIGEST_SECRET must be set explicitly in staging/production"
+                        .to_string(),
+                );
+            }
+            api_key_digest_secret = generate_ephemeral_secret(48);
+        }
+        if is_prod && api_key_digest_secret.len() < 32 {
+            return Err("SAMPATI_API_KEY_DIGEST_SECRET must be at least 32 characters".to_string());
+        }
+        if api_key_digest_secret == jwt_secret {
+            return Err(
+                "SAMPATI_API_KEY_DIGEST_SECRET must differ from SAMPATI_JWT_SECRET".to_string(),
+            );
+        }
         if is_prod
             && (encryption_keys
                 .iter()
                 .any(|k| k.contains("replace-with-32-byte-base64"))
-                || jwt_secret.contains("replace-with-48-byte-random"))
+                || jwt_secret.contains("replace-with-48-byte-random")
+                || api_key_digest_secret.contains("replace-with-48-byte-random"))
         {
             return Err(
                 "Placeholder template secrets from .env.example cannot be used in staging/production"
@@ -153,6 +176,7 @@ impl Settings {
             plugins_dir: PathBuf::from(env_or("SAMPATI_PLUGINS_DIR", "./plugins")),
             encryption_keys,
             jwt_secret,
+            api_key_digest_secret,
             jwt_expire_minutes: env_or("SAMPATI_JWT_EXPIRE_MINUTES", "480")
                 .parse::<i64>()
                 .unwrap_or(480)
@@ -211,6 +235,7 @@ impl Settings {
             plugins_dir: temp_dir.join("plugins"),
             encryption_keys: vec![generate_ephemeral_secret(32)],
             jwt_secret: "test-jwt-secret-key-with-at-least-32-bytes-len".to_string(),
+            api_key_digest_secret: generate_ephemeral_secret(48),
             jwt_expire_minutes: 480,
             auth_cookie_name: "sampati_session".to_string(),
             auth_cookie_secure: false,

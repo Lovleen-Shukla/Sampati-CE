@@ -140,13 +140,14 @@ With non-interactive parameters (or from a cloned repository):
 cp .env.example .env
 ```
 
-Edit `.env` and change these three lines (the placeholder secrets shipped in `.env.example` are rejected when `SAMPATI_ENV=production`):
+Edit `.env` and change these four lines (the placeholder secrets shipped in `.env.example` are rejected when `SAMPATI_ENV=production`):
 
 ```bash
 SAMPATI_ENV=production
 # Keep the "v1:" version prefix in front of the key:
 SAMPATI_ENCRYPTION_KEYS=v1:<output of: openssl rand -base64 32>
 SAMPATI_JWT_SECRET=<output of: openssl rand -base64 48>
+SAMPATI_API_KEY_DIGEST_SECRET=<output of: openssl rand -base64 48>
 ```
 
 If host port 8000 or 3000 is already in use, also add `SAMPATI_API_PORT=8001` and/or `SAMPATI_WEB_LISTEN=3001` to `.env`. Then build and start:
@@ -156,7 +157,7 @@ docker compose up --build -d
 docker compose ps          # core should be "healthy", frontend "Up"
 ```
 
-The first build compiles the Rust core engine and takes a few minutes; later starts are instant. Back up `.env` — losing `SAMPATI_ENCRYPTION_KEYS` makes stored plugin credentials unreadable.
+The first build compiles the Rust core engine and takes a few minutes; later starts are instant. Back up `.env` — losing `SAMPATI_ENCRYPTION_KEYS` makes stored plugin credentials unreadable, and losing `SAMPATI_API_KEY_DIGEST_SECRET` invalidates issued API keys.
 
 </details>
 

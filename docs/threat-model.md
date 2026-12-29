@@ -13,3 +13,13 @@ Aligned with OWASP ASVS Level 2 principles for local-first self-hosted complianc
 | Malicious or buggy plugin | In-process DB/filesystem access or secret leakage by third-party plugin | Plugins execute as OS child processes (`Command::env_clear()`, explicit safe env vars only, canonical path boundary checks, 30s timeout) over stdin/stdout JSON v1. **Current boundary:** they share the server's OS user privileges (no OS-level UID/filesystem/network sandbox yet), so install only trusted plugins. |
 | CSV/file injection & upload traversal | Formula payloads in exports or crafted filenames on manual upload | `neutralize_csv_cell` escapes leading `=`, `+`, `-`, `@`, `\t`, `\r`; `LocalFilesystemStorage` rejects `..`/absolute paths, enforces `max_upload_bytes` (`413`), and serves downloads with `X-Content-Type-Options: nosniff`. |
 | PII egress to external LLM | Evidence or policy text containing Aadhaar/PAN/GSTIN sent to cloud LLM | Verhoeff-validated Aadhaar, PAN, GSTIN, email, and Indian phone redaction (`pii_redactor.rs`) executes deterministically before outbound LLM calls; offline retrieval works with zero external network calls. |
+
+## Public integrations (issue 58)
+
+| Threat | Boundary | Mitigation |
+|---|---|---|
+| Machine key reuse after revocation | Public `/v1/public/*` requests | 256-bit random credential, keyed digest at rest, per-request expiry and revocation checks, explicit read scopes, tenant-bound queries. |
+| Finding response exposes evidence outside its scope | Public read contract | Explicit finding response fields omit nested raw evidence; evidence has a separate scope and metadata-only responses. |
+| Forged or replayed webhook | Receiver boundary | Versioned HMAC over exact body bytes, event ID and attempt timestamp; receivers verify within five minutes and deduplicate stable IDs. |
+| Webhook SSRF or DNS rebinding | Outbound HTTP | HTTPS default, address classification at registration and delivery, DNS pinning for the actual connection, TLS hostname verification, proxies and redirects disabled. Private HTTPS requires an operator setting. |
+| Lost or duplicate delivery | SQLite outbox and remote receiver | Domain-row triggers create durable events and per-subscription deliveries in the same SQLite transaction; leased retries and stable IDs support at-least-once delivery. |
