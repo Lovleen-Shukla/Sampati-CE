@@ -1,6 +1,6 @@
 {
   "name": "sampati-ce-frontend",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "scripts": {
@@ -23,6 +23,7 @@
     "postcss": "^8.5.23"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
     "@eslint/js": "^9.17.0",
     "@playwright/test": "^1.49.1",
     "@types/node": "^22.10.5",
