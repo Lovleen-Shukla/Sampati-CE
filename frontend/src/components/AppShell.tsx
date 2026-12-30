@@ -9,6 +9,7 @@ import {
   Download,
   FileCheck2,
   LayoutDashboard,
+  Layers,
   Lock,
   LogOut,
   Menu,
@@ -28,6 +29,7 @@ import { useDialogFocus } from "@/lib/use-dialog-focus";
 const NAV_ITEMS = [
   { href: "/", labelKey: "nav.overview", icon: LayoutDashboard },
   { href: "/findings", labelKey: "nav.findings", icon: ShieldAlert },
+  { href: "/common-controls", labelKey: "nav.commonControls", icon: Layers },
   { href: "/controls", labelKey: "nav.controls", icon: BookOpenCheck },
   { href: "/applicability", labelKey: "nav.applicability", icon: Compass },
   { href: "/plugins", labelKey: "nav.plugins", icon: PlugZap },

@@ -25,6 +25,11 @@ import { PostureRing } from "@/components/PostureRing";
 import { PostureTrend } from "@/components/PostureTrend";
 import { t } from "@/i18n";
 import { api, exportAndDownload } from "@/lib/api-client";
+import {
+  commonControlPosture,
+  overviewCommonControlPosture,
+  type CommonControlPosture,
+} from "@/lib/common-controls";
 import { useAuth } from "@/lib/auth-context";
 import type { Overview } from "@/lib/openapi.types";
 
@@ -36,12 +41,33 @@ export default function OverviewPage() {
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Common-control posture is a separate headline number: counted once per
+  // real control, never blended with the per-framework posture below.
+  const [ccPosture, setCcPosture] = useState<CommonControlPosture | null>(null);
+  const [ccUnavailable, setCcUnavailable] = useState(false);
   const exportInFlightRef = useRef(false);
 
   const load = async () => {
     try {
       setError(null);
-      setData(await api.overview());
+      const overview = await api.overview();
+      setData(overview);
+      const embedded = overviewCommonControlPosture(overview);
+      if (embedded) {
+        setCcPosture(embedded);
+        setCcUnavailable(false);
+      } else {
+        // Older servers do not embed it in the overview payload; derive the
+        // same headline from the common-controls list. If that endpoint is
+        // absent too, the headline degrades to a plain note.
+        try {
+          setCcPosture(commonControlPosture(await api.listCommonControls()));
+          setCcUnavailable(false);
+        } catch {
+          setCcPosture(null);
+          setCcUnavailable(true);
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load overview");
     }
@@ -223,11 +249,73 @@ export default function OverviewPage() {
 
       {data && (
         <div className="mt-6 space-y-6">
+          <section
+            aria-label={t("overview.commonControlPosture")}
+            className="rounded-2xl border border-slate-200/80 border-l-4 border-l-saffron-400 bg-white p-6 shadow-card"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold tracking-tight text-navy-900">
+                  {t("overview.commonControlPosture")}
+                </h2>
+                <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
+                  {t("overview.commonControlPostureNote")}
+                </p>
+              </div>
+              <Link
+                href="/common-controls"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700 transition hover:bg-navy-100"
+              >
+                {t("overview.viewCommonControls")}
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+            {ccPosture && ccPosture.total > 0 ? (
+              <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
+                <div>
+                  <span className="tabular-nums text-4xl font-extrabold tracking-tight text-navy-900">
+                    {ccPosture.score.toFixed(0)}%
+                  </span>
+                  <span className="ml-2 text-xs font-semibold text-slate-600">
+                    {ccPosture.pass} of {ccPosture.total} common controls passing
+                  </span>
+                </div>
+                <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs font-medium">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                    <dt className="text-emerald-700">Pass</dt>
+                    <dd className="tabular-nums font-bold text-navy-900">{ccPosture.pass}</dd>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
+                    <dt className="text-rose-700">Fail</dt>
+                    <dd className="tabular-nums font-bold text-navy-900">{ccPosture.fail}</dd>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
+                    <dt className="text-amber-700">Partial</dt>
+                    <dd className="tabular-nums font-bold text-navy-900">{ccPosture.partial}</dd>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
+                    <dt className="text-slate-600">Unknown</dt>
+                    <dd className="tabular-nums font-bold text-navy-900">{ccPosture.unknown}</dd>
+                  </div>
+                </dl>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-slate-500">
+                {ccUnavailable
+                  ? t("overview.commonControlsUnavailable")
+                  : t("commonControls.empty")}
+              </p>
+            )}
+          </section>
           <div className="grid gap-5 lg:grid-cols-12">
             <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-5">
               <PostureRing
                 score={data.overall_posture_score}
-                label={t("overview.postureScore")}
+                label={t("overview.frameworkRowPosture")}
                 passingControls={passingControls}
                 totalControls={data.total_controls}
               />

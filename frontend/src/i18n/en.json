@@ -8,6 +8,7 @@
   "nav": {
     "overview": "Overview",
     "findings": "Findings",
+    "commonControls": "Common Controls",
     "controls": "Controls",
     "applicability": "Which packs apply?",
     "plugins": "Plugins",
@@ -47,6 +48,31 @@
     "noMatches": "No controls match your search.",
     "clearFilters": "Clear search and filter"
   },
+  "commonControls": {
+    "title": "Common Controls",
+    "subtitle": "Your task list: each real control once, with the framework requirements it covers. Framework rows remain the audit drill-down under Controls.",
+    "draftBannerTitle": "Draft mappings — not yet expert reviewed",
+    "draftBannerBody": "Where a mapping is marked draft, it is a working crosswalk, not proof that two clauses are legally equivalent. Do not rely on a draft mapping alone for an audit; the framework row and its citation stay the source of truth.",
+    "searchLabel": "Search common controls",
+    "searchPlaceholder": "Search by ID, title, category or owner...",
+    "allStatuses": "All statuses",
+    "covers": "Covers {count} requirements in {frameworks} frameworks",
+    "coversUnknown": "Coverage not reported yet",
+    "owner": "Owner",
+    "unassigned": "Unassigned",
+    "evidence": "Evidence",
+    "evidenceNotReported": "Not reported",
+    "empty": "No common controls yet. They appear here once the server provides the common-control layer for your installed packs.",
+    "unavailable": "Common controls could not be loaded from this server. The framework view under Controls keeps working as before.",
+    "noMatches": "No common controls match your search.",
+    "clearFilters": "Clear search and filter",
+    "backToList": "All common controls",
+    "mappedHeading": "Framework requirements covered",
+    "mappedEmpty": "No mapped framework requirements were reported for this control yet.",
+    "delta": "Extra for this framework",
+    "notYetMapped": "Not yet mapped to a common control",
+    "mappedTo": "Common control"
+  },
   "auth": {
     "loginTitle": "Sign in to Sampati CE",
     "loginSubtitle": "Local authentication (Community Edition). SSO/SAML/OIDC is part of Enterprise.",
@@ -74,7 +100,12 @@
     "pluginsConnected": "Connected plugins",
     "frameworks": "Framework progress",
     "recentActivity": "Recent audit events",
-    "noFrameworks": "No compliance plugins installed yet. Install a compliance plugin package to see controls."
+    "noFrameworks": "No compliance plugins installed yet. Install a compliance plugin package to see controls.",
+    "commonControlPosture": "Common-control posture",
+    "commonControlPostureNote": "Share of common controls passing. Counted once per real control, separately from per-framework posture below — the two are never blended into one number.",
+    "frameworkRowPosture": "Framework-row posture",
+    "commonControlsUnavailable": "Common controls are not available from this server yet. Per-framework posture below is unaffected.",
+    "viewCommonControls": "View common controls"
   },
   "trend": {
     "title": "Posture trend",

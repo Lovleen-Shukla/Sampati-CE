@@ -40,6 +40,12 @@ import {
   type ExportAndDownloadResult,
 } from "./export-utils";
 import { demoSessionEnded, isDemoMode, leaveDemo, sessionHeaders } from "./workspace";
+import {
+  normalizeCommonControlDetail,
+  normalizeCommonControlList,
+  type CommonControlDetail,
+  type CommonControlSummary,
+} from "./common-controls";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
@@ -230,6 +236,18 @@ export const api = {
   applicabilityPacks: () => request<{ packs: PackApplicability[] }>("/v1/applicability/packs"),
   listControls: (framework?: string) =>
     request<Control[]>(`/v1/controls${framework ? `?framework=${encodeURIComponent(framework)}` : ""}`),
+  // Common control layer. Same /v1 convention as every other route here;
+  // responses are normalized so alternate envelope/field spellings and a
+  // not-yet-deployed backend (404) degrade gracefully in the UI.
+  listCommonControls: async (): Promise<CommonControlSummary[]> =>
+    normalizeCommonControlList(await request<unknown>("/v1/common-controls")),
+  /** Raw list payload, for row-level mapping data when the API includes it. */
+  listCommonControlsRaw: () => request<unknown>("/v1/common-controls"),
+  getCommonControl: async (id: string): Promise<CommonControlDetail | null> =>
+    normalizeCommonControlDetail(
+      await request<unknown>(`/v1/common-controls/${encodeURIComponent(id)}`),
+      id
+    ),
   pluginCatalog: () =>
     request<{
       plugins: PluginManifest[];
