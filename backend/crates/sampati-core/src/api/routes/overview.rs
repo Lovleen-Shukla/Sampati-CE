@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::api::AppState;
 use crate::api::auth::authenticate;
 use crate::api::error::ApiError;
+use crate::api::routes::common_controls::{CommonControlOverview, overview_summary};
 use crate::core::posture::{
     FrameworkSummary, PostureHistory, compute_frameworks_summary_filtered, load_posture_history,
     posture_score,
@@ -29,6 +30,9 @@ pub struct OverviewOut {
     pub severity_counts: BTreeMap<String, usize>,
     pub plugin_counts: BTreeMap<String, usize>,
     pub frameworks: Vec<FrameworkSummary>,
+    /// Headline posture over common controls, kept separate from the
+    /// per-framework posture above.
+    pub common_control_posture: CommonControlOverview,
     pub recent_audit_events: Vec<AuditEventRow>,
 }
 
@@ -190,6 +194,9 @@ pub async fn overview(
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| ApiError::internal(format!("Failed collecting audit events: {e}")))?;
 
+    let common_control_posture =
+        overview_summary(&conn, &user.scope(), assigned.as_deref()).map_err(ApiError::internal)?;
+
     Ok(Json(OverviewOut {
         organization_name: org_name,
         entity_name,
@@ -201,6 +208,7 @@ pub async fn overview(
         severity_counts,
         plugin_counts,
         frameworks,
+        common_control_posture,
         recent_audit_events,
     }))
 }

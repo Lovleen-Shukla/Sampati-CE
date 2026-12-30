@@ -13,6 +13,8 @@ pub const PROTOCOL_VERSION: &str = "1.0.0";
 const MANIFEST_SCHEMA_JSON: &str = include_str!("../schemas/plugin-manifest.v1.schema.json");
 const EVIDENCE_SCHEMA_JSON: &str = include_str!("../schemas/evidence-record.v1.schema.json");
 const CONTROL_SCHEMA_JSON: &str = include_str!("../schemas/control-definition.v1.schema.json");
+const COMMON_CONTROL_SCHEMA_JSON: &str = include_str!("../schemas/common-control.v1.schema.json");
+const CONTROL_MAPPING_SCHEMA_JSON: &str = include_str!("../schemas/control-mapping.v1.schema.json");
 
 pub type MapValue = BTreeMap<String, Value>;
 
@@ -252,6 +254,25 @@ pub enum EvaluationStatus {
 }
 
 impl EvaluationStatus {
+    pub fn from_str_lossy(s: &str) -> Self {
+        match s {
+            "pass" => Self::Pass,
+            "fail" => Self::Fail,
+            "partial" => Self::Partial,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// Derivation precedence: fail > unknown > partial > pass. Higher is worse.
+    pub fn precedence_rank(&self) -> u8 {
+        match self {
+            Self::Pass => 0,
+            Self::Partial => 1,
+            Self::Unknown => 2,
+            Self::Fail => 3,
+        }
+    }
+
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Pass => "pass",
@@ -506,6 +527,137 @@ pub struct ProtocolResponse {
     pub result: Option<Value>,
 }
 
+/// How a framework requirement relates to a common control.
+///
+/// - `equivalent`: satisfying the common control satisfies the requirement.
+/// - `subset`: the requirement demands less than the common control, so a
+///   common-control pass also passes the requirement.
+/// - `superset`: the requirement demands more; a common-control pass alone
+///   is only partial until the mapping delta also passes.
+/// - `related`: informational only; never auto-passes.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MappingType {
+    Equivalent,
+    Subset,
+    Superset,
+    Related,
+}
+
+impl MappingType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Equivalent => "equivalent",
+            Self::Subset => "subset",
+            Self::Superset => "superset",
+            Self::Related => "related",
+        }
+    }
+
+    pub fn from_str_lossy(s: &str) -> Self {
+        match s {
+            "equivalent" => Self::Equivalent,
+            "subset" => Self::Subset,
+            "superset" => Self::Superset,
+            _ => Self::Related,
+        }
+    }
+
+    /// Whether a common-control result may be inherited by the requirement.
+    pub fn inherits(&self) -> bool {
+        matches!(self, Self::Equivalent | Self::Subset)
+    }
+}
+
+fn default_review_interval_days() -> u32 {
+    365
+}
+fn default_definition_version() -> u32 {
+    1
+}
+fn default_definition_status() -> String {
+    "draft".to_string()
+}
+fn default_manual_test() -> RuleSpec {
+    RuleSpec {
+        engine: RuleEngine::Manual,
+        quantifier: "all".to_string(),
+        all_of: vec![],
+        any_of: vec![],
+        none_of: vec![],
+        check_function: None,
+        params: MapValue::new(),
+    }
+}
+
+/// One real-world control, defined once and mapped to many framework
+/// requirements. Definitions ship as versioned data, not code.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CommonControlDefinition {
+    pub id: String,
+    pub title: String,
+    #[serde(default = "default_category")]
+    pub category: String,
+    pub description: String,
+    #[serde(default)]
+    pub evidence_types: Vec<String>,
+    #[serde(default = "default_manual_test")]
+    pub test: RuleSpec,
+    #[serde(default)]
+    pub manual_evidence: Option<ManualEvidenceSpec>,
+    #[serde(default = "default_owner_role")]
+    pub owner_role_hint: String,
+    #[serde(default = "default_review_interval_days")]
+    pub review_interval_days: u32,
+    #[serde(default = "default_definition_version")]
+    pub version: u32,
+    /// `draft`, `reviewed` or `deprecated`. Draft definitions have not had
+    /// independent expert review and must be labelled as such.
+    #[serde(default = "default_definition_status")]
+    pub status: String,
+}
+
+/// The framework-specific extra a `superset` requirement demands beyond the
+/// common control. `evaluation: direct_row` means the delta is the
+/// requirement's own direct evaluation; `rule`/`manual` carry their own spec.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MappingDelta {
+    pub description: String,
+    #[serde(default = "default_delta_evaluation")]
+    pub evaluation: String,
+    #[serde(default)]
+    pub test: Option<RuleSpec>,
+    #[serde(default)]
+    pub manual_evidence: Option<ManualEvidenceSpec>,
+}
+
+fn default_delta_evaluation() -> String {
+    "direct_row".to_string()
+}
+
+/// One framework requirement mapped to one common control. A requirement may
+/// map to several common controls; a common control maps to many requirements.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ControlMappingDefinition {
+    #[serde(default)]
+    pub pack: String,
+    #[serde(default)]
+    pub framework: String,
+    #[serde(default)]
+    pub framework_version: String,
+    pub control_id: String,
+    pub common_control_id: String,
+    pub mapping_type: MappingType,
+    #[serde(default)]
+    pub delta: Option<MappingDelta>,
+    /// `high`, `medium` or `low` mapping confidence, shown to the user.
+    pub confidence: String,
+    /// `draft` until an expert has reviewed the mapping.
+    pub review_status: String,
+    #[serde(default)]
+    pub source: String,
+}
+
 fn canonicalize_json(val: &Value) -> Value {
     match val {
         Value::Object(map) => {
@@ -581,4 +733,14 @@ pub fn validate_control(val: &Value) -> Result<ControlDefinition, String> {
 pub fn validate_evidence(val: &Value) -> Result<EvidenceRecord, String> {
     validate_schema(EVIDENCE_SCHEMA_JSON, val)?;
     serde_json::from_value(val.clone()).map_err(|e| format!("Invalid evidence record: {e}"))
+}
+
+pub fn validate_common_control(val: &Value) -> Result<CommonControlDefinition, String> {
+    validate_schema(COMMON_CONTROL_SCHEMA_JSON, val)?;
+    serde_json::from_value(val.clone()).map_err(|e| format!("Invalid common control: {e}"))
+}
+
+pub fn validate_control_mapping(val: &Value) -> Result<ControlMappingDefinition, String> {
+    validate_schema(CONTROL_MAPPING_SCHEMA_JSON, val)?;
+    serde_json::from_value(val.clone()).map_err(|e| format!("Invalid control mapping: {e}"))
 }

@@ -64,7 +64,7 @@ impl Database {
         })
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 2;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 3;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -98,6 +98,53 @@ impl Database {
             conn.execute_batch("COMMIT;")
                 .map_err(|e| format!("Failed committing integration migration: {e}"))?;
         }
+        if current < 3 {
+            conn.execute_batch("BEGIN IMMEDIATE;")
+                .map_err(|e| format!("Failed starting common-control migration: {e}"))?;
+            let result = Self::migrate_manual_evidence_common_control(conn).and_then(|()| {
+                conn.execute_batch("PRAGMA user_version = 3;")
+                    .map_err(|e| format!("Failed updating SQLite user_version to 3: {e}"))
+            });
+            match result {
+                Ok(()) => {
+                    conn.execute_batch("COMMIT;")
+                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
+                }
+                Err(err) => {
+                    let _ = conn.execute_batch("ROLLBACK;");
+                    return Err(err);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Manual evidence may be uploaded once against a common control instead
+    /// of (or as well as) a single framework requirement.
+    fn migrate_manual_evidence_common_control(conn: &Connection) -> Result<(), String> {
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(manual_evidence_uploads)")
+            .map_err(|e| format!("Failed inspecting manual_evidence_uploads columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing manual_evidence_uploads columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(stmt);
+        if !existing.contains("common_control_id") {
+            conn.execute(
+                "ALTER TABLE manual_evidence_uploads ADD COLUMN common_control_id TEXT",
+                [],
+            )
+            .map_err(|e| {
+                format!("Failed adding common_control_id to manual_evidence_uploads: {e}")
+            })?;
+        }
+        conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_common
+             ON manual_evidence_uploads(org_id, entity_id, common_control_id);",
+        )
+        .map_err(|e| format!("Failed indexing manual evidence common control: {e}"))?;
         Ok(())
     }
 
@@ -233,6 +280,10 @@ pub struct EvidenceRow {
 pub struct ManualEvidenceRow {
     pub id: String,
     pub control_id: String,
+    /// Set when the upload was made against a common control; the same
+    /// evidence is then reused for every mapped framework requirement.
+    #[serde(default)]
+    pub common_control_id: Option<String>,
     pub title: String,
     pub document_ref: String,
     pub file_type: String,

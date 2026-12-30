@@ -29,11 +29,18 @@ pub struct EvidenceQuery {
 #[derive(Debug, Deserialize)]
 pub struct ManualEvidenceQuery {
     pub control_id: Option<String>,
+    pub common_control_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct CreateManualEvidenceRequest {
+    /// Framework requirement id. May be empty when `common_control_id` is
+    /// set: one upload against a common control is reused for every mapped
+    /// framework requirement.
+    #[serde(default)]
     pub control_id: String,
+    #[serde(default)]
+    pub common_control_id: Option<String>,
     pub title: String,
     pub document_ref: String,
     #[serde(default = "default_file_type")]
@@ -151,6 +158,7 @@ fn decode_manual_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ManualEvidenceRo
         mime_type: r.get(11)?,
         size_bytes: r.get(12)?,
         created_at: parse_dt(&r.get::<_, String>(13)?),
+        common_control_id: r.get(14)?,
     })
 }
 
@@ -164,7 +172,7 @@ pub async fn list_manual_evidence(
     let conn = state.db.lock();
     let mut stmt = conn
         .prepare(
-            "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at
+            "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at, common_control_id
              FROM manual_evidence_uploads WHERE org_id = ?1 AND entity_id = ?2
              ORDER BY created_at DESC",
         )
@@ -181,6 +189,12 @@ pub async fn list_manual_evidence(
         if let Some(ref cid) = q.control_id
             && !cid.trim().is_empty()
             && &row.control_id != cid
+        {
+            continue;
+        }
+        if let Some(ref ccid) = q.common_control_id
+            && !ccid.trim().is_empty()
+            && row.common_control_id.as_deref() != Some(ccid.trim())
         {
             continue;
         }
@@ -211,17 +225,35 @@ pub async fn create_manual_evidence(
     );
     let content_hash = hex::encode(hasher.finalize());
 
-    let ctrl_clean = req.control_id.trim().to_string();
+    let cc_clean = req
+        .common_control_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_string);
+    // control_id stays populated for older readers: a common-control upload
+    // stores the common control id there as well as in its own column.
+    let ctrl_clean = if req.control_id.trim().is_empty() {
+        cc_clean.clone().unwrap_or_default()
+    } else {
+        req.control_id.trim().to_string()
+    };
+    if ctrl_clean.is_empty() {
+        return Err(ApiError::bad_request(
+            "Either 'control_id' or 'common_control_id' is required",
+        ));
+    }
     {
         let conn = state.db.lock();
         conn.execute(
-            "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, NULL, NULL, NULL, NULL, ?12)",
+            "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, common_control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, NULL, NULL, NULL, NULL, ?13)",
             params![
                 &id,
                 &scope.org_id,
                 &scope.entity_id,
                 &ctrl_clean,
+                &cc_clean,
                 req.title.trim(),
                 req.document_ref.trim(),
                 req.file_type.trim(),
@@ -241,12 +273,17 @@ pub async fn create_manual_evidence(
             &user.email,
             "evidence.manual.create",
             &id,
-            json!({"control_id": &ctrl_clean, "document_ref": req.document_ref}),
+            json!({"control_id": &ctrl_clean, "common_control_id": &cc_clean, "document_ref": req.document_ref}),
         );
     }
 
     let reg = state.registry.read().expect("registry poisoned").clone();
-    let control_ids = vec![ctrl_clean.clone()];
+    let mut control_ids = vec![ctrl_clean.clone()];
+    if let Some(cc) = &cc_clean
+        && !control_ids.contains(cc)
+    {
+        control_ids.push(cc.clone());
+    }
     let _ = evaluate_controls_for_tenant(
         &state.db,
         &scope,
@@ -262,6 +299,7 @@ pub async fn create_manual_evidence(
     let out = ManualEvidenceRow {
         id,
         control_id: ctrl_clean,
+        common_control_id: cc_clean,
         title: req.title.trim().to_string(),
         document_ref: req.document_ref.trim().to_string(),
         file_type: req.file_type.trim().to_string(),
@@ -288,6 +326,7 @@ pub async fn upload_manual_evidence(
     let scope = user.scope();
 
     let mut control_id = String::new();
+    let mut common_control_id = String::new();
     let mut title = String::new();
     let mut summary = String::new();
     let mut expires_at: Option<DateTime<Utc>> = None;
@@ -324,6 +363,7 @@ pub async fn upload_manual_evidence(
             })?;
             match name.as_str() {
                 "control_id" => control_id = txt.trim().to_string(),
+                "common_control_id" => common_control_id = txt.trim().to_string(),
                 "title" => title = txt.trim().to_string(),
                 "summary" => summary = txt.trim().to_string(),
                 "expires_at" if !txt.trim().is_empty() => {
@@ -337,11 +377,15 @@ pub async fn upload_manual_evidence(
     }
 
     let bytes = file_bytes.ok_or_else(|| ApiError::bad_request("Missing uploaded file"))?;
+    if control_id.is_empty() {
+        control_id = common_control_id.clone();
+    }
     if control_id.is_empty() || title.is_empty() {
         return Err(ApiError::bad_request(
-            "Fields 'control_id' and 'title' are required",
+            "Fields 'control_id' (or 'common_control_id') and 'title' are required",
         ));
     }
+    let common_control_id = (!common_control_id.is_empty()).then_some(common_control_id);
     if original_filename.is_empty() {
         original_filename = "evidence.pdf".to_string();
     }
@@ -396,13 +440,14 @@ pub async fn upload_manual_evidence(
     {
         let conn = state.db.lock();
         conn.execute(
-            "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+            "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, common_control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             params![
                 &id,
                 &scope.org_id,
                 &scope.entity_id,
                 &control_id,
+                &common_control_id,
                 &title,
                 &doc_ref,
                 &ext,
@@ -426,12 +471,17 @@ pub async fn upload_manual_evidence(
             &user.email,
             "evidence.manual.upload",
             &id,
-            json!({"control_id": control_id, "filename": original_filename, "sha256": content_hash}),
+            json!({"control_id": control_id, "common_control_id": common_control_id, "filename": original_filename, "sha256": content_hash}),
         );
     }
 
     let reg = state.registry.read().expect("registry poisoned").clone();
-    let control_ids = vec![control_id.clone()];
+    let mut control_ids = vec![control_id.clone()];
+    if let Some(cc) = &common_control_id
+        && !control_ids.contains(cc)
+    {
+        control_ids.push(cc.clone());
+    }
     let _ = evaluate_controls_for_tenant(
         &state.db,
         &scope,
@@ -449,6 +499,7 @@ pub async fn upload_manual_evidence(
         Json(ManualEvidenceRow {
             id,
             control_id,
+            common_control_id,
             title,
             document_ref: doc_ref,
             file_type: ext,
@@ -476,7 +527,7 @@ pub async fn download_manual_evidence(
     let row = {
         let conn = state.db.lock();
         conn.query_row(
-            "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at
+            "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at, common_control_id
              FROM manual_evidence_uploads WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
             params![&id, &scope.org_id, &scope.entity_id],
             decode_manual_row,

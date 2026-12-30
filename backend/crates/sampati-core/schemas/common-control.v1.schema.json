@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common-control.v1.schema.json",
+  "title": "CommonControl",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "category",
+    "description"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z]{2,5}-[0-9]{2,3}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence_types": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "test": {
+      "type": "object",
+      "required": [
+        "engine"
+      ],
+      "properties": {
+        "engine": {
+          "enum": [
+            "yaml",
+            "manual",
+            "subprocess"
+          ]
+        },
+        "quantifier": {
+          "type": "string"
+        },
+        "all_of": {
+          "type": "array"
+        },
+        "any_of": {
+          "type": "array"
+        },
+        "none_of": {
+          "type": "array"
+        },
+        "check_function": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "params": {
+          "type": "object"
+        }
+      }
+    },
+    "manual_evidence": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "guidance"
+      ],
+      "properties": {
+        "guidance": {
+          "type": "string",
+          "minLength": 1
+        },
+        "accepted_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "review_interval_days": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "owner_role_hint": {
+      "type": "string"
+    },
+    "review_interval_days": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    }
+  }
+}

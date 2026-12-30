@@ -1,0 +1,191 @@
+# Draft row-level mappings for the cert-in pack: framework requirement -> common control.
+#
+# Generated from a keyword-clustering first pass; expert review is pending
+# (`review_status: draft` on every mapping). Mapping types are deliberately
+# conservative: high-confidence manual requirements are `equivalent` (a
+# common-control pass inherits), automated or medium-confidence manual
+# requirements are `superset` (common-control pass alone is only partial
+# until the requirement's own evidence passes), and medium-confidence
+# automated requirements are `related` (informational, never auto-passes).
+# Unmapped requirements are not listed and keep being evaluated directly.
+schema_version: 1.0.0
+pack: cert-in
+framework: CERT-In
+framework_version: '2022'
+review_status: draft
+mappings:
+- control_id: CERTIN-01
+  common_control_id: NET-15
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CERTIN-03
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Six-hour incident reporting
+      procedure defined. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: CERTIN-06
+  common_control_id: AST-09
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Scanning, compromise and unauthorised
+      access are reportable. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CERTIN-07
+  common_control_id: END-01
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CERTIN-18
+  common_control_id: LOG-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Logs retained securely for
+      rolling 180 days. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: CERTIN-21
+  common_control_id: LOG-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Log integrity and access protection.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CERTIN-23
+  common_control_id: NET-03
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CERTIN-25
+  common_control_id: SEC-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Subscriber records kept five
+      years after service ends. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CERTIN-26
+  common_control_id: SEC-04
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CERTIN-28
+  common_control_id: IAM-16
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: KYC document requirements
+      followed where applicable. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CERTIN-31
+  common_control_id: GOV-06
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Applicability by entity type
+      determined. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CERTIN-34
+  common_control_id: SEC-06
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CERTIN-35
+  common_control_id: IAM-16
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Virtual-asset KYC/transaction
+      records reconstructable. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CERTIN-36
+  common_control_id: NET-15
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CERTIN-39
+  common_control_id: GOV-06
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: No exemption assumed by size
+      or sector. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CERTIN-40
+  common_control_id: INC-06
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CERTIN-43
+  common_control_id: IAM-16
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CERTIN-45
+  common_control_id: DAT-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CERTIN-49
+  common_control_id: APP-07
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: SBOM/QBOM/CBOM/AIBOM/HBOM
+      technical guidelines considered. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CERTIN-51
+  common_control_id: RSK-09
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Unauthorised financial transactions
+      also reported for fraud response. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
