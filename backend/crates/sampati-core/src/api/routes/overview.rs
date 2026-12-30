@@ -12,7 +12,7 @@ use crate::api::AppState;
 use crate::api::auth::authenticate;
 use crate::api::error::ApiError;
 use crate::core::posture::{
-    FrameworkSummary, PostureHistory, compute_frameworks_summary, load_posture_history,
+    FrameworkSummary, PostureHistory, compute_frameworks_summary_filtered, load_posture_history,
     posture_score,
 };
 use crate::db::{AuditEventRow, ControlRow, parse_dt};
@@ -59,9 +59,16 @@ pub async fn overview(
         )
         .unwrap_or_else(|_| state.settings.default_entity_name.clone());
 
-    let (frameworks, total_controls, total_pass_controls) =
-        compute_frameworks_summary(&conn, &user.org_id, &user.entity_id)
-            .map_err(ApiError::internal)?;
+    let assigned = state
+        .extensions
+        .entity_framework_filter(&conn, &user.entity_id);
+    let (frameworks, total_controls, total_pass_controls) = compute_frameworks_summary_filtered(
+        &conn,
+        &user.org_id,
+        &user.entity_id,
+        assigned.as_deref(),
+    )
+    .map_err(ApiError::internal)?;
 
     let mut status_counts = BTreeMap::from([
         ("pass".to_string(), 0usize),
@@ -77,17 +84,28 @@ pub async fn overview(
     ]);
 
     let mut f_stmt = conn
-        .prepare("SELECT status, severity FROM findings WHERE org_id = ?1 AND entity_id = ?2")
+        .prepare(
+            "SELECT status, severity, framework FROM findings WHERE org_id = ?1 AND entity_id = ?2",
+        )
         .map_err(|e| ApiError::internal(format!("Failed reading overview findings: {e}")))?;
-    let f_rows: Vec<(String, String)> = f_stmt
+    let f_rows: Vec<(String, String, String)> = f_stmt
         .query_map(params![&user.org_id, &user.entity_id], |r| {
-            Ok((r.get(0)?, r.get(1)?))
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
         })
         .map_err(|e| ApiError::internal(format!("Failed mapping overview findings: {e}")))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| ApiError::internal(format!("Failed collecting overview findings: {e}")))?;
     drop(f_stmt);
 
+    let f_rows: Vec<(String, String)> = f_rows
+        .into_iter()
+        .filter(|(_, _, fw)| {
+            assigned
+                .as_ref()
+                .is_none_or(|allowed| allowed.iter().any(|a| a == fw))
+        })
+        .map(|(st, sev, _)| (st, sev))
+        .collect();
     let total_findings = f_rows.len();
     for (st, sev) in f_rows {
         *status_counts.entry(st).or_insert(0) += 1;
@@ -148,11 +166,13 @@ pub async fn overview(
     let mut a_stmt = conn
         .prepare(
             "SELECT id, org_id, entity_id, actor, action, target, metadata_json, at
-             FROM audit_events WHERE org_id = ?1 ORDER BY at DESC LIMIT 12",
+             FROM audit_events
+             WHERE org_id = ?1 AND (entity_id = ?2 OR entity_id IS NULL)
+             ORDER BY at DESC LIMIT 12",
         )
         .map_err(|e| ApiError::internal(format!("Failed querying audit events: {e}")))?;
     let recent_audit_events = a_stmt
-        .query_map(params![&user.org_id], |r| {
+        .query_map(params![&user.org_id, &user.entity_id], |r| {
             let meta_str: String = r.get(6)?;
             Ok(AuditEventRow {
                 id: r.get(0)?,
@@ -173,7 +193,7 @@ pub async fn overview(
     Ok(Json(OverviewOut {
         organization_name: org_name,
         entity_name,
-        edition: "community".to_string(),
+        edition: state.extensions.edition().to_string(),
         overall_posture_score,
         total_controls,
         total_findings,
@@ -191,8 +211,16 @@ pub async fn list_frameworks(
 ) -> Result<Json<Vec<FrameworkSummary>>, ApiError> {
     let user = authenticate(&state, &headers)?;
     let conn = state.db.lock();
-    let (frameworks, _, _) = compute_frameworks_summary(&conn, &user.org_id, &user.entity_id)
-        .map_err(ApiError::internal)?;
+    let assigned = state
+        .extensions
+        .entity_framework_filter(&conn, &user.entity_id);
+    let (frameworks, _, _) = compute_frameworks_summary_filtered(
+        &conn,
+        &user.org_id,
+        &user.entity_id,
+        assigned.as_deref(),
+    )
+    .map_err(ApiError::internal)?;
     Ok(Json(frameworks))
 }
 
@@ -270,8 +298,11 @@ pub async fn list_controls(
     headers: HeaderMap,
     Query(q): Query<ControlsQuery>,
 ) -> Result<Json<Vec<ControlRow>>, ApiError> {
-    let _user = authenticate(&state, &headers)?;
+    let user = authenticate(&state, &headers)?;
     let conn = state.db.lock();
+    let assigned = state
+        .extensions
+        .entity_framework_filter(&conn, &user.entity_id);
     let mut stmt = conn
         .prepare(
             "SELECT id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint
@@ -292,6 +323,11 @@ pub async fn list_controls(
         {
             continue;
         }
+        if let Some(allowed) = &assigned
+            && !allowed.iter().any(|a| a == &c.framework)
+        {
+            continue;
+        }
         out.push(c);
     }
     Ok(Json(out))
@@ -302,8 +338,11 @@ pub async fn get_control(
     headers: HeaderMap,
     Path(control_id): Path<String>,
 ) -> Result<Json<ControlRow>, ApiError> {
-    let _user = authenticate(&state, &headers)?;
+    let user = authenticate(&state, &headers)?;
     let conn = state.db.lock();
+    let assigned = state
+        .extensions
+        .entity_framework_filter(&conn, &user.entity_id);
     let row = conn
         .query_row(
             "SELECT id, plugin_id, control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint
@@ -314,5 +353,12 @@ pub async fn get_control(
         .optional()
         .map_err(|e| ApiError::internal(format!("Failed reading control: {e}")))?
         .ok_or_else(|| ApiError::not_found(format!("Control '{control_id}' not found")))?;
+    if let Some(allowed) = &assigned
+        && !allowed.iter().any(|a| a == &row.framework)
+    {
+        return Err(ApiError::not_found(format!(
+            "Control '{control_id}' not found"
+        )));
+    }
     Ok(Json(row))
 }

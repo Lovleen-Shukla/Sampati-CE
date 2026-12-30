@@ -107,6 +107,19 @@ pub fn compute_frameworks_summary(
     org_id: &str,
     entity_id: &str,
 ) -> Result<(Vec<FrameworkSummary>, usize, usize), String> {
+    compute_frameworks_summary_filtered(conn, org_id, entity_id, None)
+}
+
+/// As above, restricted to `framework_filter` when present
+/// (Enterprise per-client framework assignment). Controls and
+/// findings outside the client's assigned frameworks are not that
+/// client's posture and are excluded entirely.
+pub fn compute_frameworks_summary_filtered(
+    conn: &Connection,
+    org_id: &str,
+    entity_id: &str,
+    framework_filter: Option<&[String]>,
+) -> Result<(Vec<FrameworkSummary>, usize, usize), String> {
     let mut ctrl_stmt = conn
         .prepare("SELECT framework, framework_version, control_id FROM controls ORDER BY framework, control_id")
         .map_err(|e| format!("Failed querying framework controls: {e}"))?;
@@ -137,6 +150,11 @@ pub fn compute_frameworks_summary(
 
     let mut by_fw: BTreeMap<(String, String), FrameworkTallies> = BTreeMap::new();
     for (fw, fw_ver, cid) in ctrl_rows {
+        if let Some(allowed) = framework_filter
+            && !allowed.iter().any(|a| a == &fw)
+        {
+            continue;
+        }
         let st = control_status
             .get(&(fw.clone(), cid))
             .copied()
@@ -178,7 +196,21 @@ pub fn record_posture_snapshot(
     scope: &TenantScope,
     at: DateTime<Utc>,
 ) -> Result<usize, String> {
-    let (frameworks, _, _) = compute_frameworks_summary(conn, &scope.org_id, &scope.entity_id)?;
+    record_posture_snapshot_filtered(conn, scope, at, None)
+}
+
+pub fn record_posture_snapshot_filtered(
+    conn: &Connection,
+    scope: &TenantScope,
+    at: DateTime<Utc>,
+    framework_filter: Option<&[String]>,
+) -> Result<usize, String> {
+    let (frameworks, _, _) = compute_frameworks_summary_filtered(
+        conn,
+        &scope.org_id,
+        &scope.entity_id,
+        framework_filter,
+    )?;
     let date = at.date_naive().format("%Y-%m-%d").to_string();
     let recorded_at = at.to_rfc3339();
 
