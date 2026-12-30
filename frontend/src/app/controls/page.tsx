@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { BookOpenCheck, ChevronDown, Layers, Search, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { SeverityBadge } from "@/components/SeverityBadge";
@@ -15,7 +16,13 @@ import {
   summarizeMapping,
   type RequirementGroup,
 } from "@/lib/control-mapping";
+import {
+  mappedCommonControlsByRow,
+  rowMappingKey,
+} from "@/lib/common-controls";
 import type { Control, MappingSuggestionResponse } from "@/lib/openapi.types";
+
+type RowCommonControls = Map<string, Array<{ id: string; title: string }>>;
 
 type ViewMode = "controls" | "requirements";
 
@@ -26,8 +33,20 @@ function plural(count: number, oneKey: string, manyKey: string): string {
 // Rendering every control of a large requirement group at once is slow and unreadable.
 const GROUP_PREVIEW_SIZE = 25;
 
-function ControlCard({ control: c, allGroups }: { control: Control; allGroups: RequirementGroup[] }) {
+function ControlCard({
+  control: c,
+  allGroups,
+  rowCommonControls,
+}: {
+  control: Control;
+  allGroups: RequirementGroup[];
+  rowCommonControls: RowCommonControls;
+}) {
   const mapped = mappedFrameworks(c, allGroups);
+  // Only shown when the server actually returned row-level mapping data;
+  // missing data must never read as "not yet mapped".
+  const commonControls = rowCommonControls.get(rowMappingKey(c.framework, c.control_id));
+  const mappingKnown = rowCommonControls.size > 0;
   const otherFrameworks = new Set(mapped.flatMap((m) => m.frameworks.map((f) => f.framework))).size;
   return (
     <details className="group overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card transition hover:border-navy-200">
@@ -38,6 +57,25 @@ function ControlCard({ control: c, allGroups }: { control: Control; allGroups: R
           </span>
           <span className="font-bold text-navy-900">{c.title}</span>
           <SeverityBadge severity={c.severity} />
+          {mappingKnown &&
+            (commonControls && commonControls.length > 0 ? (
+              commonControls.map((cc) => (
+                <Link
+                  key={cc.id}
+                  href={`/common-controls/${encodeURIComponent(cc.id)}`}
+                  onClick={(e) => e.stopPropagation()}
+                  title={`${t("commonControls.mappedTo")}: ${cc.title}`}
+                  className="inline-flex items-center gap-1 rounded-md border border-saffron-300 bg-saffron-50 px-2 py-0.5 text-[11px] font-semibold text-saffron-700 transition hover:bg-saffron-100"
+                >
+                  <Layers className="h-3 w-3" aria-hidden="true" />
+                  {cc.id}
+                </Link>
+              ))
+            ) : (
+              <span className="inline-flex items-center rounded-md border border-dashed border-slate-300 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                {t("commonControls.notYetMapped")}
+              </span>
+            ))}
         </div>
         <div className="flex items-center gap-2.5 text-xs text-slate-500">
           {mapped.length > 0 && (
@@ -118,7 +156,15 @@ function ControlCard({ control: c, allGroups }: { control: Control; allGroups: R
   );
 }
 
-function RequirementCard({ group, allGroups }: { group: RequirementGroup; allGroups: RequirementGroup[] }) {
+function RequirementCard({
+  group,
+  allGroups,
+  rowCommonControls,
+}: {
+  group: RequirementGroup;
+  allGroups: RequirementGroup[];
+  rowCommonControls: RowCommonControls;
+}) {
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? group.controls : group.controls.slice(0, GROUP_PREVIEW_SIZE);
   const hidden = group.controls.length - shown.length;
@@ -156,7 +202,12 @@ function RequirementCard({ group, allGroups }: { group: RequirementGroup; allGro
       </summary>
       <div className="space-y-2.5 border-t border-slate-100 bg-slate-50/70 p-4">
         {shown.map((c) => (
-          <ControlCard key={c.id} control={c} allGroups={allGroups} />
+          <ControlCard
+            key={c.id}
+            control={c}
+            allGroups={allGroups}
+            rowCommonControls={rowCommonControls}
+          />
         ))}
         {hidden > 0 && (
           <button
@@ -182,6 +233,16 @@ export default function ControlsPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rowCommonControls, setRowCommonControls] = useState<RowCommonControls>(new Map());
+
+  useEffect(() => {
+    // Best-effort: the framework view must keep working when the
+    // common-control layer is not deployed on this server yet.
+    api
+      .listCommonControlsRaw()
+      .then((payload) => setRowCommonControls(mappedCommonControlsByRow(payload)))
+      .catch(() => setRowCommonControls(new Map()));
+  }, []);
 
   useEffect(() => {
     api
@@ -428,10 +489,18 @@ export default function ControlsPage() {
               key={group.requirement || "none"}
               group={group}
               allGroups={allGroups}
+              rowCommonControls={rowCommonControls}
             />
           ))
         ) : (
-          visible.map((c) => <ControlCard key={c.id} control={c} allGroups={allGroups} />)
+          visible.map((c) => (
+            <ControlCard
+              key={c.id}
+              control={c}
+              allGroups={allGroups}
+              rowCommonControls={rowCommonControls}
+            />
+          ))
         )}
       </div>
     </AppShell>
