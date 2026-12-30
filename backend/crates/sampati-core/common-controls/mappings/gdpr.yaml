@@ -1,0 +1,542 @@
+# Draft row-level mappings for the gdpr pack: framework requirement -> common control.
+#
+# Generated from a keyword-clustering first pass; expert review is pending
+# (`review_status: draft` on every mapping). Mapping types are deliberately
+# conservative: high-confidence manual requirements are `equivalent` (a
+# common-control pass inherits), automated or medium-confidence manual
+# requirements are `superset` (common-control pass alone is only partial
+# until the requirement's own evidence passes), and medium-confidence
+# automated requirements are `related` (informational, never auto-passes).
+# Unmapped requirements are not listed and keep being evaluated directly.
+schema_version: 1.0.0
+pack: gdpr
+framework: GDPR
+framework_version: 2016/679
+review_status: draft
+mappings:
+- control_id: GDPR-01
+  common_control_id: GOV-06
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: GDPR applicability and controller/processor
+      roles assessed. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-02
+  common_control_id: PRI-01
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-03
+  common_control_id: DAT-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Purpose limitation. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-04
+  common_control_id: DAT-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data minimisation. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-08
+  common_control_id: GOV-02
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-09
+  common_control_id: PRI-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Lawful basis for every processing
+      activity. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-100
+  common_control_id: LOG-06
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Codes of conduct adherence
+      and monitoring. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-103
+  common_control_id: DAT-12
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-104
+  common_control_id: GOV-19
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Appropriate safeguards instruments
+      and authorisation. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-105
+  common_control_id: PRI-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Compelling legitimate interests
+      transfer assessment and documentation. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-106
+  common_control_id: PRI-10
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-11
+  common_control_id: PRI-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-113
+  common_control_id: PRI-31
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-114
+  common_control_id: PRI-31
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Research and archiving derogations
+      from rights. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-118
+  common_control_id: PRI-01
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Standardised icons for transparency
+      information. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-17
+  common_control_id: PRI-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Right of access honoured.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: GDPR-18
+  common_control_id: PRI-06
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-19
+  common_control_id: PRI-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Right to erasure honoured.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: GDPR-21
+  common_control_id: DAT-07
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Recipients notified of rectification,
+      erasure or restriction. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-22
+  common_control_id: PRI-08
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-23
+  common_control_id: PRI-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Right to object honoured.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: GDPR-24
+  common_control_id: PRI-14
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Automated decisions and profiling
+      safeguards. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-26
+  common_control_id: PRI-19
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data protection by design
+      and by default. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-28
+  common_control_id: PRI-23
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: EU representative designated
+      where required. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-31
+  common_control_id: GOV-18
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Records of processing activities.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: GDPR-34
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Breach notification to supervisory
+      authority within 72 hours. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-36
+  common_control_id: RSK-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: DPIA for likely high-risk
+      processing. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-37
+  common_control_id: RSK-01
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Prior consultation where high
+      risk remains. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-43
+  common_control_id: DAT-12
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Adequacy-based transfers verified.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: GDPR-55
+  common_control_id: PRI-04
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-56
+  common_control_id: PRI-04
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Legitimate-interests balancing
+      assessment. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-59
+  common_control_id: PRI-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Withdrawal of consent as easy
+      as giving it. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-61
+  common_control_id: GOV-09
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-62
+  common_control_id: PRI-27
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-67
+  common_control_id: DAT-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-68
+  common_control_id: DAT-07
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Erasure exceptions applied
+      narrowly. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-70
+  common_control_id: PRI-08
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Direct transmission and portability
+      limits. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-71
+  common_control_id: PRI-13
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Absolute objection to direct
+      marketing and notice of objection right. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-72
+  common_control_id: PRI-09
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Objection to research or statistics
+      processing. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-74
+  common_control_id: GOV-02
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Controller policies and adherence
+      as accountability evidence. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-77
+  common_control_id: PRI-23
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-78
+  common_control_id: GOV-19
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Sub-processor authorisation
+      and change objection. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-79
+  common_control_id: VEN-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Processor contract: instructions,
+      confidentiality, security, sub-processors, rights assistance. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-80
+  common_control_id: VEN-03
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-81
+  common_control_id: VEN-06
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-82
+  common_control_id: DAT-12
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-84
+  common_control_id: GOV-18
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-85
+  common_control_id: GOV-09
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-86
+  common_control_id: DAT-09
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Pseudonymisation, encryption,
+      confidentiality, integrity, availability and resilience. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-87
+  common_control_id: APP-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Restore availability and regular
+      security testing. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-89
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Processor breach notification
+      to controller. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-90
+  common_control_id: INC-03
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-92
+  common_control_id: RSK-05
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Mandatory DPIA categories.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: GDPR-93
+  common_control_id: RSK-05
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-94
+  common_control_id: RSK-05
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: DPIA review when risk changes.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: GDPR-95
+  common_control_id: RSK-01
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: GDPR-96
+  common_control_id: GOV-19
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Member State prior authorisation
+      for public-interest tasks. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: GDPR-99
+  common_control_id: RSK-05
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1

@@ -1,0 +1,496 @@
+# Draft row-level mappings for the dpdp pack: framework requirement -> common control.
+#
+# Generated from a keyword-clustering first pass; expert review is pending
+# (`review_status: draft` on every mapping). Mapping types are deliberately
+# conservative: high-confidence manual requirements are `equivalent` (a
+# common-control pass inherits), automated or medium-confidence manual
+# requirements are `superset` (common-control pass alone is only partial
+# until the requirement's own evidence passes), and medium-confidence
+# automated requirements are `related` (informational, never auto-passes).
+# Unmapped requirements are not listed and keep being evaluated directly.
+schema_version: 1.0.0
+pack: dpdp
+framework: DPDP
+framework_version: Act 2023; Rules 2025 (phased to 13 May 2027)
+review_status: draft
+mappings:
+- control_id: DPDP-01
+  common_control_id: GOV-06
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-02
+  common_control_id: PRI-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Every processing activity
+      has a lawful ground. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-07
+  common_control_id: PRI-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-08
+  common_control_id: PRI-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Consent is free, specific,
+      informed and unambiguous. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-11
+  common_control_id: PRI-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Consent records are retained
+      and auditable. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-14
+  common_control_id: PRI-21
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-15
+  common_control_id: PRI-04
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-16
+  common_control_id: PRI-04
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: State benefit processing follows
+      prescribed standards. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-17
+  common_control_id: PRI-04
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Other legitimate uses are
+      individually justified. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-19
+  common_control_id: VEN-03
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-20
+  common_control_id: AST-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Personal data inventory maintained
+      and reviewed. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-21
+  common_control_id: DAT-08
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-22
+  common_control_id: APP-14
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-23
+  common_control_id: IAM-17
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Access control over personal
+      data systems. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-24
+  common_control_id: AST-09
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-26
+  common_control_id: GOV-03
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-27
+  common_control_id: LOG-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Personal data, traffic data
+      and processing logs retained at least one year. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-31
+  common_control_id: INC-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Breach register and lessons
+      learned maintained. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-32
+  common_control_id: DAT-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-33
+  common_control_id: DAT-07
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Erasure instruction passed
+      to processors. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-34
+  common_control_id: DAT-07
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Large-platform inactivity
+      erasure and 48-hour notice. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-35
+  common_control_id: GOV-02
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-36
+  common_control_id: PRI-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Effective grievance redressal
+      system. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-37
+  common_control_id: PRI-11
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-38
+  common_control_id: PRI-11
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: No detrimental processing
+      of children''s data. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-39
+  common_control_id: LOG-06
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-40
+  common_control_id: PRI-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-41
+  common_control_id: PRI-11
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Child-processing exemptions
+      narrowly documented. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-42
+  common_control_id: PRI-20
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-43
+  common_control_id: PRI-20
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-44
+  common_control_id: RSK-05
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-45
+  common_control_id: PRI-20
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: SDF algorithm and localisation
+      duties assessed. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-46
+  common_control_id: PRI-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Right of access honoured.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: DPDP-47
+  common_control_id: DAT-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-49
+  common_control_id: PRI-22
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-51
+  common_control_id: DAT-12
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-53
+  common_control_id: PPL-06
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Central Government information
+      calls and non-disclosure directions complied with. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-54
+  common_control_id: GOV-06
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Research, archiving and statistical
+      exemption standards met. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-57
+  common_control_id: DAT-12
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Cross-border transfer conditions
+      under Rule 15 monitored. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-58
+  common_control_id: PRI-21
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-59
+  common_control_id: PRI-21
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Consent Manager platform is
+      interoperable and accessible. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-60
+  common_control_id: PRI-21
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-61
+  common_control_id: LOG-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Consent artefacts and audit
+      logs retained by Consent Manager. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-64
+  common_control_id: GOV-02
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Board inquiry, directions
+      and mitigation cooperation. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-65
+  common_control_id: PRI-34
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Voluntary undertaking and
+      appeal readiness. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-67
+  common_control_id: DAT-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-68
+  common_control_id: IAM-16
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Child age and guardian identity
+      verification is reliable. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-69
+  common_control_id: PRI-11
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Fourth Schedule child exemptions
+      narrowly applied. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-70
+  common_control_id: PRI-20
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: SDF DPIA and audit significant
+      observations reported to Board. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-71
+  common_control_id: VEN-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: SDF algorithmic due diligence
+      evidenced. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-72
+  common_control_id: PRI-22
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-73
+  common_control_id: PRI-10
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: DPDP-75
+  common_control_id: GOV-06
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Exemption notifications and
+      startup/class exemptions tracked. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-77
+  common_control_id: GOV-02
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Corrigendum-applied Rules
+      text version controlled. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: DPDP-78
+  common_control_id: PRI-20
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: SDF notification watch and
+      12-month clock. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row

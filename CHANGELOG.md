@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Common control layer (backend):** 126 draft common-control definitions and 605 row-level mappings across the eight bundled packs ship as data and sync into SQLite; evaluation derives framework-requirement status from common controls (equivalent/subset inherit, superset needs its delta, related/unmapped stay direct) and materialises it into existing findings. New API: `GET /v1/common-controls`, `GET /v1/common-controls/{id}`, `GET /v1/common-controls/posture`, a `common_control_posture` headline in `GET /v1/overview`, and manual evidence uploads against a common control (`common_control_id`) so one upload is reused across frameworks. Mappings are a keyword-clustering first pass: every definition and mapping is labelled draft pending expert review. See `docs/common-controls.md`.
 - **Dashboard i18n plumbing:** locale resolution (sidebar selector cookie → `Accept-Language` → English) drives `<html lang>`, text direction and Intl date/number formatting; English is the shipped catalogue today and other locales fall back to English strings until a reviewed translation lands.
 - **Accessibility gate in CI:** axe (critical/serious) checks over login, dashboard and plugins routes, a keyboard-only login test and acknowledgement-checkbox label checks. WCAG 2.1 AA is the target; a manual audit is still pending.
 - **Installer dry-run tests and ShellCheck** in CI, with stubbed Docker (no image pulls in tests).

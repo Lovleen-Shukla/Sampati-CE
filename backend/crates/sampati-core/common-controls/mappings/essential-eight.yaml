@@ -1,0 +1,2997 @@
+# Draft row-level mappings for the essential-eight pack: framework requirement -> common control.
+#
+# Generated from a keyword-clustering first pass; expert review is pending
+# (`review_status: draft` on every mapping). Mapping types are deliberately
+# conservative: high-confidence manual requirements are `equivalent` (a
+# common-control pass inherits), automated or medium-confidence manual
+# requirements are `superset` (common-control pass alone is only partial
+# until the requirement's own evidence passes), and medium-confidence
+# automated requirements are `related` (informational, never auto-passes).
+# Unmapped requirements are not listed and keep being evaluated directly.
+schema_version: 1.0.0
+pack: essential-eight
+framework: Essential Eight
+framework_version: ASD Essential Eight Maturity Model (Nov 2023)
+review_status: draft
+mappings:
+- control_id: E8-ML1-APPLICATION-CONTROL-01
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Application control: Application
+      control implemented on workstations. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-APPLICATION-CONTROL-02
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Application control: Application
+      control applied to user profiles and temporary folders used by OS, web browsers and email clients.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-APPLICATION-CONTROL-03
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Application control: Execution
+      of executables, software libraries, scripts, installers, compiled HTML, HTML applications and control
+      panel applets restricted to organisation-approved set. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-MULTI-FACTOR-AUTHENTICATION-01
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
+      MFA authenticates users to organisation online services processing/storing/communicating sensitive
+      data. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-MULTI-FACTOR-AUTHENTICATION-02
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
+      MFA authenticates users to third-party online services processing/storing/communicating sensitive
+      data. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-MULTI-FACTOR-AUTHENTICATION-03
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
+      MFA (where available) authenticates users to third-party online services processing/storing/communicating
+      non-sensitive data. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-MULTI-FACTOR-AUTHENTICATION-04
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
+      MFA authenticates users to organisation online customer services processing/storing/communicating
+      sensitive customer data. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-MULTI-FACTOR-AUTHENTICATION-05
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
+      MFA authenticates users to third-party online customer services processing/storing/communicating
+      sensitive customer data. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-MULTI-FACTOR-AUTHENTICATION-06
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
+      MFA authenticates customers to online customer services processing/storing/communicating sensitive
+      customer data. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-MULTI-FACTOR-AUTHENTICATION-07
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
+      MFA uses something users have plus something users know, or something users have unlocked by something
+      users know or are. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-APPLICATIONS-01
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Patch applications: Automated
+      asset discovery at least fortnightly to support vulnerability scanning (patch applications). Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-APPLICATIONS-03
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Patch applications: Vulnerability
+      scanning at least daily for missing patches/updates in online services. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-APPLICATIONS-04
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Patch applications: Vulnerability
+      scanning at least weekly for office suites, browsers/extensions, email clients, PDF software and
+      security products. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-OPERATING-SYSTEMS-01
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
+      Automated asset discovery at least fortnightly to support vulnerability scanning (patch operating
+      systems). Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-OPERATING-SYSTEMS-02
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
+      Vulnerability scanner uses an up-to-date vulnerability database (patch operating systems). Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-OPERATING-SYSTEMS-03
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
+      Vulnerability scanning at least daily for OS of internet-facing servers and internet-facing network
+      devices. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-OPERATING-SYSTEMS-04
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
+      Vulnerability scanning at least fortnightly for OS of workstations, non-internet-facing servers
+      and non-internet-facing network devices. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-OPERATING-SYSTEMS-05
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
+      OS patches/mitigations for internet-facing servers/network devices within 48 hours where vendor-critical
+      or working exploit exists. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-OPERATING-SYSTEMS-06
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
+      OS patches/mitigations for internet-facing servers/network devices within two weeks where non-critical
+      and no working exploit. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-OPERATING-SYSTEMS-07
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
+      OS patches/mitigations for workstations, non-internet-facing servers/network devices within one
+      month. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-PATCH-OPERATING-SYSTEMS-08
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
+      Unsupported operating systems replaced. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-REGULAR-BACKUPS-01
+  common_control_id: RES-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Backups
+      of data, applications and settings performed and retained per business criticality and business
+      continuity requirements. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-REGULAR-BACKUPS-02
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Backups
+      synchronised to enable restoration to a common point in time. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-REGULAR-BACKUPS-03
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Backups
+      retained in a secure and resilient manner. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-REGULAR-BACKUPS-04
+  common_control_id: RES-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Restoration
+      to a common point in time tested as part of disaster recovery exercises. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-REGULAR-BACKUPS-05
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Unprivileged
+      accounts cannot access backups belonging to other user accounts. Passing the common control alone
+      gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-REGULAR-BACKUPS-06
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Unprivileged
+      accounts prevented from modifying and deleting backups. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-RESTRICT-ADMINISTRATIVE-PRIVILEGES-01
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
+      privileges: Privileged access requests to systems, applications and data repositories validated
+      when first requested. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-RESTRICT-ADMINISTRATIVE-PRIVILEGES-02
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
+      privileges: Dedicated privileged account assigned, used solely for duties requiring privileged access.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-RESTRICT-ADMINISTRATIVE-PRIVILEGES-03
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
+      privileges: Privileged accounts (excluding explicitly authorised online-service access) prevented
+      from internet, email and web services. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-RESTRICT-ADMINISTRATIVE-PRIVILEGES-04
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
+      privileges: Privileged accounts explicitly authorised for online services strictly limited to what
+      duties require. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-RESTRICT-ADMINISTRATIVE-PRIVILEGES-05
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
+      privileges: Separate privileged and unprivileged operating environments used. Passing the common
+      control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-RESTRICT-ADMINISTRATIVE-PRIVILEGES-06
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
+      privileges: Unprivileged accounts cannot log on to privileged operating environments. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-RESTRICT-ADMINISTRATIVE-PRIVILEGES-07
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
+      privileges: Privileged accounts (excluding local administrator accounts) cannot log on to unprivileged
+      operating environments. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-RESTRICT-MICROSOFT-OFFICE-MACROS-03
+  common_control_id: END-01
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML1-RESTRICT-MICROSOFT-OFFICE-MACROS-04
+  common_control_id: END-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML1-USER-APPLICATION-HARDENING-01
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 User application hardening:
+      Internet Explorer 11 disabled or removed. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-USER-APPLICATION-HARDENING-02
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 User application hardening:
+      Web browsers do not process Java from the internet. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-USER-APPLICATION-HARDENING-03
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 User application hardening:
+      Web browsers do not process web advertisements from the internet. Passing the common control alone
+      gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML1-USER-APPLICATION-HARDENING-04
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML1 User application hardening:
+      Web browser security settings cannot be changed by users. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-01
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Application
+      control implemented on workstations. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-02
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Application
+      control implemented on internet-facing servers. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-03
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Application
+      control applied to user profiles and temporary folders used by OS, web browsers and email clients.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-04
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Application
+      control applied to all locations other than user profiles/temporary folders used by OS, browsers
+      and email clients. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-05
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Execution
+      of executables, software libraries, scripts, installers, compiled HTML, HTML applications and control
+      panel applets restricted to organisation-approved set. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-06
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Microsoft
+      recommended application blocklist implemented. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-07
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Application
+      control rulesets validated annually or more frequently. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-08
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Allowed
+      and blocked application control events centrally logged. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-09
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Event
+      logs protected from unauthorised modification and deletion. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-10
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Event
+      logs from internet-facing servers analysed in a timely manner to detect cyber security events. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-11
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Cyber
+      security events analysed in a timely manner to identify cyber security incidents. Passing the common
+      control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-12
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Cyber
+      security incidents reported to CISO or delegate as soon as possible after occurrence/discovery.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-13
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Cyber
+      security incidents reported to ASD as soon as possible after occurrence/discovery. Passing the common
+      control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-APPLICATION-CONTROL-14
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Application control: Cyber
+      security incident response plan enacted following identification of an incident. Passing the common
+      control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-01
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      MFA authenticates users to organisation online services processing/storing/communicating sensitive
+      data. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-02
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      MFA authenticates users to third-party online services processing/storing/communicating sensitive
+      data. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-03
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      MFA (where available) authenticates users to third-party online services processing/storing/communicating
+      non-sensitive data. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-04
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      MFA authenticates users to organisation online customer services processing/storing/communicating
+      sensitive customer data. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-05
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      MFA authenticates users to third-party online customer services processing/storing/communicating
+      sensitive customer data. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-06
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      MFA authenticates customers to online customer services processing/storing/communicating sensitive
+      customer data. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-07
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      MFA authenticates privileged users of systems. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-08
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      MFA authenticates unprivileged users of systems. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-09
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      MFA uses something users have plus something users know, or something users have unlocked by something
+      users know or are. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-10
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      Phishing-resistant MFA for users of online services. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-11
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      Phishing-resistant MFA option for customers of online customer services. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-12
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      Phishing-resistant MFA for users of systems. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-13
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      Successful and unsuccessful MFA events centrally logged. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-14
+  common_control_id: AST-09
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-15
+  common_control_id: IAM-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-16
+  common_control_id: IAM-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-17
+  common_control_id: GOV-02
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-18
+  common_control_id: IAM-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-19
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
+      Cyber security incident response plan enacted following identification of an incident. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-APPLICATIONS-01
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch applications: Automated
+      asset discovery at least fortnightly to support vulnerability scanning (patch applications). Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-APPLICATIONS-03
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch applications: Vulnerability
+      scanning at least daily for missing patches/updates in online services. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-APPLICATIONS-04
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch applications: Vulnerability
+      scanning at least weekly for office suites, browsers/extensions, email clients, PDF software and
+      security products. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-APPLICATIONS-05
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch applications: Vulnerability
+      scanning at least fortnightly for applications other than office suites, browsers/extensions, email
+      clients, PDF software and security products. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-OPERATING-SYSTEMS-01
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
+      Automated asset discovery at least fortnightly to support vulnerability scanning (patch operating
+      systems). Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-OPERATING-SYSTEMS-02
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
+      Vulnerability scanner uses an up-to-date vulnerability database (patch operating systems). Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-OPERATING-SYSTEMS-03
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
+      Vulnerability scanning at least daily for OS of internet-facing servers and internet-facing network
+      devices. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-OPERATING-SYSTEMS-04
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
+      Vulnerability scanning at least fortnightly for OS of workstations, non-internet-facing servers
+      and non-internet-facing network devices. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-OPERATING-SYSTEMS-05
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
+      OS patches/mitigations for internet-facing servers/network devices within 48 hours where vendor-critical
+      or working exploit exists. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-OPERATING-SYSTEMS-06
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
+      OS patches/mitigations for internet-facing servers/network devices within two weeks where non-critical
+      and no working exploit. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-OPERATING-SYSTEMS-07
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
+      OS patches/mitigations for workstations, non-internet-facing servers/network devices within one
+      month. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-PATCH-OPERATING-SYSTEMS-08
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
+      Unsupported operating systems replaced. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-REGULAR-BACKUPS-01
+  common_control_id: RES-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Backups
+      of data, applications and settings performed and retained per business criticality and business
+      continuity requirements. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-REGULAR-BACKUPS-02
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Backups
+      synchronised to enable restoration to a common point in time. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-REGULAR-BACKUPS-03
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Backups
+      retained in a secure and resilient manner. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-REGULAR-BACKUPS-04
+  common_control_id: RES-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Restoration
+      to a common point in time tested as part of disaster recovery exercises. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-REGULAR-BACKUPS-05
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Unprivileged
+      accounts cannot access backups belonging to other user accounts. Passing the common control alone
+      gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-REGULAR-BACKUPS-06
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Privileged
+      accounts (excluding backup administrators) cannot access backups belonging to other user accounts.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-REGULAR-BACKUPS-07
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Unprivileged
+      accounts prevented from modifying and deleting backups. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-REGULAR-BACKUPS-08
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Privileged
+      accounts (excluding backup administrators) prevented from modifying and deleting backups. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-01
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Privileged access requests to systems, applications and data repositories validated
+      when first requested. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-02
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Privileged access disabled after 12 months unless revalidated. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-03
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Privileged access to systems/applications disabled after 45 days of inactivity. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-04
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Dedicated privileged account assigned, used solely for duties requiring privileged access.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-05
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Privileged accounts (excluding explicitly authorised online-service access) prevented
+      from internet, email and web services. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-06
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Privileged accounts explicitly authorised for online services strictly limited to what
+      duties require. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-07
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Separate privileged and unprivileged operating environments used. Passing the common
+      control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-08
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Privileged operating environments not virtualised within unprivileged operating environments.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-09
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Unprivileged accounts cannot log on to privileged operating environments. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-10
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Privileged accounts (excluding local administrator accounts) cannot log on to unprivileged
+      operating environments. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-11
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Administrative activities conducted through jump servers. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-12
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Break-glass, local administrator and service account credentials long, unique, unpredictable
+      and managed. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-13
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Privileged access events centrally logged. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-14
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Privileged account and security-group management events centrally logged. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-15
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Event logs protected from unauthorised modification and deletion. Passing the common
+      control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-16
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Event logs from internet-facing servers analysed in a timely manner to detect cyber
+      security events. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-17
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Cyber security events analysed in a timely manner to identify cyber security incidents.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-18
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Cyber security incidents reported to CISO or delegate as soon as possible after occurrence/discovery.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-19
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Cyber security incidents reported to ASD as soon as possible after occurrence/discovery.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-ADMINISTRATIVE-PRIVILEGES-20
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
+      privileges: Cyber security incident response plan enacted following identification of an incident.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-RESTRICT-MICROSOFT-OFFICE-MACROS-03
+  common_control_id: END-01
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML2-RESTRICT-MICROSOFT-OFFICE-MACROS-05
+  common_control_id: END-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-01
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Internet Explorer 11 disabled or removed. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-02
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Web browsers do not process Java from the internet. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-03
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Web browsers do not process web advertisements from the internet. Passing the common control alone
+      gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-04
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Web browsers hardened using ASD and vendor guidance, most restrictive prevailing on conflict. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-05
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Web browser security settings cannot be changed by users. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-06
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Microsoft Office blocked from creating child processes. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-07
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Microsoft Office blocked from creating executable content. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-08
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Microsoft Office blocked from injecting code into other processes. Passing the common control alone
+      gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-09
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Microsoft Office configured to prevent activation of Object Linking and Embedding packages. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-10
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Office productivity suites hardened using ASD and vendor guidance, most restrictive prevailing on
+      conflict. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-11
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Office productivity suite security settings cannot be changed by users. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-12
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      PDF software blocked from creating child processes. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-13
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      PDF software hardened using ASD and vendor guidance, most restrictive prevailing on conflict. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-14
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      PDF software security settings cannot be changed by users. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-15
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      PowerShell module logging, script block logging and transcription events centrally logged. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-16
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Command-line process creation events centrally logged. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-17
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Event logs protected from unauthorised modification and deletion. Passing the common control alone
+      gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-18
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Event logs from internet-facing servers analysed in a timely manner to detect cyber security events.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-19
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Cyber security events analysed in a timely manner to identify cyber security incidents. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-20
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Cyber security incidents reported to CISO or delegate as soon as possible after occurrence/discovery.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-21
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Cyber security incidents reported to ASD as soon as possible after occurrence/discovery. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML2-USER-APPLICATION-HARDENING-22
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
+      Cyber security incident response plan enacted following identification of an incident. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-01
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
+      control implemented on workstations. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-02
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
+      control implemented on internet-facing servers. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-03
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
+      control implemented on non-internet-facing servers. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-04
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
+      control applied to user profiles and temporary folders used by OS, web browsers and email clients.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-05
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
+      control applied to all locations other than user profiles/temporary folders used by OS, browsers
+      and email clients. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-06
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Execution
+      of executables, software libraries, scripts, installers, compiled HTML, HTML applications and control
+      panel applets restricted to organisation-approved set. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-07
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Driver
+      execution restricted to organisation-approved set. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-08
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Microsoft
+      recommended application blocklist implemented. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-09
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Microsoft
+      vulnerable driver blocklist implemented. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-10
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
+      control rulesets validated annually or more frequently. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-11
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Allowed
+      and blocked application control events centrally logged. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-12
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Event
+      logs protected from unauthorised modification and deletion. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-13
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Event
+      logs from internet-facing servers analysed in a timely manner to detect cyber security events. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-14
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Event
+      logs from non-internet-facing servers analysed in a timely manner to detect cyber security events.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-15
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Event
+      logs from workstations analysed in a timely manner to detect cyber security events. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-16
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Cyber
+      security events analysed in a timely manner to identify cyber security incidents. Passing the common
+      control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-17
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Cyber
+      security incidents reported to CISO or delegate as soon as possible after occurrence/discovery.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-18
+  common_control_id: END-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Cyber
+      security incidents reported to ASD as soon as possible after occurrence/discovery. Passing the common
+      control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-APPLICATION-CONTROL-19
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Application control: Cyber
+      security incident response plan enacted following identification of an incident. Passing the common
+      control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-01
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      MFA authenticates users to organisation online services processing/storing/communicating sensitive
+      data. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-02
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      MFA authenticates users to third-party online services processing/storing/communicating sensitive
+      data. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-03
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      MFA (where available) authenticates users to third-party online services processing/storing/communicating
+      non-sensitive data. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-04
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      MFA authenticates users to organisation online customer services processing/storing/communicating
+      sensitive customer data. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-05
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      MFA authenticates users to third-party online customer services processing/storing/communicating
+      sensitive customer data. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-06
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      MFA authenticates customers to online customer services processing/storing/communicating sensitive
+      customer data. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-07
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      MFA authenticates privileged users of systems. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-08
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      MFA authenticates unprivileged users of systems. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-09
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      MFA authenticates users of data repositories. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-10
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      MFA uses something users have plus something users know, or something users have unlocked by something
+      users know or are. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-11
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      Phishing-resistant MFA for users of online services. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-12
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      Phishing-resistant MFA for customers of online customer services. Passing the common control alone
+      gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-13
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      Phishing-resistant MFA for users of systems. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-14
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      Phishing-resistant MFA for users of data repositories. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-15
+  common_control_id: IAM-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      Successful and unsuccessful MFA events centrally logged. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-16
+  common_control_id: AST-09
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-17
+  common_control_id: IAM-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-18
+  common_control_id: IAM-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-19
+  common_control_id: IAM-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-20
+  common_control_id: IAM-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-21
+  common_control_id: GOV-02
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-22
+  common_control_id: IAM-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-23
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
+      Cyber security incident response plan enacted following identification of an incident. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-01
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch applications: Automated
+      asset discovery at least fortnightly to support vulnerability scanning (patch applications). Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-03
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch applications: Vulnerability
+      scanning at least daily for missing patches/updates in online services. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-04
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch applications: Vulnerability
+      scanning at least weekly for office suites, browsers/extensions, email clients, PDF software and
+      security products. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-APPLICATIONS-05
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch applications: Vulnerability
+      scanning at least fortnightly for applications other than office suites, browsers/extensions, email
+      clients, PDF software and security products. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-01
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Automated asset discovery at least fortnightly to support vulnerability scanning (patch operating
+      systems). Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-02
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Vulnerability scanner uses an up-to-date vulnerability database (patch operating systems). Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-03
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Vulnerability scanning at least daily for OS of internet-facing servers and internet-facing network
+      devices. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-04
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Vulnerability scanning at least fortnightly for OS of workstations, non-internet-facing servers
+      and non-internet-facing network devices. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-05
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Vulnerability scanning at least fortnightly for drivers. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-06
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Vulnerability scanning at least fortnightly for firmware. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-07
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      OS patches/mitigations for internet-facing servers/network devices within 48 hours where vendor-critical
+      or working exploit exists. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-08
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      OS patches/mitigations for internet-facing servers/network devices within two weeks where non-critical
+      and no working exploit. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-09
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      OS patches/mitigations for workstations, non-internet-facing servers/network devices within 48 hours
+      where vendor-critical or working exploit exists. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-10
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      OS patches/mitigations for workstations, non-internet-facing servers/network devices within one
+      month where non-critical and no working exploit. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-11
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Driver patches/mitigations within 48 hours where vendor-critical or working exploit exists. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-12
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Driver patches/mitigations within one month where non-critical and no working exploit. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-13
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Firmware patches/mitigations within 48 hours where vendor-critical or working exploit exists. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-14
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Firmware patches/mitigations within one month where non-critical and no working exploit. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-15
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Latest or previous release of operating systems used. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-PATCH-OPERATING-SYSTEMS-16
+  common_control_id: END-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
+      Unsupported operating systems replaced. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-REGULAR-BACKUPS-01
+  common_control_id: RES-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Backups
+      of data, applications and settings performed and retained per business criticality and business
+      continuity requirements. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-REGULAR-BACKUPS-02
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Backups
+      synchronised to enable restoration to a common point in time. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-REGULAR-BACKUPS-03
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Backups
+      retained in a secure and resilient manner. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-REGULAR-BACKUPS-04
+  common_control_id: RES-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Restoration
+      to a common point in time tested as part of disaster recovery exercises. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-REGULAR-BACKUPS-05
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Unprivileged
+      accounts cannot access backups belonging to other user accounts. Passing the common control alone
+      gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-REGULAR-BACKUPS-06
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Unprivileged
+      accounts cannot access their own backups. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-REGULAR-BACKUPS-07
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Privileged
+      accounts (excluding backup administrators) cannot access backups belonging to other user accounts.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-REGULAR-BACKUPS-08
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Privileged
+      accounts (excluding backup administrators) cannot access their own backups. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-REGULAR-BACKUPS-09
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Unprivileged
+      accounts prevented from modifying and deleting backups. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-REGULAR-BACKUPS-10
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Privileged
+      accounts (excluding backup administrators) prevented from modifying and deleting backups. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-REGULAR-BACKUPS-11
+  common_control_id: DAT-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Backup
+      administrator accounts prevented from modifying/deleting backups during retention period. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-01
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Privileged access requests to systems, applications and data repositories validated
+      when first requested. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-02
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Privileged access disabled after 12 months unless revalidated. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-03
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Privileged access to systems/applications disabled after 45 days of inactivity. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-04
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Dedicated privileged account assigned, used solely for duties requiring privileged access.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-05
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Privileged access limited to only what users/services require for their duties. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-06
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Privileged accounts (excluding explicitly authorised online-service access) prevented
+      from internet, email and web services. Passing the common control alone gives partial credit; this
+      requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-07
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Privileged accounts explicitly authorised for online services strictly limited to what
+      duties require. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-08
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Secure Admin Workstations used for administrative activities. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-09
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Separate privileged and unprivileged operating environments used. Passing the common
+      control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-10
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Privileged operating environments not virtualised within unprivileged operating environments.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-11
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Unprivileged accounts cannot log on to privileged operating environments. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-12
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Privileged accounts (excluding local administrator accounts) cannot log on to unprivileged
+      operating environments. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-13
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Just-in-time administration used for administering systems and applications. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-14
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Administrative activities conducted through jump servers. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-15
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Break-glass, local administrator and service account credentials long, unique, unpredictable
+      and managed. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-16
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Memory integrity functionality enabled. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-17
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Local Security Authority protection functionality enabled. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-18
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Credential Guard functionality enabled. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-19
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Remote Credential Guard functionality enabled. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-20
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Privileged access events centrally logged. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-21
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Privileged account and security-group management events centrally logged. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-22
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Event logs protected from unauthorised modification and deletion. Passing the common
+      control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-23
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Event logs from internet-facing servers analysed in a timely manner to detect cyber
+      security events. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-24
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Event logs from non-internet-facing servers analysed in a timely manner to detect cyber
+      security events. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-25
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Event logs from workstations analysed in a timely manner to detect cyber security events.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-26
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Cyber security events analysed in a timely manner to identify cyber security incidents.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-27
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Cyber security incidents reported to CISO or delegate as soon as possible after occurrence/discovery.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-28
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Cyber security incidents reported to ASD as soon as possible after occurrence/discovery.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-ADMINISTRATIVE-PRIVILEGES-29
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
+      privileges: Cyber security incident response plan enacted following identification of an incident.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-03
+  common_control_id: END-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict Microsoft Office
+      macros: Macros checked free of malicious code before digital signing or placement in Trusted Locations.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-04
+  common_control_id: END-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 Restrict Microsoft Office
+      macros: Only privileged users responsible for checking macros free of malicious code can write/modify
+      Trusted Location content. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-09
+  common_control_id: END-01
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-11
+  common_control_id: END-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-01
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Internet Explorer 11 disabled or removed. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-02
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Web browsers do not process Java from the internet. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-03
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Web browsers do not process web advertisements from the internet. Passing the common control alone
+      gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-04
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Web browsers hardened using ASD and vendor guidance, most restrictive prevailing on conflict. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-05
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Web browser security settings cannot be changed by users. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-06
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Microsoft Office blocked from creating child processes. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-07
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Microsoft Office blocked from creating executable content. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-08
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Microsoft Office blocked from injecting code into other processes. Passing the common control alone
+      gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-09
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Microsoft Office configured to prevent activation of Object Linking and Embedding packages. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-10
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Office productivity suites hardened using ASD and vendor guidance, most restrictive prevailing on
+      conflict. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-11
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Office productivity suite security settings cannot be changed by users. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-12
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      PDF software blocked from creating child processes. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-13
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      PDF software hardened using ASD and vendor guidance, most restrictive prevailing on conflict. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-14
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      PDF software security settings cannot be changed by users. Passing the common control alone gives
+      partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-15
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      .NET Framework 3.5 (including .NET 2.0 and 3.0) disabled or removed. Passing the common control
+      alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-16
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Windows PowerShell 2.0 disabled or removed. Passing the common control alone gives partial credit;
+      this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-17
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      PowerShell configured to use Constrained Language Mode. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-18
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      PowerShell module logging, script block logging and transcription events centrally logged. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-19
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Command-line process creation events centrally logged. Passing the common control alone gives partial
+      credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-20
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Event logs protected from unauthorised modification and deletion. Passing the common control alone
+      gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-21
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Event logs from internet-facing servers analysed in a timely manner to detect cyber security events.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-22
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Event logs from non-internet-facing servers analysed in a timely manner to detect cyber security
+      events. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-23
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Event logs from workstations analysed in a timely manner to detect cyber security events. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-24
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Cyber security events analysed in a timely manner to identify cyber security incidents. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-25
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Cyber security incidents reported to CISO or delegate as soon as possible after occurrence/discovery.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-26
+  common_control_id: END-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Cyber security incidents reported to ASD as soon as possible after occurrence/discovery. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: E8-ML3-USER-APPLICATION-HARDENING-27
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
+      Cyber security incident response plan enacted following identification of an incident. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row

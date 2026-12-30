@@ -1,0 +1,657 @@
+# Draft row-level mappings for the cis-v8 pack: framework requirement -> common control.
+#
+# Generated from a keyword-clustering first pass; expert review is pending
+# (`review_status: draft` on every mapping). Mapping types are deliberately
+# conservative: high-confidence manual requirements are `equivalent` (a
+# common-control pass inherits), automated or medium-confidence manual
+# requirements are `superset` (common-control pass alone is only partial
+# until the requirement's own evidence passes), and medium-confidence
+# automated requirements are `related` (informational, never auto-passes).
+# Unmapped requirements are not listed and keep being evaluated directly.
+schema_version: 1.0.0
+pack: cis-v8
+framework: CIS Controls
+framework_version: '8.1'
+review_status: draft
+mappings:
+- control_id: CIS-1.1
+  common_control_id: AST-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Detailed enterprise asset
+      inventory maintained. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CIS-1.4
+  common_control_id: AST-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: DHCP logging updates asset
+      inventory. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-10.1
+  common_control_id: END-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Anti-malware deployed and
+      maintained. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-10.2
+  common_control_id: END-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Anti-malware signatures auto-updated.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-10.6
+  common_control_id: END-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Anti-malware centrally managed.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-10.7
+  common_control_id: END-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Behaviour-based anti-malware
+      used. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: CIS-11.1
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data recovery process established.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-11.3
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Recovery data protected. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CIS-11.4
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Isolated recovery data copy
+      maintained. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-11.5
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data recovery tested. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CIS-12.2
+  common_control_id: AST-10
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-12.4
+  common_control_id: AST-10
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-13.2
+  common_control_id: NET-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Host intrusion detection deployed.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-13.3
+  common_control_id: NET-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Network intrusion detection
+      deployed. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-13.5
+  common_control_id: IAM-17
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Access control managed for
+      remote assets. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-13.6
+  common_control_id: NET-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Network traffic flow logs
+      collected. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-13.7
+  common_control_id: NET-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Host intrusion prevention
+      deployed. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-13.8
+  common_control_id: NET-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Network intrusion prevention
+      deployed. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-13.9
+  common_control_id: IAM-17
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Port-level access control
+      deployed. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-14.4
+  common_control_id: DAT-10
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-14.7
+  common_control_id: APP-22
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-14.9
+  common_control_id: PPL-01
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-15.1
+  common_control_id: AST-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Service provider inventory
+      maintained. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-15.4
+  common_control_id: APP-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-16.10
+  common_control_id: APP-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-16.14
+  common_control_id: APP-03
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-16.3
+  common_control_id: INC-08
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-16.5
+  common_control_id: APP-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Trusted third-party components
+      used. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: CIS-17.1
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Incident handling personnel
+      designated. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-17.2
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Incident reporting contacts
+      maintained. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-17.3
+  common_control_id: INC-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Incident reporting process
+      established. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-17.4
+  common_control_id: INC-01
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-17.5
+  common_control_id: GOV-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-17.6
+  common_control_id: INC-03
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-17.7
+  common_control_id: INC-01
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-18.3
+  common_control_id: END-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Penetration test findings
+      remediated. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-18.4
+  common_control_id: GOV-06
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-2.1
+  common_control_id: AST-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Software inventory maintained.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-2.4
+  common_control_id: AST-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Automated software inventory
+      tools used. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-2.5
+  common_control_id: AST-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Allowlist of authorised software
+      maintained. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-3.10
+  common_control_id: DAT-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Sensitive data encrypted in
+      transit. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-3.11
+  common_control_id: DAT-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Sensitive data encrypted at
+      rest. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: CIS-3.13
+  common_control_id: END-16
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data loss prevention solution
+      deployed. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-3.14
+  common_control_id: DAT-10
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Sensitive data access logged.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-3.2
+  common_control_id: AST-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data inventory maintained.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-3.3
+  common_control_id: IAM-17
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data access control lists
+      configured. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-3.4
+  common_control_id: DAT-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data retention enforced. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CIS-3.7
+  common_control_id: AST-04
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-3.9
+  common_control_id: END-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data encrypted on removable
+      media. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: CIS-4.1
+  common_control_id: AST-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Secure configuration process
+      established. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-5.1
+  common_control_id: AST-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Account inventory maintained.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-5.6
+  common_control_id: IAM-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Account management centralised.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-6.3
+  common_control_id: IAM-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-6.4
+  common_control_id: IAM-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-6.5
+  common_control_id: IAM-07
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: CIS-6.7
+  common_control_id: IAM-17
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Access control centralised.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-6.8
+  common_control_id: IAM-17
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Role-based access control
+      defined. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-7.1
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Vulnerability management process
+      established. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-8.1
+  common_control_id: LOG-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Audit log management process
+      established. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: CIS-8.10
+  common_control_id: LOG-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Audit logs retained. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CIS-8.11
+  common_control_id: LOG-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Audit log reviews conducted.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-8.2
+  common_control_id: LOG-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Audit logs collected. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: CIS-8.5
+  common_control_id: LOG-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Detailed audit logs collected.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-8.6
+  common_control_id: LOG-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: DNS query audit logs collected.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-8.7
+  common_control_id: LOG-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: URL request audit logs collected.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-8.8
+  common_control_id: LOG-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Command-line audit logs collected.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: CIS-9.2
+  common_control_id: NET-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: DNS filtering used. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row

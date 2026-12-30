@@ -80,6 +80,7 @@ impl AppState {
             let conn = db.lock();
             sync_installed_plugins_table(&settings.plugins_dir, &conn, &registry)?;
             reconcile_compliance_plugins(&conn, &registry)?;
+            crate::core::common_controls::sync_bundle(&conn)?;
         }
 
         let exec = executor.unwrap_or_else(|| Arc::new(SubprocessPluginExecutor::default()));
@@ -254,6 +255,19 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         .route(
             "/v1/controls/{control_id}",
             get(routes::overview::get_control),
+        )
+        // Common control layer
+        .route(
+            "/v1/common-controls",
+            get(routes::common_controls::list_common_controls),
+        )
+        .route(
+            "/v1/common-controls/posture",
+            get(routes::common_controls::common_control_posture),
+        )
+        .route(
+            "/v1/common-controls/{id}",
+            get(routes::common_controls::get_common_control),
         )
         // Marketplace & Plugins
         .route("/v1/marketplace", get(routes::plugins::marketplace_index))

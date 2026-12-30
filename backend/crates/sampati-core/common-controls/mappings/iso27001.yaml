@@ -1,0 +1,658 @@
+# Draft row-level mappings for the iso27001 pack: framework requirement -> common control.
+#
+# Generated from a keyword-clustering first pass; expert review is pending
+# (`review_status: draft` on every mapping). Mapping types are deliberately
+# conservative: high-confidence manual requirements are `equivalent` (a
+# common-control pass inherits), automated or medium-confidence manual
+# requirements are `superset` (common-control pass alone is only partial
+# until the requirement's own evidence passes), and medium-confidence
+# automated requirements are `related` (informational, never auto-passes).
+# Unmapped requirements are not listed and keep being evaluated directly.
+schema_version: 1.0.0
+pack: iso27001
+framework: ISO/IEC 27001
+framework_version: 2022 + Amd 1:2024
+review_status: draft
+mappings:
+- control_id: ISO27001-10.1
+  common_control_id: GOV-14
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-10.2
+  common_control_id: GOV-14
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Nonconformity and corrective
+      action managed. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-4.2
+  common_control_id: GOV-11
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-4.3
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ISMS scope defined and documented.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-5.1
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Leadership and commitment
+      demonstrated. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-5.2
+  common_control_id: GOV-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Information security policy
+      established by top management. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-5.2b
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Policy frames security objectives
+      (5.2b split). Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-5.2d
+  common_control_id: GOV-14
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-5.3
+  common_control_id: GOV-02
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ISMS roles, responsibilities
+      and authorities assigned. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-6.1.2
+  common_control_id: RSK-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Information security risk
+      assessment process defined. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-6.1.3
+  common_control_id: RSK-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Information security risk
+      treatment planned and approved. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-6.1.3d
+  common_control_id: GOV-06
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-6.1.3e
+  common_control_id: RSK-03
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-6.2
+  common_control_id: GOV-11
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-7.5
+  common_control_id: GOV-18
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Documented information controlled.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-7.5.1
+  common_control_id: GOV-18
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-7.5.2
+  common_control_id: GOV-18
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Creating and updating documented
+      information controlled. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-7.5.3
+  common_control_id: GOV-18
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Control of documented information.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-8.3
+  common_control_id: RSK-03
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-9.1
+  common_control_id: GOV-15
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-9.2
+  common_control_id: GOV-12
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-9.2.2
+  common_control_id: GOV-12
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Internal audit programme planned
+      and implemented. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-9.3
+  common_control_id: GOV-08
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-9.3.1
+  common_control_id: GOV-08
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-9.3.2
+  common_control_id: GOV-08
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-9.3.3
+  common_control_id: GOV-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Management review results
+      documented. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.1
+  common_control_id: GOV-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Security policies defined,
+      approved and reviewed. Passing the common control alone gives partial credit; this requirement''s
+      own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.10
+  common_control_id: GOV-22
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Acceptable use of assets.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.12
+  common_control_id: AST-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Information classification
+      scheme. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.13
+  common_control_id: AST-04
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Labelling of information.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.14
+  common_control_id: DAT-19
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.5.15
+  common_control_id: IAM-17
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Access control rules established.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.2
+  common_control_id: GOV-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.5.20
+  common_control_id: APP-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.5.21
+  common_control_id: VEN-11
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.5.24
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Incident management planning
+      and preparation. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.30
+  common_control_id: RES-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: ICT readiness for business
+      continuity. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.31
+  common_control_id: GOV-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Legal and regulatory requirements
+      identified. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.36
+  common_control_id: GOV-03
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Compliance with security policies
+      and standards. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.7
+  common_control_id: RSK-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Threat intelligence collected
+      and used. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.5.8
+  common_control_id: GOV-23
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.5.9
+  common_control_id: AST-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Inventory of information and
+      associated assets. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.6.1
+  common_control_id: PPL-05
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Personnel screening before
+      joining. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.6.4
+  common_control_id: PPL-08
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Disciplinary process for policy
+      breaches. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.6.6
+  common_control_id: PPL-06
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.6.7
+  common_control_id: PPL-09
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Remote working secured. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.7.1
+  common_control_id: PHY-01
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.7.12
+  common_control_id: PHY-07
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Cabling security. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.7.13
+  common_control_id: PHY-10
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.7.14
+  common_control_id: AST-06
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.7.4
+  common_control_id: LOG-06
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Physical security monitoring.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.7.5
+  common_control_id: PHY-01
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.7.6
+  common_control_id: PHY-08
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.7.7
+  common_control_id: PHY-05
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.7.9
+  common_control_id: PHY-09
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.8.11
+  common_control_id: APP-14
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.8.12
+  common_control_id: END-16
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data leakage prevention. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.8.14
+  common_control_id: RES-08
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.8.16
+  common_control_id: LOG-06
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.8.17
+  common_control_id: NET-15
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Clock synchronisation. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.8.18
+  common_control_id: RES-12
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Privileged utility programs
+      controlled. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.8.2
+  common_control_id: IAM-05
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Privileged access rights restricted.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.8.22
+  common_control_id: GOV-10
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.8.23
+  common_control_id: NET-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Web filtering. Passing the
+      common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.8.25
+  common_control_id: APP-01
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Secure development life cycle.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.8.26
+  common_control_id: APP-02
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.8.27
+  common_control_id: NET-13
+  mapping_type: equivalent
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.8.29
+  common_control_id: APP-11
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Security testing in development
+      and acceptance. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.8.30
+  common_control_id: VEN-07
+  mapping_type: superset
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Outsourced development supervised.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.8.32
+  common_control_id: AST-08
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Change management. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.8.6
+  common_control_id: NET-14
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Capacity management. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.8.7
+  common_control_id: END-01
+  mapping_type: related
+  confidence: medium
+  review_status: draft
+  source: keyword-cluster-v1
+- control_id: ISO27001-A.8.8
+  common_control_id: END-04
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Technical vulnerability management.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: ISO27001-A.8.9
+  common_control_id: AST-07
+  mapping_type: superset
+  confidence: high
+  review_status: draft
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Configuration management.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row

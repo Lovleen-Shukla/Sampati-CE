@@ -210,6 +210,7 @@ async fn test_manual_control_expiry_and_submission() {
     let expired = ManualEvidenceRow {
         id: "m1".to_string(),
         control_id: "MAN-1".to_string(),
+        common_control_id: None,
         title: "IR Policy".to_string(),
         document_ref: "doc://1".to_string(),
         file_type: "pdf".to_string(),
@@ -239,6 +240,7 @@ async fn test_manual_control_expiry_and_submission() {
     let active = ManualEvidenceRow {
         id: "m2".to_string(),
         control_id: "MAN-1".to_string(),
+        common_control_id: None,
         title: "IR Policy 2026".to_string(),
         document_ref: "doc://2".to_string(),
         file_type: "pdf".to_string(),

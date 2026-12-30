@@ -234,6 +234,334 @@
         ],
         "type": "object"
       },
+      "CommonControlCoverage": {
+        "properties": {
+          "common_controls": {
+            "type": "integer"
+          },
+          "coverage_percent": {
+            "type": "number"
+          },
+          "mapped_controls": {
+            "type": "integer"
+          },
+          "mappings": {
+            "type": "integer"
+          },
+          "mappings_by_review_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "mappings_by_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "total_controls": {
+            "type": "integer"
+          },
+          "unmapped_controls": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_controls",
+          "mapped_controls",
+          "unmapped_controls",
+          "coverage_percent",
+          "common_controls",
+          "mappings",
+          "mappings_by_type",
+          "mappings_by_review_status"
+        ],
+        "type": "object"
+      },
+      "CommonControlDetail": {
+        "properties": {
+          "common_control": {
+            "$ref": "#/components/schemas/CommonControlSummary"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/CommonControlCoverage"
+          },
+          "mapped_controls": {
+            "items": {
+              "$ref": "#/components/schemas/MappedControl"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "common_control",
+          "mapped_controls",
+          "coverage"
+        ],
+        "type": "object"
+      },
+      "CommonControlList": {
+        "properties": {
+          "common_controls": {
+            "items": {
+              "$ref": "#/components/schemas/CommonControlSummary"
+            },
+            "type": "array"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/CommonControlCoverage"
+          },
+          "posture": {
+            "$ref": "#/components/schemas/CommonControlPosture"
+          }
+        },
+        "required": [
+          "common_controls",
+          "posture",
+          "coverage"
+        ],
+        "type": "object"
+      },
+      "CommonControlOverview": {
+        "properties": {
+          "coverage_percent": {
+            "type": "number"
+          },
+          "fail_count": {
+            "type": "integer"
+          },
+          "mapped_controls": {
+            "type": "integer"
+          },
+          "partial_count": {
+            "type": "integer"
+          },
+          "pass_count": {
+            "type": "integer"
+          },
+          "posture_score": {
+            "type": "number"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "total_controls": {
+            "type": "integer"
+          },
+          "unknown_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "pass_count",
+          "fail_count",
+          "partial_count",
+          "unknown_count",
+          "posture_score",
+          "mapped_controls",
+          "total_controls",
+          "coverage_percent"
+        ],
+        "type": "object"
+      },
+      "CommonControlPosture": {
+        "properties": {
+          "fail_count": {
+            "type": "integer"
+          },
+          "partial_count": {
+            "type": "integer"
+          },
+          "pass_count": {
+            "type": "integer"
+          },
+          "posture_score": {
+            "type": "number"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "unknown_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "pass_count",
+          "fail_count",
+          "partial_count",
+          "unknown_count",
+          "posture_score"
+        ],
+        "type": "object"
+      },
+      "CommonControlPostureResponse": {
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/CommonControlCoverage"
+          },
+          "frameworks": {
+            "items": {
+              "$ref": "#/components/schemas/FrameworkCoverage"
+            },
+            "type": "array"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/CommonControlPosture"
+          }
+        },
+        "required": [
+          "overall",
+          "frameworks",
+          "coverage"
+        ],
+        "type": "object"
+      },
+      "CommonControlSummary": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "covers_count": {
+            "type": "integer"
+          },
+          "definition_status": {
+            "enum": [
+              "draft",
+              "reviewed",
+              "deprecated"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "evidence_freshness": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "evidence_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "framework_count": {
+            "type": "integer"
+          },
+          "frameworks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_seen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manual_evidence": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "mapped_control_count": {
+            "type": "integer"
+          },
+          "mapped_controls": {
+            "items": {
+              "$ref": "#/components/schemas/MappedControl"
+            },
+            "type": "array"
+          },
+          "mapping_type_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "owner_role_hint": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "review_interval_days": {
+            "type": "integer"
+          },
+          "review_status": {
+            "enum": [
+              "draft",
+              "expert_reviewed"
+            ],
+            "type": "string"
+          },
+          "review_status_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "partial",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "category",
+          "description",
+          "evidence_types",
+          "owner_role_hint",
+          "review_interval_days",
+          "version",
+          "definition_status",
+          "status",
+          "reason",
+          "evidence_ids",
+          "last_seen",
+          "mapped_control_count",
+          "covers_count",
+          "framework_count",
+          "frameworks",
+          "mapping_type_counts",
+          "review_status_counts",
+          "review_status",
+          "evidence_freshness",
+          "manual_evidence",
+          "mapped_controls"
+        ],
+        "type": "object"
+      },
       "Control": {
         "properties": {
           "category": {
@@ -742,6 +1070,57 @@
         ],
         "type": "object"
       },
+      "FrameworkCoverage": {
+        "properties": {
+          "coverage_percent": {
+            "type": "number"
+          },
+          "fail_count": {
+            "type": "integer"
+          },
+          "framework": {
+            "type": "string"
+          },
+          "framework_version": {
+            "type": "string"
+          },
+          "mapped_controls": {
+            "type": "integer"
+          },
+          "partial_count": {
+            "type": "integer"
+          },
+          "pass_count": {
+            "type": "integer"
+          },
+          "posture_score": {
+            "type": "number"
+          },
+          "total_controls": {
+            "type": "integer"
+          },
+          "unknown_count": {
+            "type": "integer"
+          },
+          "unmapped_controls": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "framework",
+          "framework_version",
+          "total_controls",
+          "mapped_controls",
+          "unmapped_controls",
+          "coverage_percent",
+          "pass_count",
+          "fail_count",
+          "partial_count",
+          "unknown_count",
+          "posture_score"
+        ],
+        "type": "object"
+      },
       "FrameworkSummary": {
         "properties": {
           "control_count": {
@@ -861,6 +1240,12 @@
       },
       "ManualEvidence": {
         "properties": {
+          "common_control_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "content_hash": {
             "type": "string"
           },
@@ -922,6 +1307,7 @@
         "required": [
           "id",
           "control_id",
+          "common_control_id",
           "title",
           "document_ref",
           "file_type",
@@ -929,6 +1315,110 @@
           "content_hash",
           "submitted_by",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "MappedControl": {
+        "properties": {
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "type": "string"
+          },
+          "control_id": {
+            "type": "string"
+          },
+          "delta": {
+            "additionalProperties": true,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "finding_status": {
+            "enum": [
+              "pass",
+              "fail",
+              "partial",
+              "unknown",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "framework": {
+            "type": "string"
+          },
+          "framework_version": {
+            "type": "string"
+          },
+          "mapping_type": {
+            "enum": [
+              "equivalent",
+              "subset",
+              "superset",
+              "related"
+            ],
+            "type": "string"
+          },
+          "pack": {
+            "type": "string"
+          },
+          "review_status": {
+            "enum": [
+              "draft",
+              "expert_reviewed"
+            ],
+            "type": "string"
+          },
+          "severity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "partial",
+              "unknown",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "pack",
+          "framework",
+          "framework_version",
+          "control_id",
+          "title",
+          "severity",
+          "mapping_type",
+          "confidence",
+          "review_status",
+          "source",
+          "delta",
+          "finding_status",
+          "status"
         ],
         "type": "object"
       },
@@ -1062,6 +1552,9 @@
       },
       "Overview": {
         "properties": {
+          "common_control_posture": {
+            "$ref": "#/components/schemas/CommonControlOverview"
+          },
           "edition": {
             "type": "string"
           },
@@ -1122,6 +1615,7 @@
           "severity_counts",
           "plugin_counts",
           "frameworks",
+          "common_control_posture",
           "recent_audit_events"
         ],
         "type": "object"
@@ -2203,6 +2697,114 @@
           }
         },
         "summary": "Check whether initial admin account has been bootstrapped"
+      }
+    },
+    "/v1/common-controls": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pass",
+                "fail",
+                "partial",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "framework",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Search id and title",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommonControlList"
+                }
+              }
+            },
+            "description": "Common controls"
+          },
+          "400": {
+            "description": "Invalid status filter"
+          }
+        },
+        "summary": "List common controls with status, coverage and posture"
+      }
+    },
+    "/v1/common-controls/posture": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommonControlPostureResponse"
+                }
+              }
+            },
+            "description": "Common control posture"
+          }
+        },
+        "summary": "Overall common-control posture plus per-framework coverage and posture"
+      }
+    },
+    "/v1/common-controls/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommonControlDetail"
+                }
+              }
+            },
+            "description": "Common control detail"
+          },
+          "404": {
+            "description": "Common control not found"
+          }
+        },
+        "summary": "Get one common control with its mapped framework requirements"
       }
     },
     "/v1/controls": {

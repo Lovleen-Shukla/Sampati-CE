@@ -321,3 +321,67 @@ CREATE TABLE IF NOT EXISTS installed_plugins (
     verified_by TEXT,
     verified_at TEXT
 );
+
+-- Common control layer: real controls defined once, framework requirements
+-- mapped to them. Additive only; framework rows in `controls`/`findings`
+-- remain the audit truth and keep their shape. Definitions and mappings are
+-- reference data synced from the bundled data files (source_bundle).
+CREATE TABLE IF NOT EXISTS common_controls (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    description TEXT NOT NULL,
+    evidence_types TEXT NOT NULL DEFAULT '[]',
+    test TEXT NOT NULL DEFAULT '{}',
+    manual_evidence TEXT,
+    owner_role_hint TEXT NOT NULL DEFAULT 'admin',
+    review_interval_days INTEGER NOT NULL DEFAULT 365,
+    version INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'draft',
+    source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_common_controls_category ON common_controls(category);
+
+CREATE TABLE IF NOT EXISTS control_mappings (
+    id TEXT PRIMARY KEY,
+    pack TEXT NOT NULL DEFAULT '',
+    framework TEXT NOT NULL,
+    framework_version TEXT NOT NULL DEFAULT '',
+    control_id TEXT NOT NULL,
+    common_control_id TEXT NOT NULL REFERENCES common_controls(id) ON DELETE CASCADE,
+    mapping_type TEXT NOT NULL DEFAULT 'related',
+    delta TEXT,
+    confidence TEXT NOT NULL DEFAULT 'low',
+    review_status TEXT NOT NULL DEFAULT 'draft',
+    source TEXT NOT NULL DEFAULT '',
+    source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(framework, framework_version, control_id, common_control_id)
+);
+CREATE INDEX IF NOT EXISTS ix_control_mappings_control ON control_mappings(framework, control_id);
+CREATE INDEX IF NOT EXISTS ix_control_mappings_common ON control_mappings(common_control_id);
+
+-- One finding per tenant, common control and resource, mirroring `findings`
+-- but keyed by common control. Framework-row status derived from these is
+-- still materialised into `findings` so posture/exports keep working.
+CREATE TABLE IF NOT EXISTS common_control_findings (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    common_control_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'unknown',
+    reason TEXT NOT NULL,
+    evidence_ids TEXT NOT NULL DEFAULT '[]',
+    details TEXT NOT NULL DEFAULT '{}',
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(org_id, entity_id, common_control_id, resource_id)
+);
+CREATE INDEX IF NOT EXISTS ix_cc_findings_tenant_status ON common_control_findings(org_id, entity_id, status);
