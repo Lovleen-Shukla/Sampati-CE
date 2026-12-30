@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpenCheck,
   Compass,
-  Database,
   Download,
   FileCheck2,
   LayoutDashboard,
@@ -22,6 +21,7 @@ import {
 import { DemoBanner, DemoGuide, ExploreDemoButton } from "@/components/DemoBanner";
 import { t } from "@/i18n";
 import { CATALOGUE_LOCALES, LOCALE_COOKIE, currentLocale } from "@/i18n/locale";
+import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 
@@ -47,6 +47,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading, logout, demo } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [entityName, setEntityName] = useState<string | null>(null);
+
+  // Community Edition is single-entity: the Active client switcher at
+  // the top of the sidebar is frozen on this entity. Enterprise Edition
+  // injects its client list into this same control (ee-nav.js) and
+  // enables switching between clients under one license.
+  useEffect(() => {
+    let cancelled = false;
+    api.overview()
+      .then((data) => { if (!cancelled) setEntityName(data.entity_name); })
+      .catch(() => { if (!cancelled) setEntityName(null); });
+    return () => { cancelled = true; };
+  }, []);
   const mobileDrawerRef = useDialogFocus(mobileOpen, () => setMobileOpen(false));
 
   if (loading || !user) {
@@ -54,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="surface-ambient flex min-h-screen flex-col items-center justify-center bg-[#f3f6fb] px-4 text-navy-700"
+        className="surface-ambient flex min-h-screen flex-col items-center justify-center bg-[#fafaf7] px-4 text-navy-700"
       >
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-900 text-saffron-400 shadow-md ring-1 ring-navy-700">
           <ShieldCheck className="h-6 w-6 animate-pulse" aria-hidden="true" />
@@ -101,11 +114,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-200">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" aria-hidden="true" />
-          <Database className="h-3 w-3 text-emerald-300" aria-hidden="true" />
-          <span className="truncate">Local-first SQLite WAL</span>
-          <Lock className="ml-auto h-3 w-3 text-emerald-300/80" aria-hidden="true" />
+        <div className="mt-4" data-ee-client-wrap>
+          <label htmlFor="active-client-select" className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-navy-300">
+            Active client
+          </label>
+          <div className="relative">
+            <select
+              id="active-client-select"
+              data-ee-client-select
+              disabled
+              title="Community Edition covers a single entity. Multi-client switching is part of Sampati Enterprise Edition."
+              className="w-full appearance-none truncate rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 pr-8 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-90"
+            >
+              <option value="">{entityName ?? "Loading\u2026"}</option>
+            </select>
+            <Lock className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-navy-300" data-ee-client-lock aria-hidden="true" />
+          </div>
         </div>
       </div>
 
@@ -192,7 +216,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="surface-ambient flex min-h-screen flex-col bg-[#f3f6fb] lg:flex-row">
+    <div className="surface-ambient flex min-h-screen flex-col bg-[#fafaf7] lg:flex-row">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-saffron-400 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-950"

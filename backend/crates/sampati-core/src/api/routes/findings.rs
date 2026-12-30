@@ -179,6 +179,18 @@ pub async fn list_findings(
         q.search.as_deref(),
     )
     .map_err(ApiError::internal)?;
+    // Enterprise per-client frameworks: findings outside the active
+    // client's assigned frameworks are not shown for that client.
+    let assigned = state
+        .extensions
+        .entity_framework_filter(&conn, &scope.entity_id);
+    let rows = match assigned {
+        Some(allowed) => rows
+            .into_iter()
+            .filter(|f| allowed.iter().any(|a| a == &f.framework))
+            .collect(),
+        None => rows,
+    };
     Ok(Json(rows))
 }
 

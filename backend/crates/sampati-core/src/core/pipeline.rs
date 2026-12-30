@@ -15,7 +15,7 @@ use crate::core::crypto::{KeyRing, decrypt_instance_secrets};
 use crate::core::extensions::AppExtensionHooks;
 use crate::core::normalizer::normalize_evidence_record;
 use crate::core::plugin_loader::{LoadedCompliancePlugin, PluginExecutor, PluginRegistry};
-use crate::core::posture::record_posture_snapshot;
+use crate::core::posture::record_posture_snapshot_filtered;
 use crate::core::rule_evaluator::evaluate_control;
 use crate::db::{
     Database, EvidenceRow, FindingRow, ManualEvidenceRow, PluginInstanceRow, TenantScope, now_iso,
@@ -717,9 +717,19 @@ pub async fn evaluate_controls_for_tenant(
     framework_filter: Option<&str>,
     control_ids_filter: Option<&[String]>,
 ) -> Result<EvaluationSummary, String> {
+    // Enterprise per-client frameworks: evaluating a client only
+    // creates findings for frameworks assigned to that client, so a
+    // client never accumulates another client's findings.
+    let assigned_frameworks = {
+        let conn = db.lock();
+        extensions.entity_framework_filter(&conn, &scope.entity_id)
+    };
     let (controls, evidence_by_type, manual_uploads) = {
         let conn = db.lock();
-        let controls = load_controls_from_db(&conn, framework_filter, control_ids_filter)?;
+        let mut controls = load_controls_from_db(&conn, framework_filter, control_ids_filter)?;
+        if let Some(allowed) = &assigned_frameworks {
+            controls.retain(|(_, c)| allowed.iter().any(|a| a == &c.framework));
+        }
         let ev = load_latest_evidence_by_type(&conn, scope)?;
         let man = load_manual_evidence(&conn, scope)?;
         (controls, ev, man)
@@ -769,7 +779,7 @@ pub async fn evaluate_controls_for_tenant(
             let finding = upsert_finding_and_history(&conn, scope, &control, &res, actor)?;
             recorded.push((control, finding));
         }
-        record_posture_snapshot(&conn, scope, now)?;
+        record_posture_snapshot_filtered(&conn, scope, now, assigned_frameworks.as_deref())?;
         Ok(recorded)
     })();
     let recorded = match result {

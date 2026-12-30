@@ -92,7 +92,7 @@ pub fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<AuthUser, A
         .optional()
         .map_err(|e| ApiError::internal(format!("User lookup failed: {e}")))?;
 
-    let (org_id, entity_id, email, full_name, role_str, is_active) =
+    let (org_id, mut entity_id, email, full_name, role_str, is_active) =
         row.ok_or_else(|| ApiError::unauthorized("Authenticated user no longer exists"))?;
 
     if is_active == 0 {
@@ -101,8 +101,23 @@ pub fn authenticate(state: &AppState, headers: &HeaderMap) -> Result<AuthUser, A
     if org_id != claims.org_id {
         return Err(ApiError::unauthorized("Token tenant mismatch"));
     }
-    let role = Role::parse(&role_str)
+    let mut role = Role::parse(&role_str)
         .map_err(|_| ApiError::unauthorized("User has invalid role configuration"))?;
+
+    // Enterprise multi-client: the active-client selection replaces
+    // the default entity (and role) for this request only. Community
+    // hooks return None, so CE behaviour is unchanged.
+    if let Some((active_entity, active_role)) = state.extensions.resolve_active_entity(
+        &conn,
+        headers,
+        &claims.sub,
+        &org_id,
+        &entity_id,
+        role,
+    ) {
+        entity_id = active_entity;
+        role = active_role;
+    }
 
     Ok(AuthUser {
         id: claims.sub,
