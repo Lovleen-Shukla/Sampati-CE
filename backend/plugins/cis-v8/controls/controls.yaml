@@ -2738,8 +2738,8 @@ controls:
   control_id: CIS-10.3
   framework: CIS Controls
   framework_version: '8.1'
-  title: Autorun and autoplay disabled
-  description: 'Autorun and autoplay are disabled for removable media. Applicability: safeguard applies at its Implementation
+  title: Turn off autorun and autoplay
+  description: 'Autorun and autoplay are turned off for removable media. Applicability: safeguard applies at its Implementation
     Group (IG1 essential cyber hygiene; IG2/IG3 additional) as cited; asset-class applicability per official CIS
     text. Threshold: no numeric threshold is set by the framework for this control unless expressly stated in this
     description; evidence-age/review-interval values are Sampati defaults, not framework requirements. | Legal status
@@ -2764,14 +2764,14 @@ controls:
     clause: Safeguard 10.3 (IG1)
   - source: Cross-reference (paraphrased theme only)
     clause: CIS Controls v8.1 Navigator / CIS-CAT assessment specs not reproduced
-  remediation: Assign an owner and implement measures so that autorun and autoplay are disabled for removable media;
-    then refresh endpoint_config evidence and re-test.
+  remediation: Give this control a named owner and put the missing measures in place so that autorun and autoplay
+    are turned off for removable media; afterwards refresh the endpoint_config evidence and test the control again.
 - schema_version: 1.0.0
   control_id: CIS-10.4
   framework: CIS Controls
   framework_version: '8.1'
-  title: Removable-media autorun disabled
-  description: 'Autorun and autoplay for removable media are disabled. Applicability: safeguard applies at its Implementation
+  title: Turn off autorun for removable media
+  description: 'For removable media, autorun and autoplay are turned off. Applicability: safeguard applies at its Implementation
     Group (IG1 essential cyber hygiene; IG2/IG3 additional) as cited; asset-class applicability per official CIS
     text. Threshold: no numeric threshold is set by the framework for this control unless expressly stated in this
     description; evidence-age/review-interval values are Sampati defaults, not framework requirements. | Legal status
@@ -2796,8 +2796,8 @@ controls:
     clause: Safeguard 10.4 (IG2)
   - source: Cross-reference (paraphrased theme only)
     clause: CIS Controls v8.1 Navigator / CIS-CAT assessment specs not reproduced
-  remediation: Assign an owner and implement measures so that autorun and autoplay for removable media are disabled;
-    then refresh endpoint_config evidence and re-test.
+  remediation: Give this control a named owner and put the missing measures in place so that, for removable media,
+    autorun and autoplay are turned off; afterwards refresh the endpoint_config evidence and test the control again.
 - schema_version: 1.0.0
   control_id: CIS-10.5
   framework: CIS Controls
