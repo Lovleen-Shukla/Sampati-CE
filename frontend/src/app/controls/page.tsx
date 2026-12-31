@@ -4,6 +4,7 @@ import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BookOpenCheck, ChevronDown, Layers, Search, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { EnterpriseUpgradeLink } from "@/components/EnterpriseUpgrade";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
@@ -322,6 +323,10 @@ export default function ControlsPage() {
           <p className="mt-1 text-sm text-muted">{t("controls.subtitle")}</p>
           <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted">
             {t("controls.standardsDisclaimer")}
+          </p>
+          <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted">
+            {t("enterprise.frameworkNote")}{" "}
+            <EnterpriseUpgradeLink surface="framework-packs" />
           </p>
         </div>
         <select

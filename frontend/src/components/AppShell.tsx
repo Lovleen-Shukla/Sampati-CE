@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { DemoBanner, DemoGuide, ExploreDemoButton } from "@/components/DemoBanner";
+import { EnterpriseUpgradeLink } from "@/components/EnterpriseUpgrade";
 import { BrandMark } from "@/components/BrandMark";
 import { ThemeSelect } from "@/components/ThemeSelect";
 import { t } from "@/i18n";
@@ -129,6 +130,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </select>
             <Lock className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-navy-300" data-ee-client-lock aria-hidden="true" />
           </div>
+          {/* Visible on every screen size, not hover-only: the disabled
+              switcher must never be a dead end. */}
+          <p className="mt-1.5 text-[11px] leading-snug text-navy-300">
+            {t("appShell.singleEntityHint")}{" "}
+            <EnterpriseUpgradeLink
+              surface="client-switcher"
+              className="inline-flex items-center gap-1 font-bold text-saffron-300 hover:underline"
+            />
+          </p>
         </div>
       </div>
 

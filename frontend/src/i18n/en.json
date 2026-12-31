@@ -843,5 +843,16 @@
     "attentionRequired": "Attention Required",
     "pass": "pass",
     "explanation": "Computed deterministically as share of controls with all checks passing."
+  },
+  "enterprise": {
+    "linkLabel": "See Enterprise Edition pricing & contact",
+    "cardBody": "Multi-client switching, multi-user roles (RBAC), SSO and 60+ framework packs are part of Sampati Enterprise Edition. Community Edition stays free and fully usable for a single entity — upgrade only when you need those.",
+    "migrationTitle": "Moving your data:",
+    "migrationBody": "take a backup and export from this workspace first, then the VayuX team migrates your controls, evidence and findings into Enterprise Edition or cloud with you. Connector secrets are re-entered in the new workspace rather than copied in plain text, counts are verified together before cutover, and this Community Edition workspace stays available until you switch.",
+    "frameworkNote": "Need a framework that is not listed here? Community Edition includes 8 pre-installed packs; Enterprise Edition includes 60+ framework packs.",
+    "loginNote": "Need multi-client support, roles or more framework packs?",
+    "demoTitle": "Ready to use Sampati for real?",
+    "demoBody": "Create your own workspace in Community Edition, or see Enterprise Edition for multi-client support, roles and 60+ framework packs.",
+    "demoCreateWorkspace": "Create your own workspace"
   }
 }

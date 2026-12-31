@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, FlaskConical, LogOut, RotateCcw, Trash2, X } from "lucide-react";
+import { EnterpriseUpgradeLink } from "@/components/EnterpriseUpgrade";
 import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth-context";
 import { DEMO_GUIDE_KEY } from "@/lib/workspace";
@@ -90,7 +91,7 @@ export function DemoBanner() {
 
 /** The three stops of the demo: posture, a failing control, the export. */
 export function DemoGuide() {
-  const { demo } = useAuth();
+  const { demo, exitDemo } = useAuth();
   const [dismissed, setDismissed] = useState(true);
 
   useEffect(() => {
@@ -149,6 +150,25 @@ export function DemoGuide() {
           </Link>
         </li>
       </ol>
+      {/* Post-demo conversion: one quiet step, dismissible with the guide,
+          never a repeated prompt. */}
+      <div className="mt-3 flex flex-col gap-2 rounded-xl border border-line bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs leading-relaxed text-muted">
+          <strong className="text-primary">{t("enterprise.demoTitle")}</strong>{" "}
+          {t("enterprise.demoBody")}
+        </p>
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={exitDemo}
+            className="inline-flex items-center gap-1 text-xs font-bold text-accent-strong hover:underline"
+          >
+            {t("enterprise.demoCreateWorkspace")}
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <EnterpriseUpgradeLink surface="demo" />
+        </div>
+      </div>
     </section>
   );
 }

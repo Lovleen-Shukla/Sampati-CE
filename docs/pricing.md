@@ -31,6 +31,16 @@ it is not crippled to force an upgrade. EE exists for firms and CISOs
 who need multi-entity, auditor-facing and automation-at-scale
 workflows.
 
+## Moving from CE to EE or cloud
+
+There is no self-serve migration button yet, and CE data is never moved
+silently. The path today: take a backup and export from your CE workspace,
+contact the team through https://vayuxsystems.com, and your controls,
+evidence and findings are migrated into Enterprise Edition or cloud with
+you. Connector secrets are re-entered in the new workspace rather than
+copied in plain text, record counts are verified together before cutover,
+and your CE workspace stays available until you switch.
+
 ## What is not claimed
 
 - Sampati provides evidence and readiness. It is not legal advice, an
