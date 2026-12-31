@@ -56,7 +56,8 @@ Erasure refuses to erase yourself through the API and refuses to
 erase the last active admin. It then, in one transaction:
 
 1. anonymises the account in place (email, name, password hash and
-   SSO subject destroyed, account deactivated, sessions revoked).
+   SSO subject destroyed, account deactivated, sessions revoked and
+   recorded session rows, with their client IP and user agent, deleted).
    The internal user id is kept so evidence and audit references
    stay meaningful without identifying the person;
 2. redacts the person's email/name from audit actor and metadata

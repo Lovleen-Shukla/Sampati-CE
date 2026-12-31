@@ -578,7 +578,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rotate current user password and revoke prior session token */
+        /** Rotate current user password and revoke every other session */
         post: {
             parameters: {
                 query?: never;
@@ -614,7 +614,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Authenticate user with email and password */
+        /** Authenticate user with email and password. The session token is returned only in the HttpOnly session cookie, never in the response body */
         post: {
             parameters: {
                 query?: never;
@@ -720,6 +720,119 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List this user's live sign-in sessions, marking the current one */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sessions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sessions/revoke-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign out everywhere: revoke every session for this user, including the current one */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description All sessions revoked and session cookie cleared */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke one of this user's sessions by id */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Session revoked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Session not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1079,7 +1192,7 @@ export interface paths {
         };
         /**
          * Whether a demo workspace exists and what it was seeded with
-         * @description The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with a demo session token to call any other endpoint against it.
+         * @description The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with the demo session cookie to call any other endpoint against it.
          */
         get: {
             parameters: {
@@ -3711,10 +3824,9 @@ export interface components {
             packs: number;
             seeded_at: string;
         };
+        /** @description The demo session token travels only in its HttpOnly cookie (Set-Cookie), never in this body. */
         DemoSession: {
-            access_token: string;
             summary: components["schemas"]["DemoSeedSummary"];
-            token_type: string;
             user: components["schemas"]["User"];
         };
         DemoStatus: {
@@ -3847,14 +3959,13 @@ export interface components {
             status: string;
             target_id?: string | null;
         };
+        /** @description The session token travels only in the HttpOnly session cookie (Set-Cookie), never in this body. */
         LoginResponse: {
-            access_token: string;
             /**
              * Format: date-time
              * @description When the issued session ends, so the dashboard can warn before expiry
              */
             session_expires_at?: string;
-            token_type: string;
             user: components["schemas"]["User"];
         };
         ManualEvidence: {
@@ -4101,6 +4212,21 @@ export interface components {
             control_count: number;
             frameworks: components["schemas"]["FrameworkCount"][];
             requirement: string;
+        };
+        SessionInfo: {
+            client_ip?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            current: boolean;
+            /** Format: date-time */
+            expires_at: string;
+            id: string;
+            /** Format: date-time */
+            last_seen_at: string;
+            user_agent?: string | null;
+        };
+        SessionList: {
+            sessions: components["schemas"]["SessionInfo"][];
         };
         User: {
             created_at: string;

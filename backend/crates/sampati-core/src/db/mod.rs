@@ -401,7 +401,7 @@ impl Database {
         Ok(conn)
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 9;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 10;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -518,6 +518,17 @@ impl Database {
                     return Err(err);
                 }
             }
+        }
+        if current < 10 {
+            // Recorded sessions (issue #146): user_sessions ships in
+            // schema.sql as CREATE TABLE IF NOT EXISTS, which already
+            // ran above; record the version only. This is v10, not
+            // v9: v9 is the audit hash chain (issue #151), which
+            // reached Development first, so an installation already
+            // on v9 must still run this step and a v10 database must
+            // refuse to open under v9 code.
+            conn.execute_batch("PRAGMA user_version = 10;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 10: {e}"))?;
         }
         Ok(())
     }
