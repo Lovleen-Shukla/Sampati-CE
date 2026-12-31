@@ -38,6 +38,11 @@ pub struct BootstrapRequest {
     pub entity_name: String,
     #[serde(default = "default_industry")]
     pub industry: String,
+    /// Two-letter country code for the primary entity. Defaults to IN
+    /// for older clients; the first-run form asks explicitly and the
+    /// value can be corrected later in Settings (#141).
+    #[serde(default = "default_country")]
+    pub country: String,
     pub admin_email: String,
     pub admin_name: String,
     /// Framework chosen during setup to headline the dashboard (#128).
@@ -48,6 +53,28 @@ pub struct BootstrapRequest {
 
 fn default_industry() -> String {
     "Technology".to_string()
+}
+
+fn default_country() -> String {
+    "IN".to_string()
+}
+
+/// Normalise and validate a two-letter country code (ISO 3166-1 alpha-2
+/// shape). Stored on the entity and shown on reports, so a typo here
+/// must be rejected instead of silently saved.
+pub fn normalize_country(raw: &str) -> Result<String, String> {
+    let code = raw.trim().to_ascii_uppercase();
+    if code.len() == 2 && code.chars().all(|c| c.is_ascii_alphabetic()) {
+        Ok(code)
+    } else {
+        Err("Country must be a two-letter code such as IN, AE or US".to_string())
+    }
+}
+
+fn session_expires_at_iso(expires_at: i64) -> String {
+    DateTime::from_timestamp(expires_at, 0)
+        .unwrap_or_else(chrono::Utc::now)
+        .to_rfc3339()
 }
 
 #[derive(Debug, Deserialize)]
@@ -138,11 +165,13 @@ pub(crate) fn query_user_out(
     .ok_or_else(|| ApiError::not_found("User not found"))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn bootstrap_admin_in_db(
     conn: &rusqlite::Connection,
     org_name: &str,
     entity_name: &str,
     industry: &str,
+    country: &str,
     admin_email: &str,
     admin_name: &str,
     admin_password: &str,
@@ -164,6 +193,7 @@ pub fn bootstrap_admin_in_db(
         org_name,
         entity_name,
         industry,
+        country,
         admin_email,
         admin_name,
         &password_hash,
@@ -181,6 +211,7 @@ pub fn bootstrap_admin_in_db_with_hash(
     org_name: &str,
     entity_name: &str,
     industry: &str,
+    country: &str,
     admin_email: &str,
     admin_name: &str,
     password_hash: &str,
@@ -196,6 +227,7 @@ pub fn bootstrap_admin_in_db_with_hash(
     if !clean_email.contains('@') {
         return Err("Valid admin email address is required".to_string());
     }
+    let country = normalize_country(country)?;
     let password_hash = password_hash.to_string();
 
     let org_id = Uuid::new_v4().to_string();
@@ -215,13 +247,14 @@ pub fn bootstrap_admin_in_db_with_hash(
 
     conn.execute(
         "INSERT INTO entities (id, org_id, name, slug, industry, country, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, 'IN', ?6, ?6)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
         params![
             &entity_id,
             &org_id,
             entity_name.trim(),
             &ent_slug,
             industry.trim(),
+            &country,
             &now
         ],
     )
@@ -434,6 +467,7 @@ pub async fn bootstrap(
             &req.org_name,
             &req.entity_name,
             &req.industry,
+            &req.country,
             &req.admin_email,
             &req.admin_name,
             &password_hash,
@@ -453,7 +487,7 @@ pub async fn bootstrap(
         created
     };
 
-    let (token, _) = create_access_token(
+    let (token, claims) = create_access_token(
         &user.id,
         &user.org_id,
         &user.default_entity_id,
@@ -476,6 +510,7 @@ pub async fn bootstrap(
         Json(json!({
             "access_token": token,
             "token_type": "bearer",
+            "session_expires_at": session_expires_at_iso(claims.exp),
             "user": user,
         })),
     ))
@@ -614,7 +649,7 @@ pub async fn login(
         );
     }
 
-    let (token, _) = create_access_token_with_version(
+    let (token, claims) = create_access_token_with_version(
         &id,
         &org_id,
         &entity_id,
@@ -650,6 +685,7 @@ pub async fn login(
         Json(json!({
             "access_token": token,
             "token_type": "bearer",
+            "session_expires_at": session_expires_at_iso(claims.exp),
             "user": user,
         })),
     ))
@@ -749,7 +785,7 @@ pub async fn change_password(
         (query_user_out(&conn, &auth_user.id)?, new_token_version)
     };
 
-    let (token, _) = create_access_token_with_version(
+    let (token, claims) = create_access_token_with_version(
         &user.id,
         &user.org_id,
         &user.default_entity_id,
@@ -773,6 +809,7 @@ pub async fn change_password(
         Json(json!({
             "access_token": token,
             "token_type": "bearer",
+            "session_expires_at": session_expires_at_iso(claims.exp),
             "user": user,
         })),
     ))
@@ -781,10 +818,141 @@ pub async fn change_password(
 pub async fn me(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> Result<Json<UserOut>, ApiError> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     let auth_user = authenticate(&state, &headers)?;
     let conn = state.db.lock();
-    Ok(Json(query_user_out(&conn, &auth_user.id)?))
+    let user = query_user_out(&conn, &auth_user.id)?;
+    let mut value = serde_json::to_value(&user)
+        .map_err(|e| ApiError::internal(format!("Failed serializing user: {e}")))?;
+    // The browser session cookie is HttpOnly, so the dashboard cannot
+    // read the token expiry itself. Reporting it here lets the UI warn
+    // before the session ends instead of discarding work silently (#141).
+    if let Some(obj) = value.as_object_mut() {
+        obj.insert(
+            "session_expires_at".to_string(),
+            json!(session_expires_at_iso(auth_user.expires_at)),
+        );
+    }
+    Ok(Json(value))
+}
+
+/// Organisation details shown on reports. Editable after first-run
+/// setup so a setup typo never becomes permanent (#141).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OrganizationProfile {
+    pub org_name: String,
+    pub entity_name: String,
+    pub industry: String,
+    pub country: String,
+}
+
+fn query_organization_profile(
+    conn: &rusqlite::Connection,
+    org_id: &str,
+    entity_id: &str,
+) -> Result<OrganizationProfile, ApiError> {
+    conn.query_row(
+        "SELECT o.name, e.name, e.industry, e.country
+         FROM organizations o JOIN entities e ON e.org_id = o.id
+         WHERE o.id = ?1 AND e.id = ?2",
+        params![org_id, entity_id],
+        |r| {
+            Ok(OrganizationProfile {
+                org_name: r.get(0)?,
+                entity_name: r.get(1)?,
+                industry: r.get(2)?,
+                country: r.get(3)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(|e| ApiError::internal(format!("Failed querying organization profile: {e}")))?
+    .ok_or_else(|| ApiError::not_found("Organization profile not found"))
+}
+
+pub async fn get_organization_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<OrganizationProfile>, ApiError> {
+    let auth_user = authenticate(&state, &headers)?;
+    let conn = state.db.lock();
+    Ok(Json(query_organization_profile(
+        &conn,
+        &auth_user.org_id,
+        &auth_user.entity_id,
+    )?))
+}
+
+pub async fn update_organization_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<OrganizationProfile>,
+) -> Result<Json<OrganizationProfile>, ApiError> {
+    let auth_user = authenticate(&state, &headers)?;
+    require_min_role(&auth_user, Role::Admin)?;
+    let org_name = req.org_name.trim();
+    let entity_name = req.entity_name.trim();
+    let industry = req.industry.trim();
+    if org_name.is_empty() || org_name.chars().count() > 200 {
+        return Err(ApiError::bad_request(
+            "Organization name is required (maximum 200 characters)",
+        ));
+    }
+    if entity_name.is_empty() || entity_name.chars().count() > 200 {
+        return Err(ApiError::bad_request(
+            "Entity name is required (maximum 200 characters)",
+        ));
+    }
+    if industry.is_empty() || industry.chars().count() > 100 {
+        return Err(ApiError::bad_request(
+            "Industry is required (maximum 100 characters)",
+        ));
+    }
+    let country = normalize_country(&req.country).map_err(ApiError::bad_request)?;
+    let conn = state.db.lock();
+    let now = now_iso();
+    let org_rows = conn
+        .execute(
+            "UPDATE organizations SET name = ?1, updated_at = ?2 WHERE id = ?3",
+            params![org_name, &now, &auth_user.org_id],
+        )
+        .map_err(|e| ApiError::internal(format!("Failed updating organization: {e}")))?;
+    let entity_rows = conn
+        .execute(
+            "UPDATE entities SET name = ?1, industry = ?2, country = ?3, updated_at = ?4
+             WHERE id = ?5 AND org_id = ?6",
+            params![
+                entity_name,
+                industry,
+                &country,
+                &now,
+                &auth_user.entity_id,
+                &auth_user.org_id
+            ],
+        )
+        .map_err(|e| ApiError::internal(format!("Failed updating entity: {e}")))?;
+    if org_rows == 0 || entity_rows == 0 {
+        return Err(ApiError::not_found("Organization profile not found"));
+    }
+    let _ = append_audit_event(
+        &conn,
+        &auth_user.org_id,
+        Some(&auth_user.entity_id),
+        &auth_user.email,
+        "organization.profile_update",
+        &auth_user.org_id,
+        json!({
+            "org_name": org_name,
+            "entity_name": entity_name,
+            "industry": industry,
+            "country": country,
+        }),
+    );
+    Ok(Json(query_organization_profile(
+        &conn,
+        &auth_user.org_id,
+        &auth_user.entity_id,
+    )?))
 }
 
 pub async fn list_users(

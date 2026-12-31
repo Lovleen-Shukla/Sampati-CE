@@ -168,7 +168,24 @@
     "footer": "Sampati Community Edition · AGPL-3.0-or-later · Local-First Compliance Engine",
     "focusFramework": "Focus framework",
     "focusFrameworkHint": "Your dashboard headline follows this framework first. Other packs can be enabled any time.",
-    "focusFrameworkNone": "Decide later (all frameworks)"
+    "focusFrameworkNone": "Decide later (all frameworks)",
+    "orgNameHint": "The legal name of your company. It appears on compliance reports, and you can correct it later in Settings.",
+    "entityNameHint": "The business unit being assessed, for example your main company or one branch. It appears on reports and can be corrected later in Settings.",
+    "industryHint": "What your business does. It is shown on reports next to the entity name and can be changed later in Settings.",
+    "country": "Country",
+    "countryPlaceholder": "IN",
+    "countryHint": "Two-letter country code for the entity, for example IN for India, AE for the UAE or US for the United States. It appears on reports and can be corrected later in Settings.",
+    "fullNameHint": "Your name as the first administrator. This is the only admin account in this edition.",
+    "emailHint": "You will sign in with this email address. There is no email password reset in this edition, so type it carefully.",
+    "confirmEmail": "Confirm email address",
+    "confirmEmailPlaceholder": "Type the email address again",
+    "emailMismatch": "Email addresses do not match. Type the same address in both fields so you are not locked out by a typo.",
+    "backendUnavailableTitle": "Cannot reach the Sampati server",
+    "backendUnavailableBody": "The dashboard could not contact the backend, so it cannot tell whether setup is done or check your sign-in. Nothing has been submitted. Check that the server is running, then try again.",
+    "retry": "Try again",
+    "checkingServer": "Checking the server...",
+    "sessionExpiredNote": "Your session ended. Sign in again and you will return to the page you were on.",
+    "returningToNote": "After signing in, you will return to the page you were on."
   },
   "overview": {
     "nextActions": "Next actions",
@@ -755,7 +772,18 @@
     "webhookEvents": "Events",
     "webhookEnabled": "Enabled",
     "webhookDisabled": "Disabled",
-    "attemptsLowercase": "attempts"
+    "attemptsLowercase": "attempts",
+    "organizationHeading": "Organization details",
+    "organizationNote": "These details appear on compliance reports. Correct them here if anything was typed wrongly during first-run setup.",
+    "orgName": "Organization name",
+    "entityName": "Primary entity name",
+    "industry": "Industry",
+    "country": "Country (two-letter code)",
+    "countryPlaceholder": "IN",
+    "saveOrganization": "Save organization details",
+    "organizationSaved": "Organization details saved. New reports will use the corrected details.",
+    "organizationSaveFailed": "Could not save organization details",
+    "organizationLoadFailed": "Could not load organization details"
   },
   "status": {
     "pass": "Pass",
@@ -773,7 +801,11 @@
     "primaryNavigation": "Primary navigation",
     "openNavigationMenu": "Open navigation menu",
     "navigationMenu": "Navigation menu",
-    "dismissNavigation": "Dismiss navigation"
+    "dismissNavigation": "Dismiss navigation",
+    "sessionExpiringTitle": "Your session is about to end",
+    "sessionExpiringBody": "You will be signed out in about {minutes} minute(s). Save anything you are editing. When you sign in again, you will return to this page.",
+    "signInAgain": "Sign in again now",
+    "dismissSessionWarning": "Dismiss session warning"
   },
   "demo": {
     "actionFailed": "Demo action failed",

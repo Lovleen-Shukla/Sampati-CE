@@ -1393,6 +1393,11 @@
           "access_token": {
             "type": "string"
           },
+          "session_expires_at": {
+            "description": "When the issued session ends, so the dashboard can warn before expiry",
+            "format": "date-time",
+            "type": "string"
+          },
           "token_type": {
             "type": "string"
           },
@@ -1765,6 +1770,30 @@
           "control_id",
           "expires_at",
           "days_until_expiry"
+        ],
+        "type": "object"
+      },
+      "OrganizationProfile": {
+        "properties": {
+          "country": {
+            "description": "Two-letter country code such as IN, AE or US",
+            "type": "string"
+          },
+          "entity_name": {
+            "type": "string"
+          },
+          "industry": {
+            "type": "string"
+          },
+          "org_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_name",
+          "entity_name",
+          "industry",
+          "country"
         ],
         "type": "object"
       },
@@ -2479,6 +2508,11 @@
               "viewer"
             ],
             "type": "string"
+          },
+          "session_expires_at": {
+            "description": "When the current session ends; present on GET /v1/auth/me only",
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
@@ -2906,6 +2940,54 @@
     },
     "/v1/auth/bootstrap": {
       "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "admin_email": {
+                    "type": "string"
+                  },
+                  "admin_name": {
+                    "type": "string"
+                  },
+                  "admin_password": {
+                    "type": "string"
+                  },
+                  "country": {
+                    "description": "Two-letter country code such as IN, AE or US; defaults to IN for older clients and is editable later in Settings",
+                    "type": "string"
+                  },
+                  "entity_name": {
+                    "type": "string"
+                  },
+                  "focus_framework": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "industry": {
+                    "description": "Shown on reports; editable later in Settings",
+                    "type": "string"
+                  },
+                  "org_name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "org_name",
+                  "entity_name",
+                  "admin_email",
+                  "admin_name",
+                  "admin_password"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
@@ -2988,7 +3070,7 @@
             "description": "Current user"
           }
         },
-        "summary": "Fetch authenticated user profile"
+        "summary": "Fetch authenticated user profile, including session_expires_at so the dashboard can warn before the session ends"
       }
     },
     "/v1/auth/status": {
@@ -4177,6 +4259,54 @@
           }
         },
         "summary": "Verify SHA-256 + pinned commit SHA and install a Marketplace plugin persistently (admin)"
+      }
+    },
+    "/v1/organization": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationProfile"
+                }
+              }
+            },
+            "description": "Organisation profile"
+          }
+        },
+        "summary": "Fetch organisation details shown on reports"
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationProfile"
+                }
+              }
+            },
+            "description": "Updated organisation profile"
+          },
+          "400": {
+            "description": "Empty name or industry, or country is not a two-letter code"
+          },
+          "403": {
+            "description": "Admin role required"
+          }
+        },
+        "summary": "Correct organisation name, entity name, industry and country after setup (admin only)"
       }
     },
     "/v1/overview": {

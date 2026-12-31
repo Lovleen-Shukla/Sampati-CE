@@ -54,6 +54,17 @@ export interface User {
   is_active: boolean;
   last_login_at: string | null;
   created_at: string;
+  /** Present on GET /v1/auth/me: when the current session ends. */
+  session_expires_at?: string;
+}
+
+/** Organisation details shown on reports; editable in Settings. */
+export interface OrganizationProfile {
+  org_name: string;
+  entity_name: string;
+  industry: string;
+  /** Two-letter country code such as IN, AE or US. */
+  country: string;
 }
 
 export interface AuthStatus {
@@ -93,6 +104,8 @@ export interface DemoSession {
 export interface LoginResponse {
   access_token: string;
   token_type: string;
+  /** When the issued session ends, so the UI can warn before expiry. */
+  session_expires_at?: string;
   user: User;
 }
 

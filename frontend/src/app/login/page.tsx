@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Database, Eye, EyeOff, KeyRound, Lock } from "lucide-react";
 import { ExploreDemoButton } from "@/components/DemoBanner";
@@ -8,14 +8,48 @@ import { EnterpriseUpgradeLink } from "@/components/EnterpriseUpgrade";
 import { BrandMark } from "@/components/BrandMark";
 import { ThemeSelect } from "@/components/ThemeSelect";
 import { t } from "@/i18n";
-import { api } from "@/lib/api-client";
+import { ApiError, api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import { safeReturnTo, takeReturnTo } from "@/lib/session";
+
+/** The page to return to after sign-in, from ?next= or the expiry note. */
+function returnTarget(): string {
+  if (typeof window !== "undefined") {
+    const next = new URLSearchParams(window.location.search).get("next");
+    const safe = safeReturnTo(next);
+    if (safe) return safe;
+  }
+  return takeReturnTo() ?? "/";
+}
+
+function hasReturnTarget(): boolean {
+  if (typeof window === "undefined") return false;
+  const next = new URLSearchParams(window.location.search).get("next");
+  return safeReturnTo(next) !== null;
+}
+
+/**
+ * A failed fetch (backend down) or a 502/503/504 from a proxy in front
+ * of it means the server cannot answer at all. That is different from
+ * a wrong password, and the page must say so instead of pretending
+ * sign-in is available (#141).
+ */
+function isBackendUnavailable(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    return err.status === 502 || err.status === 503 || err.status === 504;
+  }
+  return err instanceof TypeError;
+}
 
 export default function LoginPage() {
   const router = useRouter();
   const { user, setSession } = useAuth();
   const [bootstrapped, setBootstrapped] = useState<boolean | null>(null);
+  const [backendUnavailable, setBackendUnavailable] = useState(false);
+  const [checkingServer, setCheckingServer] = useState(false);
+  const [returning, setReturning] = useState(false);
   const [email, setEmail] = useState("");
+  const [confirmEmail, setConfirmEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -23,25 +57,45 @@ export default function LoginPage() {
   const [orgName, setOrgName] = useState("");
   const [entityName, setEntityName] = useState("");
   const [industry, setIndustry] = useState("");
+  const [country, setCountry] = useState("IN");
   const [bootstrapToken, setBootstrapToken] = useState("");
   const [availableFrameworks, setAvailableFrameworks] = useState<string[]>([]);
   const [focusFramework, setFocusFramework] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Resolve the return page once: reading it consumes the stored
+  // value, and both the submit handler and the signed-in effect
+  // redirect, so they must agree on the same target.
+  const targetRef = useRef<string | null>(null);
+  const resolveTarget = () => {
+    if (targetRef.current === null) targetRef.current = returnTarget();
+    return targetRef.current;
+  };
+
+  const checkServer = React.useCallback(async () => {
+    setCheckingServer(true);
+    try {
+      const s = await api.authStatus();
+      setBootstrapped(s.bootstrapped);
+      setAvailableFrameworks(s.available_frameworks || []);
+      setBackendUnavailable(false);
+    } catch {
+      // Never guess: if the backend cannot answer, say so and offer a
+      // retry instead of showing a sign-in form that cannot work.
+      setBackendUnavailable(true);
+    } finally {
+      setCheckingServer(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (user) {
-      router.replace("/");
+      router.replace(resolveTarget());
       return;
     }
-    api
-      .authStatus()
-      .then((s) => {
-        setBootstrapped(s.bootstrapped);
-        setAvailableFrameworks(s.available_frameworks || []);
-      })
-      .catch(() => setBootstrapped(true));
-  }, [user, router]);
+    setReturning(hasReturnTarget());
+    void checkServer();
+  }, [user, router, checkServer]);
 
   // Strength is a hint, not a gate: the server enforces the minimum
   // length, and a long passphrase should not be blocked for lacking a
@@ -66,6 +120,10 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (bootstrapped === false && email.trim().toLowerCase() !== confirmEmail.trim().toLowerCase()) {
+      setError(t("auth.emailMismatch"));
+      return;
+    }
     if (bootstrapped === false && password !== confirmPassword) {
       setError(t("auth.passwordMismatch"));
       return;
@@ -79,6 +137,7 @@ export default function LoginPage() {
               org_name: orgName,
               entity_name: entityName,
               industry,
+              country: country.trim().toUpperCase(),
               focus_framework: focusFramework || undefined,
               admin_email: email,
               admin_name: fullName,
@@ -86,10 +145,14 @@ export default function LoginPage() {
             },
             bootstrapToken || undefined
           );
-      setSession(resp.access_token, resp.user);
-      router.replace("/");
+      setSession(resp.access_token, resp.user, resp.session_expires_at);
+      router.replace(resolveTarget());
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("auth.authenticationFailed"));
+      if (isBackendUnavailable(err)) {
+        setBackendUnavailable(true);
+      } else {
+        setError(err instanceof Error ? err.message : t("auth.authenticationFailed"));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -134,14 +197,38 @@ export default function LoginPage() {
               </div>
             )}
             <h2 className="text-lg font-bold tracking-tight text-primary">
-              {bootstrapped === false ? t("auth.bootstrapTitle") : t("auth.loginTitle")}
+              {backendUnavailable
+                ? t("auth.backendUnavailableTitle")
+                : bootstrapped === false
+                  ? t("auth.bootstrapTitle")
+                  : t("auth.loginTitle")}
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted">
-              {bootstrapped === false ? t("auth.bootstrapSubtitle") : t("auth.loginSubtitle")}
+              {backendUnavailable
+                ? t("auth.backendUnavailableBody")
+                : bootstrapped === false
+                  ? t("auth.bootstrapSubtitle")
+                  : t("auth.loginSubtitle")}
             </p>
+            {!backendUnavailable && returning && bootstrapped === true && (
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                {t("auth.returningToNote")}
+              </p>
+            )}
           </div>
 
-          {bootstrapped === null ? (
+          {backendUnavailable ? (
+            <div role="alert" className="space-y-3 py-2">
+              <button
+                type="button"
+                disabled={checkingServer}
+                onClick={() => void checkServer()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
+              >
+                {checkingServer ? t("auth.checkingServer") : t("auth.retry")}
+              </button>
+            </div>
+          ) : bootstrapped === null ? (
             <div className="space-y-3 py-4">
               <div className="h-9 animate-pulse rounded-lg bg-surface-muted" />
               <div className="h-9 animate-pulse rounded-lg bg-surface-muted" />
@@ -161,8 +248,12 @@ export default function LoginPage() {
                       placeholder={t("auth.orgNamePlaceholder")}
                       value={orgName}
                       onChange={(e) => setOrgName(e.target.value)}
+                      aria-describedby="orgNameHint"
                       className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                     />
+                    <p id="orgNameHint" className="mt-1 text-[11px] leading-relaxed text-muted">
+                      {t("auth.orgNameHint")}
+                    </p>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -175,8 +266,12 @@ export default function LoginPage() {
                         placeholder={t("auth.entityNamePlaceholder")}
                         value={entityName}
                         onChange={(e) => setEntityName(e.target.value)}
+                        aria-describedby="entityNameHint"
                         className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                       />
+                      <p id="entityNameHint" className="mt-1 text-[11px] leading-relaxed text-muted">
+                        {t("auth.entityNameHint")}
+                      </p>
                     </div>
                     <div>
                       <label htmlFor="industry" className="block text-xs font-semibold text-primary">
@@ -188,9 +283,34 @@ export default function LoginPage() {
                         placeholder={t("auth.industryPlaceholder")}
                         value={industry}
                         onChange={(e) => setIndustry(e.target.value)}
+                        aria-describedby="industryHint"
                         className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                       />
+                      <p id="industryHint" className="mt-1 text-[11px] leading-relaxed text-muted">
+                        {t("auth.industryHint")}
+                      </p>
                     </div>
+                  </div>
+                  <div>
+                    <label htmlFor="country" className="block text-xs font-semibold text-primary">
+                      {t("auth.country")}
+                    </label>
+                    <input
+                      id="country"
+                      required
+                      minLength={2}
+                      maxLength={2}
+                      pattern="[A-Za-z]{2}"
+                      autoComplete="country"
+                      placeholder={t("auth.countryPlaceholder")}
+                      value={country}
+                      onChange={(e) => setCountry(e.target.value.toUpperCase())}
+                      aria-describedby="countryHint"
+                      className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm uppercase text-primary transition focus:border-navy-500 focus:bg-card"
+                    />
+                    <p id="countryHint" className="mt-1 text-[11px] leading-relaxed text-muted">
+                      {t("auth.countryHint")}
+                    </p>
                   </div>
                   {availableFrameworks.length > 0 && (
                     <div>
@@ -225,8 +345,12 @@ export default function LoginPage() {
                       placeholder={t("auth.fullNamePlaceholder")}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
+                      aria-describedby="fullNameHint"
                       className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                     />
+                    <p id="fullNameHint" className="mt-1 text-[11px] leading-relaxed text-muted">
+                      {t("auth.fullNameHint")}
+                    </p>
                   </div>
                   <div>
                     <label
@@ -263,9 +387,33 @@ export default function LoginPage() {
                   placeholder="admin@company.in"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  aria-describedby={bootstrapped === false ? "emailHint" : undefined}
                   className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                 />
+                {bootstrapped === false && (
+                  <p id="emailHint" className="mt-1 text-[11px] leading-relaxed text-muted">
+                    {t("auth.emailHint")}
+                  </p>
+                )}
               </div>
+
+              {bootstrapped === false && (
+                <div>
+                  <label htmlFor="confirmEmail" className="block text-xs font-semibold text-primary">
+                    {t("auth.confirmEmail")}
+                  </label>
+                  <input
+                    id="confirmEmail"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder={t("auth.confirmEmailPlaceholder")}
+                    value={confirmEmail}
+                    onChange={(e) => setConfirmEmail(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
+                  />
+                </div>
+              )}
 
               <div>
                 <div className="flex items-center justify-between">

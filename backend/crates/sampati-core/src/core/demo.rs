@@ -883,6 +883,7 @@ pub async fn seed_demo_workspace(state: &AppState) -> Result<DemoSeedSummary, St
             DEMO_ORG_NAME,
             DEMO_ENTITY_NAME,
             DEMO_INDUSTRY,
+            "IN",
             DEMO_OWNER_EMAIL,
             "Demo Owner",
             &owner_hash,

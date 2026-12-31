@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { currentLocale, formatDateTime } from "@/i18n/locale";
-import { Bot, CheckCircle2, KeyRound, Lock, Shield, Users } from "lucide-react";
+import { Bot, Building2, CheckCircle2, KeyRound, Lock, Shield, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { EnterpriseUpgradeCard } from "@/components/EnterpriseUpgrade";
 import { IntegrationSettings } from "@/components/IntegrationSettings";
-import type { AIStatus, AuditEvent, User } from "@/lib/openapi.types";
+import type { AIStatus, AuditEvent, OrganizationProfile, User } from "@/lib/openapi.types";
 
 export default function SettingsPage() {
   const { hasRole, setSession } = useAuth();
@@ -33,6 +33,7 @@ export default function SettingsPage() {
   const [aiBaseUrl, setAiBaseUrl] = useState("");
   const [aiApiKey, setAiApiKey] = useState("");
 
+  const [orgProfile, setOrgProfile] = useState<OrganizationProfile | null>(null);
   const [sampleText, setSampleText] = useState("");
   const [redactedOut, setRedactedOut] = useState<{ redacted_text: string; counts: Record<string, number> } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -40,10 +41,12 @@ export default function SettingsPage() {
 
   const load = async (filterVal = auditFilter) => {
     try {
-      const [a, s] = await Promise.all([
+      const [a, s, profile] = await Promise.all([
         api.listAuditEvents(filterVal.trim() || undefined),
         api.aiStatus(),
+        api.organizationProfile().catch(() => null),
       ]);
+      if (profile) setOrgProfile(profile);
       setEvents(a);
       setAi(s);
       setAiProvider((s.provider as "none" | "openai" | "anthropic" | "ollama") || "none");
@@ -80,13 +83,33 @@ export default function SettingsPage() {
     setMessage(null);
     try {
       const resp = await api.changePassword(curPwd, newPwd);
-      setSession(resp.access_token, resp.user);
+      setSession(resp.access_token, resp.user, resp.session_expires_at);
       setCurPwd("");
       setNewPwd("");
       setMessage(t("settings.passwordUpdated"));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("settings.passwordChangeFailed"));
+    }
+  };
+
+  const handleSaveOrganization = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orgProfile) return;
+    setError(null);
+    setMessage(null);
+    try {
+      const updated = await api.updateOrganizationProfile({
+        org_name: orgProfile.org_name.trim(),
+        entity_name: orgProfile.entity_name.trim(),
+        industry: orgProfile.industry.trim(),
+        country: orgProfile.country.trim().toUpperCase(),
+      });
+      setOrgProfile(updated);
+      setMessage(t("settings.organizationSaved"));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("settings.organizationSaveFailed"));
     }
   };
 
@@ -145,6 +168,86 @@ export default function SettingsPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="space-y-6">
+          {orgProfile && hasRole("admin") && (
+            <form
+              onSubmit={handleSaveOrganization}
+              className="space-y-3 rounded-2xl border border-line bg-card p-5 shadow-card"
+            >
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-primary" aria-hidden="true" />
+                <h2 className="text-base font-bold tracking-tight text-primary">
+                  {t("settings.organizationHeading")}
+                </h2>
+              </div>
+              <p className="text-sm text-muted">{t("settings.organizationNote")}</p>
+              <div>
+                <label htmlFor="settings-org-name" className="block text-xs font-semibold text-primary">
+                  {t("settings.orgName")}
+                </label>
+                <input
+                  id="settings-org-name"
+                  required
+                  maxLength={200}
+                  value={orgProfile.org_name}
+                  onChange={(e) => setOrgProfile({ ...orgProfile, org_name: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-1.5 text-sm focus:bg-card"
+                />
+              </div>
+              <div>
+                <label htmlFor="settings-entity-name" className="block text-xs font-semibold text-primary">
+                  {t("settings.entityName")}
+                </label>
+                <input
+                  id="settings-entity-name"
+                  required
+                  maxLength={200}
+                  value={orgProfile.entity_name}
+                  onChange={(e) => setOrgProfile({ ...orgProfile, entity_name: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-1.5 text-sm focus:bg-card"
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="settings-industry" className="block text-xs font-semibold text-primary">
+                    {t("settings.industry")}
+                  </label>
+                  <input
+                    id="settings-industry"
+                    required
+                    maxLength={100}
+                    value={orgProfile.industry}
+                    onChange={(e) => setOrgProfile({ ...orgProfile, industry: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-1.5 text-sm focus:bg-card"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="settings-country" className="block text-xs font-semibold text-primary">
+                    {t("settings.country")}
+                  </label>
+                  <input
+                    id="settings-country"
+                    required
+                    minLength={2}
+                    maxLength={2}
+                    pattern="[A-Za-z]{2}"
+                    placeholder={t("settings.countryPlaceholder")}
+                    value={orgProfile.country}
+                    onChange={(e) =>
+                      setOrgProfile({ ...orgProfile, country: e.target.value.toUpperCase() })
+                    }
+                    className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-1.5 text-sm uppercase focus:bg-card"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="rounded-xl bg-action px-4 py-2 text-xs font-semibold text-action-text shadow-2xs transition hover:bg-action-hover"
+              >
+                {t("settings.saveOrganization")}
+              </button>
+            </form>
+          )}
+
           <div className="rounded-2xl border border-line bg-card p-5 shadow-card">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-primary" aria-hidden="true" />

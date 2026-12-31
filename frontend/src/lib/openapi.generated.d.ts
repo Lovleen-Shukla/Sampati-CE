@@ -480,7 +480,22 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        admin_email: string;
+                        admin_name: string;
+                        admin_password: string;
+                        /** @description Two-letter country code such as IN, AE or US; defaults to IN for older clients and is editable later in Settings */
+                        country?: string;
+                        entity_name: string;
+                        focus_framework?: string | null;
+                        /** @description Shown on reports; editable later in Settings */
+                        industry?: string;
+                        org_name: string;
+                    };
+                };
+            };
             responses: {
                 /** @description Bootstrapped */
                 201: {
@@ -633,7 +648,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Fetch authenticated user profile */
+        /** Fetch authenticated user profile, including session_expires_at so the dashboard can warn before the session ends */
         get: {
             parameters: {
                 query?: never;
@@ -1899,6 +1914,80 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fetch organisation details shown on reports */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Organisation profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrganizationProfile"];
+                    };
+                };
+            };
+        };
+        /** Correct organisation name, entity name, industry and country after setup (admin only) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrganizationProfile"];
+                };
+            };
+            responses: {
+                /** @description Updated organisation profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrganizationProfile"];
+                    };
+                };
+                /** @description Empty name or industry, or country is not a two-letter code */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Admin role required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3577,6 +3666,11 @@ export interface components {
         };
         LoginResponse: {
             access_token: string;
+            /**
+             * Format: date-time
+             * @description When the issued session ends, so the dashboard can warn before expiry
+             */
+            session_expires_at?: string;
             token_type: string;
             user: components["schemas"]["User"];
         };
@@ -3656,6 +3750,13 @@ export interface components {
             expires_at: string | null;
             kind: string;
             title: string;
+        };
+        OrganizationProfile: {
+            /** @description Two-letter country code such as IN, AE or US */
+            country: string;
+            entity_name: string;
+            industry: string;
+            org_name: string;
         };
         OverallPosturePoint: {
             control_count: number;
@@ -3829,6 +3930,11 @@ export interface components {
             org_id: string;
             /** @enum {string} */
             role: "admin" | "editor" | "viewer";
+            /**
+             * Format: date-time
+             * @description When the current session ends; present on GET /v1/auth/me only
+             */
+            session_expires_at?: string;
         };
         WebhookAttempt: {
             attempted_at: string;

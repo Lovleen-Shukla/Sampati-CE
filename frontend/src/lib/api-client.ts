@@ -22,6 +22,7 @@ import type {
   ManualEvidence,
   MappingSuggestionResponse,
   MarketplaceFetchResponse,
+  OrganizationProfile,
   Overview,
   PackApplicability,
   PluginInstance,
@@ -228,6 +229,7 @@ export const api = {
       org_name: string;
       entity_name: string;
       industry: string;
+      country: string;
       admin_email: string;
       admin_name: string;
       focus_framework?: string;
@@ -251,6 +253,12 @@ export const api = {
       body: JSON.stringify({ current_password, new_password }),
     }),
   me: () => request<User>("/v1/auth/me"),
+  organizationProfile: () => request<OrganizationProfile>("/v1/organization"),
+  updateOrganizationProfile: (body: OrganizationProfile) =>
+    request<OrganizationProfile>("/v1/organization", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
   // Demo management always talks to the real workspace, with the real session if there is one.
   demoStatus: () => request<DemoStatus>("/v1/demo", {}, true),
   demoStart: (bootstrapToken?: string) =>
