@@ -80,6 +80,7 @@ impl AppState {
             let conn = db.lock();
             sync_installed_plugins_table(&settings.plugins_dir, &conn, &registry)?;
             crate::core::common_controls::sync_bundle(&conn)?;
+            crate::core::citation::seed_framework_metadata(&conn)?;
             reconcile_compliance_plugins(&conn, &registry)?;
         }
 
@@ -276,6 +277,10 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         .route(
             "/v1/common-controls/{id}",
             get(routes::common_controls::get_common_control),
+        )
+        .route(
+            "/v1/frameworks/metadata",
+            get(routes::common_controls::list_framework_metadata_handler),
         )
         // Marketplace & Plugins
         .route("/v1/marketplace", get(routes::plugins::marketplace_index))

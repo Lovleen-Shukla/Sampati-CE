@@ -297,6 +297,14 @@ export default function ControlsPage() {
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-600">{t("controls.subtitle")}</p>
+          <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-500">
+            Sampati shows its own control objectives and evidence guidance with factual
+            clause citations (for example ISO/IEC 27001:2022 A.5.15). It does not provide
+            the verbatim text of proprietary standards such as ISO/IEC 27001, SOC 2 or
+            PCI DSS — please read the cited clause in your own licensed copy. Mappings
+            are labelled draft until independent expert review and are not a
+            certification or legal advice.
+          </p>
         </div>
         <select
           aria-label="Filter controls by framework"

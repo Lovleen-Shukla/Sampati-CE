@@ -3,6 +3,7 @@ pub mod assets;
 pub mod audit;
 pub mod auto_mapping;
 pub mod backup;
+pub mod citation;
 pub mod common_controls;
 pub mod crypto;
 pub mod demo;
