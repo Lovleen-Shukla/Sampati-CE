@@ -166,6 +166,9 @@ jobs:
           docker compose -f docker-compose.yml config -q
           docker compose -f compose.prod.yml config -q
 
+      - name: Shell Lint (ShellCheck)
+        run: shellcheck scripts/*.sh backend/docker-entrypoint.sh
+
       - name: Run Installer Dry-Run Tests
         run: bash scripts/test-installers.sh
 

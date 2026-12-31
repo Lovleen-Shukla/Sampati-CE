@@ -82,6 +82,7 @@ fn generate_ephemeral_secret(num_bytes: usize) -> String {
 
 impl Settings {
     pub fn from_env() -> Result<Self, String> {
+        warn_unknown_env_vars();
         let env = env_or("SAMPATI_ENV", "development").to_lowercase();
         let is_prod = env == "production" || env == "staging";
 
@@ -268,5 +269,126 @@ impl Settings {
             demo_workspace: false,
             bootstrap_token: None,
         }
+    }
+}
+
+/// Every `SAMPATI_*` / `NEXT_PUBLIC_*` setting the product, the installers or
+/// the Compose files understand. Anything else with those prefixes is almost
+/// certainly a typo that would otherwise be ignored silently, so startup
+/// warns about it by name. Installer/Compose-only names are listed too: a
+/// native install loads the whole `.env`, and those must not warn.
+const KNOWN_ENV_VARS: &[&str] = &[
+    // Core engine settings read by this crate.
+    "SAMPATI_ENV",
+    "SAMPATI_LOG_LEVEL",
+    "SAMPATI_BIND_ADDR",
+    "SAMPATI_DATABASE_PATH",
+    "SAMPATI_STORAGE_DIR",
+    "SAMPATI_PLUGINS_DIR",
+    "SAMPATI_DEMO_DIR",
+    "SAMPATI_DEMO_MODE_ENABLED",
+    "SAMPATI_MARKETPLACE_ENABLED",
+    "SAMPATI_MARKETPLACE_INDEX_URL",
+    "SAMPATI_ENCRYPTION_KEYS",
+    "SAMPATI_JWT_SECRET",
+    "SAMPATI_API_KEY_DIGEST_SECRET",
+    "SAMPATI_JWT_EXPIRE_MINUTES",
+    "SAMPATI_BOOTSTRAP_TOKEN",
+    "SAMPATI_AUTH_COOKIE_NAME",
+    "SAMPATI_AUTH_COOKIE_SECURE",
+    "SAMPATI_CORS_ORIGINS",
+    "SAMPATI_ENFORCE_CSRF_ORIGIN",
+    "SAMPATI_LOGIN_RATE_LIMIT_MAX",
+    "SAMPATI_LOGIN_RATE_LIMIT_WINDOW_SECONDS",
+    "SAMPATI_MAX_UPLOAD_BYTES",
+    "SAMPATI_DEFAULT_ORG_NAME",
+    "SAMPATI_DEFAULT_ENTITY_NAME",
+    "SAMPATI_DEFAULT_ENTITY_INDUSTRY",
+    "SAMPATI_TRUSTED_PROXIES",
+    "SAMPATI_METRICS_TOKEN",
+    "SAMPATI_WEBHOOK_ALLOW_PRIVATE",
+    "SAMPATI_WEBHOOK_ALLOW_LOCAL_HTTP",
+    "SAMPATI_LOCAL_COLLECTOR_ROOT",
+    "SAMPATI_SCHEDULER_ENABLED",
+    "SAMPATI_AI_PROVIDER",
+    "SAMPATI_AI_MODEL",
+    "SAMPATI_AI_BASE_URL",
+    "SAMPATI_AI_API_KEY",
+    "SAMPATI_AI_TIMEOUT_SECONDS",
+    // Dashboard settings.
+    "SAMPATI_INTERNAL_API_URL",
+    "SAMPATI_WEB_PORT",
+    "SAMPATI_ENABLE_HSTS",
+    "NEXT_PUBLIC_API_URL",
+    "NEXT_PUBLIC_API_BASE_URL",
+    // Installer / Compose settings.
+    "SAMPATI_VERSION",
+    "SAMPATI_IMAGE_CORE",
+    "SAMPATI_IMAGE_WEB",
+    "SAMPATI_API_PORT",
+    "SAMPATI_WEB_LISTEN",
+    "SAMPATI_DOMAIN",
+    "SAMPATI_USE_CADDY",
+    "SAMPATI_MODE",
+    "SAMPATI_DOCKER_SOURCE",
+    "SAMPATI_INSTALL_DIR",
+    "SAMPATI_REPO_URL",
+    "SAMPATI_GIT_BRANCH",
+    "SAMPATI_RAW_BASE_URL",
+    "SAMPATI_OFFLINE",
+    "SAMPATI_NO_START",
+    "SAMPATI_YES",
+];
+
+fn unknown_env_vars<'a>(keys: impl IntoIterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut unknown: Vec<&str> = keys
+        .into_iter()
+        .filter(|key| key.starts_with("SAMPATI_") || key.starts_with("NEXT_PUBLIC_"))
+        .filter(|key| !KNOWN_ENV_VARS.contains(key))
+        .collect();
+    unknown.sort_unstable();
+    unknown.dedup();
+    unknown
+}
+
+fn warn_unknown_env_vars() {
+    let keys: Vec<String> = std::env::vars_os()
+        .filter_map(|(key, _)| key.into_string().ok())
+        .collect();
+    for key in unknown_env_vars(keys.iter().map(String::as_str)) {
+        eprintln!(
+            "warning: {key} is not a known Sampati setting and will be ignored; check for a typo"
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unknown_env_vars;
+
+    #[test]
+    fn unknown_sampati_settings_are_reported() {
+        let keys = [
+            "SAMPATI_ENV",
+            "SAMPATI_JWT_SECRETS",
+            "SAMPATI_HOST_PLUGINS_DIR",
+            "NEXT_PUBLIC_API_URL",
+            "NEXT_PUBLIC_TYPO",
+            "PATH",
+            "SAMPATI_JWT_SECRETS",
+        ];
+        assert_eq!(
+            unknown_env_vars(keys),
+            vec![
+                "NEXT_PUBLIC_TYPO",
+                "SAMPATI_HOST_PLUGINS_DIR",
+                "SAMPATI_JWT_SECRETS"
+            ]
+        );
+    }
+
+    #[test]
+    fn known_settings_do_not_warn() {
+        assert!(unknown_env_vars(super::KNOWN_ENV_VARS.iter().copied()).is_empty());
     }
 }

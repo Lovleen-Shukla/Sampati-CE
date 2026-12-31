@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **Installer and environment settings now take effect:** every documented setting passes through both Compose files; unknown or mode-ignored settings warn by name (installer and core startup); the Docker installer waits for health checks, prints logs and fails on a failed start, and prints next steps (bootstrap token location, sign-in, demo) on success; native and Docker-build installs check out the announced release tag instead of branch head; re-running the installer upgrades `SAMPATI_VERSION` instead of silently keeping the old release; installer, PowerShell installer, production Compose images and `.env.example` all pin `v0.1.3-beta`. Installer dry-run tests cover pin alignment, setting passthrough, unknown/ignored warnings, version upgrade and native tag checkout, and ShellCheck runs in CI.
+
 ### Changed
 - **Mappings are final:** common-control definitions surface as `active` and mappings are final across the API and dashboard, with auto-satisfaction applying wherever a mapping exists (`equivalent`/`subset` inherit, `superset` needs its delta, `related` stays informational). Pending-review labelling is removed everywhere; legacy `draft` values in shipped data files are normalised on load and sync. Unconfirmed machine suggestions still wait for an admin decision in the review queue.
 
