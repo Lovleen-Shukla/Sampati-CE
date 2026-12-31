@@ -196,6 +196,11 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         )
         .route("/v1/auth/me", get(routes::auth_users::me))
         .route(
+            "/v1/organization",
+            get(routes::auth_users::get_organization_profile)
+                .put(routes::auth_users::update_organization_profile),
+        )
+        .route(
             "/v1/api-keys",
             get(routes::public::list_keys).post(routes::public::create_key),
         )

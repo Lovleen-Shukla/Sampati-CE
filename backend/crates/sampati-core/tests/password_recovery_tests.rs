@@ -212,6 +212,7 @@ fn reset_rejects_unknown_admin_and_short_password() {
         "Org",
         "Entity",
         "SaaS",
+        "IN",
         "admin@example.com",
         "Admin",
         "InitialPassword123!",

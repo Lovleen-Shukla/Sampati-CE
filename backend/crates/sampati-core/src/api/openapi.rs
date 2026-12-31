@@ -42,6 +42,7 @@ fn paths_health_and_auth() -> Value {
         "/v1/auth/bootstrap": {
             "post": {
                 "summary": "Create initial organization, default entity, and admin user",
+                "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["org_name", "entity_name", "admin_email", "admin_name", "admin_password"], "properties": { "org_name": { "type": "string" }, "entity_name": { "type": "string" }, "industry": { "type": "string", "description": "Shown on reports; editable later in Settings" }, "country": { "type": "string", "description": "Two-letter country code such as IN, AE or US; defaults to IN for older clients and is editable later in Settings" }, "focus_framework": { "type": ["string", "null"] }, "admin_email": { "type": "string" }, "admin_name": { "type": "string" }, "admin_password": { "type": "string" } } } } } },
                 "responses": {
                     "201": { "description": "Bootstrapped", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } },
                     "409": { "description": "Already bootstrapped" }
@@ -72,8 +73,23 @@ fn paths_health_and_auth() -> Value {
         },
         "/v1/auth/me": {
             "get": {
-                "summary": "Fetch authenticated user profile",
+                "summary": "Fetch authenticated user profile, including session_expires_at so the dashboard can warn before the session ends",
                 "responses": { "200": { "description": "Current user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } } }
+            }
+        },
+        "/v1/organization": {
+            "get": {
+                "summary": "Fetch organisation details shown on reports",
+                "responses": { "200": { "description": "Organisation profile", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrganizationProfile" } } } } }
+            },
+            "put": {
+                "summary": "Correct organisation name, entity name, industry and country after setup (admin only)",
+                "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrganizationProfile" } } } },
+                "responses": {
+                    "200": { "description": "Updated organisation profile", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrganizationProfile" } } } },
+                    "400": { "description": "Empty name or industry, or country is not a two-letter code" },
+                    "403": { "description": "Admin role required" }
+                }
             }
         },
         "/v1/users": {
@@ -478,7 +494,18 @@ fn schemas_identity_and_posture() -> Value {
                 "role": { "type": "string", "enum": ["admin", "editor", "viewer"] },
                 "is_active": { "type": "boolean" },
                 "last_login_at": { "type": ["string", "null"] },
-                "created_at": { "type": "string" }
+                "created_at": { "type": "string" },
+                "session_expires_at": { "type": "string", "format": "date-time", "description": "When the current session ends; present on GET /v1/auth/me only" }
+            }
+        },
+        "OrganizationProfile": {
+            "type": "object",
+            "required": ["org_name", "entity_name", "industry", "country"],
+            "properties": {
+                "org_name": { "type": "string" },
+                "entity_name": { "type": "string" },
+                "industry": { "type": "string" },
+                "country": { "type": "string", "description": "Two-letter country code such as IN, AE or US" }
             }
         },
         "LoginResponse": {
@@ -487,6 +514,7 @@ fn schemas_identity_and_posture() -> Value {
             "properties": {
                 "access_token": { "type": "string" },
                 "token_type": { "type": "string" },
+                "session_expires_at": { "type": "string", "format": "date-time", "description": "When the issued session ends, so the dashboard can warn before expiry" },
                 "user": { "$ref": "#/components/schemas/User" }
             }
         },

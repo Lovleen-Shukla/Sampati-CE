@@ -39,6 +39,9 @@ enum Commands {
         entity_name: String,
         #[arg(long, default_value = "Technology")]
         industry: String,
+        /// Two-letter country code for the primary entity (for example IN, AE, US)
+        #[arg(long, default_value = "IN")]
+        country: String,
         #[arg(long)]
         admin_email: String,
         #[arg(long)]
@@ -454,6 +457,7 @@ async fn main() -> ExitCode {
             org_name,
             entity_name,
             industry,
+            country,
             admin_email,
             admin_name,
             admin_password,
@@ -478,6 +482,7 @@ async fn main() -> ExitCode {
                 &org_name,
                 &entity_name,
                 &industry,
+                &country,
                 &admin_email,
                 &admin_name,
                 &admin_password,

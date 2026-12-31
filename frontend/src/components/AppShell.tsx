@@ -49,8 +49,10 @@ function initialsFrom(name: string): string {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, loading, logout, demo } = useAuth();
+  const { user, loading, logout, demo, sessionExpiresAt, sessionWarningMinutes, signInAgain } =
+    useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [dismissedWarningFor, setDismissedWarningFor] = useState<string | null>(null);
   const [entityName, setEntityName] = useState<string | null>(null);
 
   // Community Edition is single-entity: the Active client switcher at
@@ -287,6 +289,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <DemoBanner />
+        {sessionWarningMinutes !== null && dismissedWarningFor !== sessionExpiresAt && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-3 border-b border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-strong sm:px-8"
+          >
+            <div className="min-w-0 flex-1">
+              <span className="font-bold">{t("appShell.sessionExpiringTitle")}. </span>
+              {t("appShell.sessionExpiringBody").replace(
+                "{minutes}",
+                () => String(sessionWarningMinutes)
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => void signInAgain()}
+              className="rounded-xl bg-action px-3.5 py-1.5 text-xs font-semibold text-action-text transition hover:bg-action-hover"
+            >
+              {t("appShell.signInAgain")}
+            </button>
+            <button
+              type="button"
+              aria-label={t("appShell.dismissSessionWarning")}
+              onClick={() => setDismissedWarningFor(sessionExpiresAt)}
+              className="rounded p-1 text-danger-strong hover:bg-white/40"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
         <main id="main-content" className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
           <div className="mx-auto max-w-6xl">
             {pathname === "/" && <DemoGuide />}
