@@ -1175,13 +1175,29 @@ pub async fn collect_instance(
     {
         let conn = state.db.lock();
         conn.execute(
-            "INSERT INTO job_runs (id, org_id, entity_id, job_type, target_id, idempotency_key, status, attempts, result_summary, error_message, started_at, finished_at, created_at, updated_at)
-             VALUES (?1, ?2, ?3, 'collect_instance', ?4, ?5, 'running', 1, '{}', NULL, ?6, NULL, ?6, ?6)",
+            "INSERT INTO job_runs (id, org_id, entity_id, job_type, target_id, idempotency_key, status, attempts, result_summary, error_message, started_at, finished_at, created_at, updated_at, next_attempt_at, heartbeat_at)
+             VALUES (?1, ?2, ?3, 'collect_instance', ?4, ?5, 'running', 1, '{}', NULL, ?6, NULL, ?6, ?6, NULL, ?6)",
             params![&job_run_id, &scope.org_id, &scope.entity_id, &id, format!("sync:{job_run_id}"), &started],
         )
         .map_err(|e| ApiError::internal(format!("Failed recording sync job: {e}")))?;
     }
 
+    // Heartbeat while the synchronous collection runs, so worker
+    // recovery can tell it apart from a crashed job (#145).
+    let heartbeat_db = state.db.clone();
+    let heartbeat_job = job_run_id.clone();
+    let heartbeat = tokio::spawn(async move {
+        let mut interval = tokio::time::interval(std::time::Duration::from_secs(30));
+        interval.tick().await;
+        loop {
+            interval.tick().await;
+            let conn = heartbeat_db.lock();
+            let _ = conn.execute(
+                "UPDATE job_runs SET heartbeat_at = ?1 WHERE id = ?2 AND status = 'running'",
+                params![now_iso(), &heartbeat_job],
+            );
+        }
+    });
     let reg = crate::sync_util::read_recovering(&state.registry).clone();
     let res = collect_for_instance(
         &state.db,
@@ -1195,6 +1211,7 @@ pub async fn collect_instance(
         true,
     )
     .await;
+    heartbeat.abort();
 
     let finished = now_iso();
     let conn = state.db.lock();
@@ -1203,20 +1220,36 @@ pub async fn collect_instance(
             let summary_val = serde_json::to_value(&outcome).unwrap_or_else(|_| json!({}));
             let summary_str =
                 serde_json::to_string(&summary_val).unwrap_or_else(|_| "{}".to_string());
+            // An error-status collection is a failed job, not a green
+            // one (#145); the response still carries the full summary.
+            let job_status = if outcome.status == "error" {
+                "failed"
+            } else {
+                "succeeded"
+            };
+            let error_message = if outcome.status == "error" {
+                Some(if outcome.errors.is_empty() {
+                    "Collection returned an error status".to_string()
+                } else {
+                    outcome.errors.join("; ")
+                })
+            } else {
+                None
+            };
             let _ = conn.execute(
-                "UPDATE job_runs SET status = 'succeeded', result_summary = ?1, finished_at = ?2, updated_at = ?2 WHERE id = ?3",
-                params![&summary_str, &finished, &job_run_id],
+                "UPDATE job_runs SET status = ?1, result_summary = ?2, error_message = ?3, finished_at = ?4, updated_at = ?4, heartbeat_at = NULL WHERE id = ?5",
+                params![job_status, &summary_str, &error_message, &finished, &job_run_id],
             );
             Ok(Json(json!({
                 "job_run_id": job_run_id,
-                "status": "succeeded",
+                "status": job_status,
                 "mode": if mode == "auto" { "sync" } else { mode.as_str() },
                 "summary": summary_val,
             })))
         }
         Err(err) => {
             let _ = conn.execute(
-                "UPDATE job_runs SET status = 'failed', error_message = ?1, finished_at = ?2, updated_at = ?2 WHERE id = ?3",
+                "UPDATE job_runs SET status = 'failed', error_message = ?1, finished_at = ?2, updated_at = ?2, heartbeat_at = NULL WHERE id = ?3",
                 params![&err, &finished, &job_run_id],
             );
             Err(ApiError::bad_request(err))

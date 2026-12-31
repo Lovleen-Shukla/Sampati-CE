@@ -850,17 +850,20 @@ pub fn tenant_evidence_state(
 }
 
 /// Load control definitions (optionally one framework) from the DB.
+/// The framework filter runs in SQL (#145) instead of loading the
+/// whole catalogue and discarding most of it in memory.
 pub fn load_control_definitions(
     conn: &rusqlite::Connection,
     framework: Option<&str>,
 ) -> Result<Vec<ControlDefinition>, String> {
+    let want = framework.map(str::trim).filter(|v| !v.is_empty());
     let mut stmt = conn
         .prepare(
-            "SELECT control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint FROM controls ORDER BY framework, control_id",
+            "SELECT control_id, framework, framework_version, title, description, category, severity, requires, max_evidence_age_hours, rule, manual_evidence, citations, remediation, owner_role_hint FROM controls WHERE (?1 IS NULL OR framework = ?1) ORDER BY framework, control_id",
         )
         .map_err(|e| e.to_string())?;
     let rows = stmt
-        .query_map([], |r| {
+        .query_map(rusqlite::params![want], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
@@ -883,12 +886,6 @@ pub fn load_control_definitions(
     for row in rows {
         let (cid, fw, fwv, title, desc, cat, sev, req, age, rule, manual, cites, rem, owner) =
             row.map_err(|e| e.to_string())?;
-        if let Some(want) = framework
-            && !want.trim().is_empty()
-            && fw != want
-        {
-            continue;
-        }
         let value = json!({
             "control_id": cid, "framework": fw, "framework_version": fwv,
             "title": title, "description": desc, "category": cat, "severity": sev,

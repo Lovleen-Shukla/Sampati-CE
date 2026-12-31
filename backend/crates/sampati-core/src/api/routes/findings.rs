@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::api::AppState;
 use crate::api::auth::{authenticate, rate_limit_user, require_min_role};
 use crate::api::error::ApiError;
-use crate::api::pagination::{MAX_LIMIT, clean, like_pattern, page_headers, resolve_page};
+use crate::api::pagination::{MAX_LIMIT, clean, page_headers, resolve_page, search_clause};
 use crate::core::audit::append_audit_event;
 use crate::core::pipeline::evaluate_controls_for_tenant;
 use crate::core::security::Role;
@@ -295,15 +295,20 @@ pub async fn list_findings(
         }
     }
     if let Some(search) = clean(&q.search) {
-        let pattern = like_pattern(&search.to_ascii_lowercase());
-        where_sql.push_str(
-            " AND (LOWER(control_id) LIKE ? ESCAPE '\\' OR LOWER(control_title) LIKE ? ESCAPE '\\' \
-              OR LOWER(resource_id) LIKE ? ESCAPE '\\' OR LOWER(reason) LIKE ? ESCAPE '\\' \
-              OR LOWER(framework) LIKE ? ESCAPE '\\')",
+        let (clause, clause_args) = search_clause(
+            "findings_fts",
+            "findings.rowid",
+            &search.to_ascii_lowercase(),
+            &[
+                "LOWER(control_id)",
+                "LOWER(control_title)",
+                "LOWER(resource_id)",
+                "LOWER(reason)",
+                "LOWER(framework)",
+            ],
         );
-        for _ in 0..5 {
-            args.push(pattern.clone().into());
-        }
+        where_sql.push_str(&clause);
+        args.extend(clause_args);
     }
 
     let total: i64 = conn

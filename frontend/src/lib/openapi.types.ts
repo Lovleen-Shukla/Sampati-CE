@@ -18,7 +18,11 @@ export type Severity = "critical" | "high" | "medium" | "low";
 export type Role = "admin" | "editor" | "viewer";
 
 export type PublicScope = "controls:read" | "findings:read" | "evidence:read" | "posture:read";
-export type WebhookEventType = "finding.created" | "evidence.collected" | "posture.changed";
+export type WebhookEventType =
+  | "finding.created"
+  | "evidence.collected"
+  | "posture.changed"
+  | "collection.failed";
 
 export interface ApiKeyMetadata {
   id: string;
@@ -66,6 +70,11 @@ export interface User {
   created_at: string;
   /** Present on GET /v1/auth/me: when the current session ends. */
   session_expires_at?: string;
+  /** Present on GET /v1/auth/me: light identity for the app shell, so
+   * it never has to load the full overview just to name the workspace. */
+  organization_name?: string;
+  entity_name?: string;
+  edition?: string;
 }
 
 /** Organisation details shown on reports; editable in Settings. */

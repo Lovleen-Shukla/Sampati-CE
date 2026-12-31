@@ -84,6 +84,44 @@ pub fn like_pattern(term: &str) -> String {
     out
 }
 
+/// SQL clause for one substring search term (#145).
+///
+/// Terms of three or more characters go through the FTS5 trigram index
+/// (`fts_table`, whose rowids mirror the searched table), so search is
+/// an index lookup instead of a `LIKE '%term%'` scan over every row.
+/// Trigram matching keeps the old substring semantics, punctuation
+/// included. Shorter terms cannot form a trigram and keep the LIKE
+/// path over `like_exprs` (already-lowercased column expressions);
+/// `term` must already be lowercased/normalised by the caller the same
+/// way the indexed text was.
+pub fn search_clause(
+    fts_table: &str,
+    rowid_expr: &str,
+    term: &str,
+    like_exprs: &[&str],
+) -> (String, Vec<rusqlite::types::Value>) {
+    if term.chars().count() >= 3 {
+        let phrase = format!("\"{}\"", term.replace('"', "\"\""));
+        (
+            format!(
+                " AND {rowid_expr} IN (SELECT rowid FROM {fts_table} WHERE {fts_table} MATCH ?)"
+            ),
+            vec![phrase.into()],
+        )
+    } else {
+        let pattern = like_pattern(term);
+        let ors = like_exprs
+            .iter()
+            .map(|expr| format!("{expr} LIKE ? ESCAPE '\\'"))
+            .collect::<Vec<_>>()
+            .join(" OR ");
+        (
+            format!(" AND ({ors})"),
+            like_exprs.iter().map(|_| pattern.clone().into()).collect(),
+        )
+    }
+}
+
 /// Trim an optional filter; empty means "no filter" (existing behaviour).
 pub fn clean(value: &Option<String>) -> Option<String> {
     value

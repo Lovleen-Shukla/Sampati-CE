@@ -66,6 +66,11 @@ import {
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
+/** True when a request was cancelled because a newer one replaced it. */
+export function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === "AbortError";
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -122,7 +127,7 @@ async function request<T>(path: string, init: RequestInit = {}, primary = false)
  * the matching total travels in X-Total-Count. Against an older server
  * without those headers the page itself is the best total available.
  */
-async function requestPaged<T>(path: string): Promise<Paged<T>> {
+async function requestPaged<T>(path: string, signal?: AbortSignal): Promise<Paged<T>> {
   const headers = new Headers();
   for (const [name, value] of Object.entries(sessionHeaders(false))) {
     headers.set(name, value);
@@ -131,6 +136,7 @@ async function requestPaged<T>(path: string): Promise<Paged<T>> {
     headers,
     credentials: "include",
     cache: "default",
+    signal,
   });
   if (!resp.ok) {
     dropEndedDemoSession(resp.status, false);
@@ -340,10 +346,10 @@ export const api = {
   clearApplicabilityAnswers: () =>
     request<ApplicabilityAnswersState>("/v1/applicability/answers", { method: "DELETE" }),
   uploadLimits: () => request<UploadLimits>("/v1/evidence/upload-limits"),
-  listControls: (params?: URLSearchParams) =>
-    requestPaged<Control>(withQuery("/v1/controls", params)),
-  controlsSummary: (params?: URLSearchParams) =>
-    request<ControlsSummary>(withQuery("/v1/controls/summary", params)),
+  listControls: (params?: URLSearchParams, signal?: AbortSignal) =>
+    requestPaged<Control>(withQuery("/v1/controls", params), signal),
+  controlsSummary: (params?: URLSearchParams, signal?: AbortSignal) =>
+    request<ControlsSummary>(withQuery("/v1/controls/summary", params), { signal }),
   firstEvidenceChecklist: (framework?: string) =>
     request<FirstEvidenceChecklist>(
       `/v1/setup/first-evidence${framework ? `?framework=${encodeURIComponent(framework)}` : ""}`
@@ -497,10 +503,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ field_name, new_value }),
     }),
-  listEvidence: (params?: URLSearchParams) =>
-    requestPaged<EvidenceRecord>(withQuery("/v1/evidence", params)),
-  listManualEvidence: (params?: URLSearchParams) =>
-    requestPaged<ManualEvidence>(withQuery("/v1/evidence/manual", params)),
+  listEvidence: (params?: URLSearchParams, signal?: AbortSignal) =>
+    requestPaged<EvidenceRecord>(withQuery("/v1/evidence", params), signal),
+  listManualEvidence: (params?: URLSearchParams, signal?: AbortSignal) =>
+    requestPaged<ManualEvidence>(withQuery("/v1/evidence/manual", params), signal),
   createManualEvidence: (body: {
     control_id: string;
     framework?: string;
@@ -513,8 +519,8 @@ export const api = {
   }) => request<ManualEvidence>("/v1/evidence/manual", { method: "POST", body: JSON.stringify(body) }),
   uploadManualEvidence: (formData: FormData) =>
     request<ManualEvidence>("/v1/evidence/manual/upload", { method: "POST", body: formData }),
-  listFindings: (params?: URLSearchParams) =>
-    requestPaged<Finding>(withQuery("/v1/findings", params)),
+  listFindings: (params?: URLSearchParams, signal?: AbortSignal) =>
+    requestPaged<Finding>(withQuery("/v1/findings", params), signal),
   getFinding: (id: string) => request<FindingDetail>(`/v1/findings/${id}`),
   updateFinding: (
     id: string,

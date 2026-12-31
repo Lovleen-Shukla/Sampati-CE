@@ -90,11 +90,48 @@ erase the last active admin. It then, in one transaction:
   target, time, and that a redaction occurred). That is the point
   of an audit log; what is removed is who the person was.
 
-## Retention guidance
+## Retention policy (enforced by the product)
 
-Decide and document, per data class: audit log retention,
-evidence retention, export expiry (exports already expire in the
-product), backup rotation including pre-migration backups, and
-how data-principal access/correction/erasure requests are handled
-and timed. Review the `privacy.erasure` events and redacted-event
-count from `verify-audit` as part of that process.
+The background worker prunes history once a day, in bounded batches
+(at most 10,000 rows per table per run), and records a
+`retention.prune` audit event per affected organisation with the
+counts. Defaults can be changed per installation; `0` keeps that
+history forever.
+
+| Data | Default | Setting |
+| --- | --- | --- |
+| Collected evidence | 365 days | `SAMPATI_EVIDENCE_RETENTION_DAYS` |
+| Finding history | 365 days | `SAMPATI_FINDING_HISTORY_RETENTION_DAYS` |
+| Posture snapshots | 730 days | `SAMPATI_POSTURE_RETENTION_DAYS` |
+| Finished collection jobs | 90 days | `SAMPATI_JOB_RETENTION_DAYS` |
+| Exports | 90 days | fixed |
+| Webhook events and terminal deliveries | 30 days | fixed |
+
+Two deliberate exceptions:
+
+- **The latest evidence per type and resource is never pruned**,
+  however old, so current posture always has its evidence. Only
+  superseded history goes.
+- **Manual evidence uploads and the audit log are never pruned
+  automatically.** Manual uploads are attested compliance documents
+  (expiry is a control state, not a deletion rule), and the audit
+  log is hash-chained, so deleting rows would break verification.
+  Both are records decisions for your organisation.
+
+Webhook events are recorded only when an enabled subscription wants
+that event type, so an instance without subscribers does not
+accumulate event rows at all.
+
+Pruning bounds database growth at steady state: freed pages are
+reused by new rows. The database file itself does not shrink back
+unless the database was created with incremental auto-vacuum, in
+which case pruning also returns freed pages to the filesystem. To
+shrink an existing file after a large prune, stop the instance and
+run SQLite `VACUUM` during a maintenance window (take a backup
+first).
+
+Still yours to decide and document: audit log retention, backup
+rotation including pre-migration backups, and how data-principal
+access/correction/erasure requests are handled and timed. Review
+the `privacy.erasure` and `retention.prune` events as part of that
+process.

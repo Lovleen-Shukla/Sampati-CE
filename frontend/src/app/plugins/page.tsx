@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useRef, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState, useDeferredValue } from "react";
 import { currentLocale, formatDateTime } from "@/i18n/locale";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -647,13 +647,16 @@ function PluginsPageInner() {
     installedMeta,
     activeTab
   );
+  // Marketplace search filters the already-fetched registry in memory;
+  // deferring it keeps typing responsive while the list re-filters.
+  const deferredMktSearch = useDeferredValue(mktSearch);
   const visibleMarketplace = filterMarketplaceListings(
     marketplace?.plugins ?? [],
     installedMeta,
     {
       pluginType: activeTab,
       filter: mktFilter,
-      query: mktSearch,
+      query: deferredMktSearch,
     }
   );
   const hasMktFilterActive = mktSearch.trim().length > 0 || mktFilter !== "all";

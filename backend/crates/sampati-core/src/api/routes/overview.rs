@@ -11,12 +11,11 @@ use serde_json::{Value, json};
 use crate::api::AppState;
 use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
-use crate::api::pagination::{MAX_LIMIT, clean, like_pattern, page_headers, resolve_page};
+use crate::api::pagination::{MAX_LIMIT, clean, page_headers, resolve_page, search_clause};
 use crate::api::routes::common_controls::{CommonControlOverview, overview_summary};
+use crate::contracts::ControlDefinition;
 use crate::core::audit::append_audit_event;
-use crate::core::first_evidence::{
-    ControlEvidenceGuidance, guidance_map, load_control_definitions, tenant_evidence_state,
-};
+use crate::core::first_evidence::{ControlEvidenceGuidance, guidance_map, tenant_evidence_state};
 use crate::core::posture::{
     FrameworkSummary, PostureHistory, compute_frameworks_summary_filtered, load_posture_history,
     posture_score,
@@ -100,10 +99,20 @@ fn manual_expiry_next_actions(
     entity_id: &str,
 ) -> Result<Vec<NextAction>, ApiError> {
     let now = Utc::now();
+    // Newest upload per control only, decided in SQL (#145) instead of
+    // loading every historical upload and deduplicating in memory.
     let mut stmt = conn
         .prepare(
-            "SELECT control_id, title, expires_at, attestation FROM manual_evidence_uploads
-             WHERE org_id = ?1 AND entity_id = ?2 ORDER BY created_at DESC",
+            "SELECT control_id, title, expires_at, attestation FROM manual_evidence_uploads AS m
+             WHERE m.org_id = ?1 AND m.entity_id = ?2
+               AND NOT EXISTS (
+                   SELECT 1 FROM manual_evidence_uploads AS newer
+                   WHERE newer.org_id = m.org_id AND newer.entity_id = m.entity_id
+                     AND newer.control_id = m.control_id
+                     AND (newer.created_at > m.created_at
+                          OR (newer.created_at = m.created_at AND newer.id > m.id))
+               )
+             ORDER BY m.created_at DESC, m.id DESC",
         )
         .map_err(|e| ApiError::internal(format!("Failed querying manual evidence expiry: {e}")))?;
     let rows: Vec<(String, String, Option<String>, String)> = stmt
@@ -114,12 +123,8 @@ fn manual_expiry_next_actions(
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| ApiError::internal(format!("Failed decoding manual evidence expiry: {e}")))?;
     drop(stmt);
-    let mut seen = std::collections::HashSet::new();
     let mut actions = Vec::new();
     for (control_id, title, expires_at, attestation) in rows {
-        if !seen.insert(control_id.clone()) {
-            continue;
-        }
         let expires = expires_at
             .as_deref()
             .and_then(|v| chrono::DateTime::parse_from_rfc3339(v).ok())
@@ -168,6 +173,77 @@ fn manual_expiry_next_actions(
     }
     actions.sort_by_key(|a| a.days_until_expiry.unwrap_or(i64::MIN));
     Ok(actions)
+}
+
+/// Collection failures the admin should see without opening logs
+/// (#145): the latest failed job per plugin instance in the last
+/// seven days, after retries are exhausted. A failure that later
+/// succeeded is not shown — the newest job for the instance wins.
+fn failed_collection_next_actions(
+    conn: &rusqlite::Connection,
+    org_id: &str,
+    entity_id: &str,
+) -> Result<Vec<NextAction>, ApiError> {
+    let since = (Utc::now() - Duration::days(7)).to_rfc3339();
+    let mut stmt = conn
+        .prepare(
+            "SELECT j.target_id, COALESCE(p.display_name, j.target_id), j.error_message, j.attempts, j.finished_at
+             FROM job_runs AS j
+             LEFT JOIN plugin_instances AS p ON p.id = j.target_id
+             WHERE j.org_id = ?1 AND j.entity_id = ?2 AND j.status = 'failed'
+               AND j.finished_at IS NOT NULL AND j.finished_at >= ?3
+               AND NOT EXISTS (
+                   SELECT 1 FROM job_runs AS newer
+                   WHERE newer.org_id = j.org_id AND newer.entity_id = j.entity_id
+                     AND newer.target_id IS j.target_id
+                     AND newer.status IN ('succeeded', 'failed')
+                     AND (newer.finished_at > j.finished_at
+                          OR (newer.finished_at = j.finished_at AND newer.id > j.id))
+               )
+             ORDER BY j.finished_at DESC
+             LIMIT 5",
+        )
+        .map_err(|e| ApiError::internal(format!("Failed querying failed collections: {e}")))?;
+    type FailedJobRow = (
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        i64,
+        Option<String>,
+    );
+    let rows: Vec<FailedJobRow> = stmt
+        .query_map(params![org_id, entity_id, &since], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })
+        .map_err(|e| ApiError::internal(format!("Failed reading failed collections: {e}")))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| ApiError::internal(format!("Failed decoding failed collections: {e}")))?;
+    drop(stmt);
+    Ok(rows
+        .into_iter()
+        .map(|(target_id, display_name, error, attempts, finished_at)| {
+            let name = display_name.unwrap_or_else(|| "A connector".to_string());
+            let when = finished_at
+                .as_deref()
+                .and_then(|v| chrono::DateTime::parse_from_rfc3339(v).ok())
+                .map(|d| d.format("%Y-%m-%d %H:%M UTC").to_string())
+                .unwrap_or_else(|| "recently".to_string());
+            NextAction {
+                kind: "collection_failed".to_string(),
+                title: format!("Collection failed for {name}"),
+                detail: format!(
+                    "The last collection failed on {when} after {attempts} attempt(s){}. Evidence for its controls may be stale until it succeeds.",
+                    error
+                        .as_deref()
+                        .map(|e| format!(": {}", e.chars().take(300).collect::<String>()))
+                        .unwrap_or_default()
+                ),
+                control_id: target_id.unwrap_or_default(),
+                expires_at: None,
+                days_until_expiry: None,
+            }
+        })
+        .collect())
 }
 
 #[derive(Debug, Deserialize)]
@@ -269,19 +345,22 @@ fn controls_filter(
         // Every term must match somewhere, mirroring the old client search.
         for term in search.split_whitespace() {
             let normalized = term.replace(['_', '-'], " ").to_ascii_lowercase();
-            let pattern = like_pattern(&normalized);
-            where_sql.push_str(
-                " AND (LOWER(REPLACE(REPLACE(control_id, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
-                  OR LOWER(REPLACE(REPLACE(title, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
-                  OR LOWER(REPLACE(REPLACE(description, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
-                  OR LOWER(REPLACE(REPLACE(category, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
-                  OR LOWER(REPLACE(REPLACE(framework, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
-                  OR LOWER(REPLACE(REPLACE(requires, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\' \
-                  OR LOWER(REPLACE(REPLACE(citations, '_', ' '), '-', ' ')) LIKE ? ESCAPE '\\')",
+            let (clause, clause_args) = search_clause(
+                "controls_fts",
+                "controls.rowid",
+                &normalized,
+                &[
+                    "LOWER(REPLACE(REPLACE(control_id, '_', ' '), '-', ' '))",
+                    "LOWER(REPLACE(REPLACE(title, '_', ' '), '-', ' '))",
+                    "LOWER(REPLACE(REPLACE(description, '_', ' '), '-', ' '))",
+                    "LOWER(REPLACE(REPLACE(category, '_', ' '), '-', ' '))",
+                    "LOWER(REPLACE(REPLACE(framework, '_', ' '), '-', ' '))",
+                    "LOWER(REPLACE(REPLACE(requires, '_', ' '), '-', ' '))",
+                    "LOWER(REPLACE(REPLACE(citations, '_', ' '), '-', ' '))",
+                ],
             );
-            for _ in 0..7 {
-                args.push(pattern.clone().into());
-            }
+            where_sql.push_str(&clause);
+            args.extend(clause_args);
         }
     }
     (where_sql, args)
@@ -333,13 +412,31 @@ pub async fn overview(
         ("low".to_string(), 0usize),
     ]);
 
+    // Aggregate counts in SQL (#145): the overview used to load every
+    // finding row and count statuses/severities in Rust, so dashboard
+    // cost grew with the findings table.
+    let (findings_where, findings_args) = {
+        let mut where_sql = String::from("org_id = ? AND entity_id = ?");
+        let mut args: Vec<rusqlite::types::Value> =
+            vec![user.org_id.clone().into(), user.entity_id.clone().into()];
+        if let Some(allowed) = &assigned {
+            if allowed.is_empty() {
+                where_sql.push_str(" AND 1 = 0");
+            } else {
+                let marks = vec!["?"; allowed.len()].join(", ");
+                where_sql.push_str(&format!(" AND framework IN ({marks})"));
+                args.extend(allowed.iter().cloned().map(rusqlite::types::Value::from));
+            }
+        }
+        (where_sql, args)
+    };
     let mut f_stmt = conn
-        .prepare(
-            "SELECT status, severity, framework FROM findings WHERE org_id = ?1 AND entity_id = ?2",
-        )
+        .prepare(&format!(
+            "SELECT status, severity, COUNT(*) FROM findings WHERE {findings_where} GROUP BY status, severity"
+        ))
         .map_err(|e| ApiError::internal(format!("Failed reading overview findings: {e}")))?;
-    let f_rows: Vec<(String, String, String)> = f_stmt
-        .query_map(params![&user.org_id, &user.entity_id], |r| {
+    let f_rows: Vec<(String, String, i64)> = f_stmt
+        .query_map(rusqlite::params_from_iter(findings_args.iter()), |r| {
             Ok((r.get(0)?, r.get(1)?, r.get(2)?))
         })
         .map_err(|e| ApiError::internal(format!("Failed mapping overview findings: {e}")))?
@@ -347,24 +444,17 @@ pub async fn overview(
         .map_err(|e| ApiError::internal(format!("Failed collecting overview findings: {e}")))?;
     drop(f_stmt);
 
-    let f_rows: Vec<(String, String)> = f_rows
-        .into_iter()
-        .filter(|(_, _, fw)| {
-            assigned
-                .as_ref()
-                .is_none_or(|allowed| allowed.iter().any(|a| a == fw))
-        })
-        .map(|(st, sev, _)| (st, sev))
-        .collect();
-    let total_findings = f_rows.len();
-    for (st, sev) in f_rows {
+    let mut total_findings = 0usize;
+    for (st, sev, count) in f_rows {
+        let count = count.max(0) as usize;
+        total_findings += count;
         // Severity counts are honest (#128): only real fail/partial
         // findings count. Unknown (unevaluated) and pass findings must
         // not inflate critical/high numbers on a fresh dashboard.
         if st == "fail" || st == "partial" {
-            *severity_counts.entry(sev).or_insert(0) += 1;
+            *severity_counts.entry(sev).or_insert(0) += count;
         }
-        *status_counts.entry(st).or_insert(0) += 1;
+        *status_counts.entry(st).or_insert(0) += count;
     }
 
     let overall_posture_score = posture_score(total_pass_controls, total_controls);
@@ -384,12 +474,12 @@ pub async fn overview(
     ]);
     let mut p_stmt = conn
         .prepare(
-            "SELECT status, enabled FROM plugin_instances WHERE org_id = ?1 AND entity_id = ?2",
+            "SELECT status, enabled, COUNT(*) FROM plugin_instances WHERE org_id = ?1 AND entity_id = ?2 GROUP BY status, enabled",
         )
         .map_err(|e| ApiError::internal(format!("Failed querying plugin counts: {e}")))?;
-    let p_rows: Vec<(String, i64)> = p_stmt
+    let p_rows: Vec<(String, i64, i64)> = p_stmt
         .query_map(params![&user.org_id, &user.entity_id], |r| {
-            Ok((r.get(0)?, r.get(1)?))
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
         })
         .map_err(|e| ApiError::internal(format!("Failed mapping plugin counts: {e}")))?
         .collect::<Result<Vec<_>, _>>()
@@ -420,12 +510,13 @@ pub async fn overview(
         *plugin_counts.get_mut(key).unwrap() += count as usize;
     }
 
-    *plugin_counts.get_mut("total").unwrap() = p_rows.len();
-    for (st, enabled) in p_rows {
+    for (st, enabled, count) in p_rows {
+        let count = count.max(0) as usize;
+        *plugin_counts.get_mut("total").unwrap() += count;
         if enabled != 0 && matches!(st.as_str(), "healthy" | "partial") {
-            *plugin_counts.get_mut("connected_platform").unwrap() += 1;
+            *plugin_counts.get_mut("connected_platform").unwrap() += count;
         }
-        *plugin_counts.entry(st).or_insert(0) += 1;
+        *plugin_counts.entry(st).or_insert(0) += count;
     }
 
     let mut a_stmt = conn
@@ -517,7 +608,14 @@ pub async fn overview(
 
     let common_control_posture =
         overview_summary(&conn, &user.scope(), assigned.as_deref()).map_err(ApiError::internal)?;
-    let next_actions = manual_expiry_next_actions(&conn, &user.org_id, &user.entity_id)?;
+    // Failed collections first: stale evidence is the more urgent
+    // problem, then manual-evidence expiry reminders.
+    let mut next_actions = failed_collection_next_actions(&conn, &user.org_id, &user.entity_id)?;
+    next_actions.extend(manual_expiry_next_actions(
+        &conn,
+        &user.org_id,
+        &user.entity_id,
+    )?);
 
     Ok(Json(OverviewOut {
         organization_name: org_name,
@@ -875,10 +973,32 @@ pub async fn list_controls(
         .map_err(|e| ApiError::internal(format!("Failed querying controls: {e}")))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| ApiError::internal(format!("Control decode error: {e}")))?;
-    // Evidence guidance (#123) is attached to the returned page only;
-    // the payload stays one page even though guidance is derived from
-    // the tenant's evidence state.
-    let definitions = load_control_definitions(&conn, None).unwrap_or_default();
+    // Evidence guidance (#123) is attached to the returned page only,
+    // and built from the page rows themselves (#145): this endpoint
+    // used to reload the entire control catalogue on every page load
+    // just to annotate fifty rows.
+    let definitions: Vec<ControlDefinition> = rows
+        .iter()
+        .filter_map(|c| {
+            serde_json::from_value(json!({
+                "control_id": c.control_id,
+                "framework": c.framework,
+                "framework_version": c.framework_version,
+                "title": c.title,
+                "description": c.description,
+                "category": c.category,
+                "severity": c.severity,
+                "requires": c.requires,
+                "max_evidence_age_hours": c.max_evidence_age_hours,
+                "rule": c.rule,
+                "manual_evidence": c.manual_evidence,
+                "citations": c.citations,
+                "remediation": c.remediation,
+                "owner_role_hint": c.owner_role_hint,
+            }))
+            .ok()
+        })
+        .collect();
     let (present, manual, _) =
         tenant_evidence_state(&conn, &user.org_id, &user.entity_id).unwrap_or_default();
     let guidance = guidance_map(&definitions, &present, &manual);
@@ -936,40 +1056,23 @@ pub struct ControlsSummaryOut {
     pub controls_on_shared_requirements: usize,
 }
 
-fn requirement_coverage(rows: &[(String, String, Vec<String>)]) -> Vec<RequirementCoverageOut> {
-    // requirement -> framework -> set of control ids
-    let mut by_req: BTreeMap<String, BTreeMap<String, std::collections::BTreeSet<String>>> =
-        BTreeMap::new();
-    for (id, framework, requires) in rows {
-        let mut reqs: Vec<String> = requires
-            .iter()
-            .map(|r| r.trim().to_string())
-            .filter(|r| !r.is_empty())
-            .collect();
-        reqs.sort();
-        reqs.dedup();
-        if reqs.is_empty() {
-            reqs.push(String::new());
-        }
-        for req in reqs {
-            by_req
-                .entry(req)
-                .or_default()
-                .entry(framework.clone())
-                .or_default()
-                .insert(id.clone());
-        }
+/// Requirement coverage from SQL-grouped rows (#145):
+/// (requirement, framework, distinct control count). The empty
+/// requirement is the group of controls declaring no requirement.
+fn requirement_coverage(grouped: &[(String, String, i64)]) -> Vec<RequirementCoverageOut> {
+    let mut by_req: BTreeMap<String, Vec<FrameworkCountOut>> = BTreeMap::new();
+    for (requirement, framework, count) in grouped {
+        by_req
+            .entry(requirement.clone())
+            .or_default()
+            .push(FrameworkCountOut {
+                framework: framework.clone(),
+                count: (*count).max(0) as usize,
+            });
     }
     let mut out: Vec<RequirementCoverageOut> = by_req
         .into_iter()
-        .map(|(requirement, frameworks)| {
-            let mut counts: Vec<FrameworkCountOut> = frameworks
-                .into_iter()
-                .map(|(framework, ids)| FrameworkCountOut {
-                    framework,
-                    count: ids.len(),
-                })
-                .collect();
+        .map(|(requirement, mut counts)| {
             counts.sort_by(|a, b| b.count.cmp(&a.count).then(a.framework.cmp(&b.framework)));
             RequirementCoverageOut {
                 control_count: counts.iter().map(|c| c.count).sum(),
@@ -988,23 +1091,30 @@ fn requirement_coverage(rows: &[(String, String, Vec<String>)]) -> Vec<Requireme
     out
 }
 
-fn load_control_index(
+/// Grouped requirement counts for the controls matching `where_sql`,
+/// aggregated in SQL with json_each (#145) instead of loading every
+/// control's id/framework/requires into memory twice per request.
+fn load_requirement_groups(
     conn: &rusqlite::Connection,
     where_sql: &str,
     args: &[rusqlite::types::Value],
-) -> Result<Vec<(String, String, Vec<String>)>, ApiError> {
+) -> Result<Vec<(String, String, i64)>, ApiError> {
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT id, framework, requires FROM controls WHERE {where_sql}"
+            "SELECT COALESCE(NULLIF(TRIM(je.value), ''), '') AS requirement,
+                    controls.framework, COUNT(DISTINCT controls.id)
+             FROM controls
+             LEFT JOIN json_each(controls.requires) AS je ON TRIM(je.value) <> ''
+             WHERE {where_sql}
+             GROUP BY requirement, controls.framework"
         ))
         .map_err(|e| ApiError::internal(format!("Failed preparing controls summary: {e}")))?;
     let rows = stmt
         .query_map(rusqlite::params_from_iter(args.iter()), |r| {
-            let requires: String = r.get(2)?;
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
-                serde_json::from_str::<Vec<String>>(&requires).unwrap_or_default(),
+                r.get::<_, i64>(2)?,
             ))
         })
         .map_err(|e| ApiError::internal(format!("Failed querying controls summary: {e}")))?
@@ -1026,7 +1136,6 @@ pub async fn controls_summary(
         .extensions
         .entity_framework_filter(&conn, &user.entity_id);
     let (where_sql, args) = controls_filter(&q, assigned.as_deref());
-    let matching = load_control_index(&conn, &where_sql, &args)?;
     let universe_query = ControlsQuery {
         framework: None,
         control_id: None,
@@ -1042,29 +1151,66 @@ pub async fn controls_summary(
         order: None,
     };
     let (universe_where, universe_args) = controls_filter(&universe_query, assigned.as_deref());
-    let universe = load_control_index(&conn, &universe_where, &universe_args)?;
 
-    let requirements = requirement_coverage(&matching);
-    let requirement_coverage_all = requirement_coverage(&universe);
+    let matching_groups = load_requirement_groups(&conn, &where_sql, &args)?;
+    let universe_groups = load_requirement_groups(&conn, &universe_where, &universe_args)?;
+    let requirements = requirement_coverage(&matching_groups);
+    let requirement_coverage_all = requirement_coverage(&universe_groups);
     let shared: std::collections::BTreeSet<&str> = requirement_coverage_all
         .iter()
         .filter(|g| !g.requirement.is_empty() && g.frameworks.len() > 1)
         .map(|g| g.requirement.as_str())
         .collect();
-    let controls_on_shared = matching
-        .iter()
-        .filter(|(_, _, requires)| requires.iter().any(|r| shared.contains(r.trim())))
-        .count();
-    let mut framework_counts: BTreeMap<String, usize> = BTreeMap::new();
-    for (_, framework, _) in &matching {
-        *framework_counts.entry(framework.clone()).or_insert(0) += 1;
-    }
-    let frameworks: Vec<FrameworkCountOut> = framework_counts
-        .into_iter()
-        .map(|(framework, count)| FrameworkCountOut { framework, count })
-        .collect();
+
+    // Matching total and per-framework counts, aggregated in SQL.
+    let mut fw_stmt = conn
+        .prepare(&format!(
+            "SELECT framework, COUNT(*) FROM controls WHERE {where_sql} GROUP BY framework ORDER BY framework"
+        ))
+        .map_err(|e| ApiError::internal(format!("Failed preparing framework counts: {e}")))?;
+    let frameworks: Vec<FrameworkCountOut> = fw_stmt
+        .query_map(rusqlite::params_from_iter(args.iter()), |r| {
+            Ok(FrameworkCountOut {
+                framework: r.get(0)?,
+                count: r.get::<_, i64>(1)?.max(0) as usize,
+            })
+        })
+        .map_err(|e| ApiError::internal(format!("Failed querying framework counts: {e}")))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| ApiError::internal(format!("Framework counts decode error: {e}")))?;
+    drop(fw_stmt);
+    let total: usize = frameworks.iter().map(|f| f.count).sum();
+
+    // Matching controls sitting under a shared requirement, counted
+    // once even when a control declares several shared requirements.
+    let controls_on_shared = if shared.is_empty() {
+        0
+    } else {
+        let marks = vec!["?"; shared.len()].join(", ");
+        let mut shared_args = args.clone();
+        shared_args.extend(
+            shared
+                .iter()
+                .map(|v| rusqlite::types::Value::from(v.to_string())),
+        );
+        let count: i64 = conn
+            .query_row(
+                &format!(
+                    "SELECT COUNT(*) FROM controls WHERE {where_sql}
+                     AND EXISTS (SELECT 1 FROM json_each(controls.requires)
+                                 WHERE TRIM(json_each.value) IN ({marks}))"
+                ),
+                rusqlite::params_from_iter(shared_args.iter()),
+                |r| r.get(0),
+            )
+            .map_err(|e| {
+                ApiError::internal(format!("Failed counting shared-requirement controls: {e}"))
+            })?;
+        count.max(0) as usize
+    };
+
     Ok(Json(ControlsSummaryOut {
-        total: matching.len(),
+        total,
         distinct_frameworks: frameworks.len(),
         distinct_requirements: requirements
             .iter()

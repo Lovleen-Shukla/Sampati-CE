@@ -4352,12 +4352,18 @@ export interface components {
         User: {
             created_at: string;
             default_entity_id: string;
+            /** @description Present on GET /v1/auth/me only */
+            edition?: string;
             email: string;
+            /** @description Light identity for the app shell; present on GET /v1/auth/me only */
+            entity_name?: string;
             full_name: string;
             id: string;
             is_active: boolean;
             last_login_at?: string | null;
             org_id: string;
+            /** @description Light identity for the app shell; present on GET /v1/auth/me only */
+            organization_name?: string;
             /** @enum {string} */
             role: "admin" | "editor" | "viewer";
             /**

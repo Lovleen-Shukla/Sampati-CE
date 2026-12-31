@@ -12,7 +12,9 @@ use uuid::Uuid;
 use crate::api::AppState;
 use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
-use crate::api::pagination::{MAX_EVIDENCE_LIMIT, clean, like_pattern, page_headers, resolve_page};
+use crate::api::pagination::{
+    MAX_EVIDENCE_LIMIT, clean, page_headers, resolve_page, search_clause,
+};
 use crate::core::audit::append_audit_event;
 use crate::core::demo::DEMO_UPLOAD_QUOTA_BYTES;
 use crate::core::pipeline::evaluate_controls_for_tenant;
@@ -342,14 +344,19 @@ pub async fn list_evidence(
         }
     }
     if let Some(search) = clean(&q.search) {
-        let pattern = like_pattern(&search.to_ascii_lowercase());
-        where_sql.push_str(
-            " AND (LOWER(evidence_type) LIKE ? ESCAPE '\\' OR LOWER(resource_id) LIKE ? ESCAPE '\\' \
-              OR LOWER(resource_name) LIKE ? ESCAPE '\\' OR LOWER(source_plugin_id) LIKE ? ESCAPE '\\')",
+        let (clause, clause_args) = search_clause(
+            "evidence_fts",
+            "evidence.rowid",
+            &search.to_ascii_lowercase(),
+            &[
+                "LOWER(evidence_type)",
+                "LOWER(resource_id)",
+                "LOWER(resource_name)",
+                "LOWER(source_plugin_id)",
+            ],
         );
-        for _ in 0..4 {
-            args.push(pattern.clone().into());
-        }
+        where_sql.push_str(&clause);
+        args.extend(clause_args);
     }
 
     let total: i64 = conn
@@ -442,14 +449,19 @@ pub async fn list_manual_evidence(
         }
     }
     if let Some(search) = clean(&q.search) {
-        let pattern = like_pattern(&search.to_ascii_lowercase());
-        where_sql.push_str(
-            " AND (LOWER(title) LIKE ? ESCAPE '\\' OR LOWER(control_id) LIKE ? ESCAPE '\\' \
-              OR LOWER(document_ref) LIKE ? ESCAPE '\\' OR LOWER(summary) LIKE ? ESCAPE '\\')",
+        let (clause, clause_args) = search_clause(
+            "manual_evidence_fts",
+            "manual_evidence_uploads.rowid",
+            &search.to_ascii_lowercase(),
+            &[
+                "LOWER(title)",
+                "LOWER(control_id)",
+                "LOWER(document_ref)",
+                "LOWER(summary)",
+            ],
         );
-        for _ in 0..4 {
-            args.push(pattern.clone().into());
-        }
+        where_sql.push_str(&clause);
+        args.extend(clause_args);
     }
 
     let total: i64 = conn

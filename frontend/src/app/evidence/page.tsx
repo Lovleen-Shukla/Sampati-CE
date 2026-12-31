@@ -10,7 +10,7 @@ import { CopyChip } from "@/components/CopyChip";
 import { PaginationControls } from "@/components/PaginationControls";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { t } from "@/i18n";
-import { api, downloadWithAuth } from "@/lib/api-client";
+import { api, downloadWithAuth, isAbortError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import type { Control, EvidenceRecord, ManualEvidence, UploadLimits } from "@/lib/openapi.types";
 import { formatBytes, validateEvidenceFile } from "@/lib/evidence-upload";
@@ -76,7 +76,7 @@ function EvidencePageInner() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
       const collectedParams = new URLSearchParams({
         limit: String(pageSize),
@@ -91,8 +91,8 @@ function EvidencePageInner() {
         manualParams.set("search", appliedSearch);
       }
       const [c, m] = await Promise.all([
-        api.listEvidence(collectedParams),
-        api.listManualEvidence(manualParams),
+        api.listEvidence(collectedParams, signal),
+        api.listManualEvidence(manualParams, signal),
       ]);
       setCollected(c.items);
       setCollectedTotal(c.total);
@@ -103,6 +103,7 @@ function EvidencePageInner() {
       const clampedManual = clampPage(manualPage, pageSize, m.total);
       if (clampedManual !== manualPage) setManualPage(clampedManual);
     } catch (err) {
+      if (isAbortError(err)) return;
       setError(err instanceof Error ? err.message : t("evidence.loadFailed"));
     } finally {
       setLoading(false);
@@ -110,7 +111,9 @@ function EvidencePageInner() {
   }, [appliedSearch, collectedPage, manualPage, pageSize]);
 
   useEffect(() => {
-    load();
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
   }, [load]);
 
   // Debounce evidence search; it runs server-side before paging, so
@@ -127,11 +130,12 @@ function EvidencePageInner() {
   // The manual-evidence control picker searches server-side instead of
   // downloading every control into a dropdown.
   useEffect(() => {
+    const controller = new AbortController();
     const timer = setTimeout(() => {
       const params = new URLSearchParams({ limit: "50", offset: "0" });
       if (controlSearch.trim()) params.set("search", controlSearch.trim());
       api
-        .listControls(params)
+        .listControls(params, controller.signal)
         .then((result) => {
           setControls(result.items);
           // Keep an explicit choice (including a deep-linked control)
@@ -139,9 +143,14 @@ function EvidencePageInner() {
           // never invent a default selection.
           setSelectedControl((current) => current);
         })
-        .catch(() => setControls([]));
+        .catch((err) => {
+          if (!isAbortError(err)) setControls([]);
+        });
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [controlSearch]);
 
   useEffect(() => {

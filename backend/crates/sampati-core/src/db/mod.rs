@@ -40,6 +40,7 @@ BEGIN
     SELECT RAISE(ABORT, 'audit_events table is immutable and append-only');
 END;";
 const INTEGRATION_V2_SQL: &str = include_str!("integration_v2.sql");
+const SCALE_V13_SQL: &str = include_str!("scale_v13.sql");
 
 #[derive(Debug, Clone)]
 pub struct TenantScope {
@@ -401,7 +402,7 @@ impl Database {
         Ok(conn)
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 12;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 13;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -580,6 +581,33 @@ impl Database {
                 }
             }
         }
+        if current < 13 {
+            // Scale foundations (issue #145): FTS5 search indexes,
+            // worker retry/recovery columns and indexes, and webhook
+            // events recorded only when a subscription wants them.
+            // One transaction: either the whole step lands or the
+            // database stays at v12. This is v13: v11 is the finding
+            // remediation workflow (issue #143) and v12 the plugin
+            // integrity hash (issue #147), which reached Development
+            // first, so a v12 installation must still run this step
+            // and a v13 database must refuse to open under older code.
+            conn.execute_batch("BEGIN IMMEDIATE;")
+                .map_err(|e| format!("Failed starting scale migration: {e}"))?;
+            let result = Self::migrate_scale_v13(conn).and_then(|()| {
+                conn.execute_batch("PRAGMA user_version = 13;")
+                    .map_err(|e| format!("Failed updating SQLite user_version to 13: {e}"))
+            });
+            match result {
+                Ok(()) => {
+                    conn.execute_batch("COMMIT;")
+                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
+                }
+                Err(err) => {
+                    let _ = conn.execute_batch("ROLLBACK;");
+                    return Err(err);
+                }
+            }
+        }
         Ok(())
     }
 
@@ -641,6 +669,29 @@ impl Database {
             .map_err(|e| format!("Failed adding tree_sha256 to installed_plugins: {e}"))?;
         }
         Ok(())
+    }
+
+    fn migrate_scale_v13(conn: &Connection) -> Result<(), String> {
+        // job_runs gains retry/recovery columns. Fresh installs already
+        // have them from schema.sql; older databases gain them here,
+        // before scale_v13.sql indexes them.
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(job_runs)")
+            .map_err(|e| format!("Failed inspecting job_runs columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing job_runs columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(stmt);
+        for col in ["next_attempt_at", "heartbeat_at"] {
+            if !existing.contains(col) {
+                conn.execute_batch(&format!("ALTER TABLE job_runs ADD COLUMN {col} TEXT;"))
+                    .map_err(|e| format!("Failed adding job_runs.{col}: {e}"))?;
+            }
+        }
+        conn.execute_batch(SCALE_V13_SQL)
+            .map_err(|e| format!("Failed applying scale migration: {e}"))
     }
 
     fn migrate_audit_hash_chain(conn: &Connection) -> Result<(), String> {

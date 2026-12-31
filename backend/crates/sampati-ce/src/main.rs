@@ -17,6 +17,7 @@ use sampati_core::core::crypto::{KeyRing, rotate_all_secrets};
 use sampati_core::core::plugin_loader::{discover_plugins, reconcile_compliance_plugins};
 use sampati_core::core::webhooks::spawn_worker as spawn_webhook_worker;
 use sampati_core::db::{Database, now_iso};
+use sampati_core::telemetry::init_logging;
 use sampati_core::worker::spawn_background_worker;
 
 #[derive(Parser)]
@@ -258,6 +259,9 @@ fn read_new_password(password_file: Option<&std::path::Path>) -> Result<String, 
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    // Install the log subscriber first (#145): without it every
+    // tracing event from the worker and webhook delivery vanished.
+    init_logging(&std::env::var("SAMPATI_LOG_LEVEL").unwrap_or_else(|_| "info".to_string()));
     let cli = Cli::parse();
 
     match cli.command {

@@ -10,7 +10,7 @@ import { PaginationControls } from "@/components/PaginationControls";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatusBadge } from "@/components/StatusBadge";
 import { t } from "@/i18n";
-import { api } from "@/lib/api-client";
+import { api, isAbortError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import {
@@ -119,7 +119,7 @@ function FindingsWorkbenchInner() {
       .catch(() => undefined);
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const seq = ++requestSeq.current;
     try {
       setError(null);
@@ -133,14 +133,14 @@ function FindingsWorkbenchInner() {
       params.set("sort", sort);
       params.set("limit", String(pageSize));
       params.set("offset", String(pageOffset(page, pageSize)));
-      const result = await api.listFindings(params);
+      const result = await api.listFindings(params, signal);
       if (seq !== requestSeq.current) return;
       setFindings(result.items);
       setTotal(result.total);
       const clamped = clampPage(page, pageSize, result.total);
       if (clamped !== page) setPage(clamped);
     } catch (err) {
-      if (seq !== requestSeq.current) return;
+      if (isAbortError(err) || seq !== requestSeq.current) return;
       setError(err instanceof Error ? err.message : t("findings.loadFailed"));
     } finally {
       if (seq === requestSeq.current) setLoading(false);
@@ -158,7 +158,9 @@ function FindingsWorkbenchInner() {
   ]);
 
   useEffect(() => {
-    load();
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
   }, [load]);
 
   const userById = new Map(users.map((u) => [u.id, u.full_name]));

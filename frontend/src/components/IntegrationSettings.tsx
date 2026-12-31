@@ -6,7 +6,12 @@ import { t } from "@/i18n";
 import type { ApiKeyMetadata, PublicScope, WebhookAttempt, WebhookDelivery, WebhookEventType, WebhookSubscription } from "@/lib/openapi.types";
 
 const scopes: PublicScope[] = ["controls:read", "findings:read", "evidence:read", "posture:read"];
-const eventTypes: WebhookEventType[] = ["finding.created", "evidence.collected", "posture.changed"];
+const eventTypes: WebhookEventType[] = [
+  "finding.created",
+  "evidence.collected",
+  "posture.changed",
+  "collection.failed",
+];
 
 export function IntegrationSettings() {
   const [keys, setKeys] = useState<ApiKeyMetadata[]>([]);

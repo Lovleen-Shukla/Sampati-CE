@@ -110,6 +110,8 @@ impl AppState {
             extensions: self.extensions.clone(),
             notify: self.worker_notify.clone(),
             scheduler_enabled: self.settings.scheduler_enabled,
+            metrics: self.metrics.clone(),
+            retention: crate::core::retention::RetentionPolicy::from_settings(&self.settings),
         }
     }
 }

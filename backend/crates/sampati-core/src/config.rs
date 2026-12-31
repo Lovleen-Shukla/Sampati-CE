@@ -45,6 +45,16 @@ pub struct Settings {
     pub ai_base_url: String,
     pub ai_timeout_seconds: u64,
     pub scheduler_enabled: bool,
+    /// Days of collected evidence history kept per type/resource. The
+    /// latest record for a type/resource is always kept, however old.
+    /// 0 keeps evidence forever (the pre-#145 behaviour).
+    pub evidence_retention_days: i64,
+    /// Days of finding-history rows kept. 0 keeps them forever.
+    pub finding_history_retention_days: i64,
+    /// Days of posture snapshots kept. 0 keeps them forever.
+    pub posture_retention_days: i64,
+    /// Days of finished job runs kept. 0 keeps them forever.
+    pub job_retention_days: i64,
     pub marketplace_enabled: bool,
     pub marketplace_index_url: String,
     /// Whether the demo workspace can be started on this instance.
@@ -340,6 +350,22 @@ impl Settings {
                 .unwrap_or(30)
                 .clamp(1, 120),
             scheduler_enabled: env_bool("SAMPATI_SCHEDULER_ENABLED", true),
+            evidence_retention_days: env_or("SAMPATI_EVIDENCE_RETENTION_DAYS", "365")
+                .parse::<i64>()
+                .unwrap_or(365)
+                .clamp(0, 36500),
+            finding_history_retention_days: env_or("SAMPATI_FINDING_HISTORY_RETENTION_DAYS", "365")
+                .parse::<i64>()
+                .unwrap_or(365)
+                .clamp(0, 36500),
+            posture_retention_days: env_or("SAMPATI_POSTURE_RETENTION_DAYS", "730")
+                .parse::<i64>()
+                .unwrap_or(730)
+                .clamp(0, 36500),
+            job_retention_days: env_or("SAMPATI_JOB_RETENTION_DAYS", "90")
+                .parse::<i64>()
+                .unwrap_or(90)
+                .clamp(0, 36500),
             marketplace_enabled: env_bool("SAMPATI_MARKETPLACE_ENABLED", true),
             marketplace_index_url: env_or(
                 "SAMPATI_MARKETPLACE_INDEX_URL",
@@ -383,6 +409,10 @@ impl Settings {
             ai_base_url: String::new(),
             ai_timeout_seconds: 30,
             scheduler_enabled: false,
+            evidence_retention_days: 365,
+            finding_history_retention_days: 365,
+            posture_retention_days: 730,
+            job_retention_days: 90,
             marketplace_enabled: true,
             marketplace_index_url: format!(
                 "file://{}",
@@ -435,6 +465,10 @@ const KNOWN_ENV_VARS: &[&str] = &[
     "SAMPATI_WEBHOOK_ALLOW_LOCAL_HTTP",
     "SAMPATI_LOCAL_COLLECTOR_ROOT",
     "SAMPATI_SCHEDULER_ENABLED",
+    "SAMPATI_EVIDENCE_RETENTION_DAYS",
+    "SAMPATI_FINDING_HISTORY_RETENTION_DAYS",
+    "SAMPATI_POSTURE_RETENTION_DAYS",
+    "SAMPATI_JOB_RETENTION_DAYS",
     "SAMPATI_AI_PROVIDER",
     "SAMPATI_AI_MODEL",
     "SAMPATI_AI_BASE_URL",

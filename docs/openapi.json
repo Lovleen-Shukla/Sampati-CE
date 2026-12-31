@@ -2581,7 +2581,15 @@
           "default_entity_id": {
             "type": "string"
           },
+          "edition": {
+            "description": "Present on GET /v1/auth/me only",
+            "type": "string"
+          },
           "email": {
+            "type": "string"
+          },
+          "entity_name": {
+            "description": "Light identity for the app shell; present on GET /v1/auth/me only",
             "type": "string"
           },
           "full_name": {
@@ -2600,6 +2608,10 @@
             ]
           },
           "org_id": {
+            "type": "string"
+          },
+          "organization_name": {
+            "description": "Light identity for the app shell; present on GET /v1/auth/me only",
             "type": "string"
           },
           "role": {
