@@ -1,5 +1,9 @@
+use std::ops::{Deref, DerefMut};
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+
+use crate::sync_util::lock_recovering;
 
 use chrono::{DateTime, Utc};
 use rusqlite::Connection;
@@ -15,9 +19,67 @@ pub struct TenantScope {
     pub entity_id: String,
 }
 
+/// Number of SQLite connections kept in the pool. In WAL mode SQLite
+/// allows many concurrent readers alongside a single writer, so a pool
+/// of connections removes the old single-connection bottleneck: a long
+/// export, pack reconcile or evaluation holds one connection while
+/// dashboard reads proceed on the others. Writers still serialise
+/// inside SQLite itself; `busy_timeout` makes them queue briefly
+/// instead of failing.
+pub const DB_POOL_SIZE: usize = 8;
+
+/// How long a writer waits for SQLite's single-writer lock before
+/// giving up. Long enough to ride out a pack reconcile transaction,
+/// short enough to surface a genuinely stuck writer.
+const BUSY_TIMEOUT_MS: u32 = 30_000;
+
+struct ConnectionPool {
+    idle: Mutex<Vec<Connection>>,
+    available: Condvar,
+}
+
+/// A SQLite connection checked out of the pool. Dereferences to
+/// `rusqlite::Connection`, so call sites keep using it exactly like
+/// the old `MutexGuard<Connection>`. On drop the connection returns
+/// to the pool; if it is still inside a transaction (for example the
+/// holding thread panicked mid-write) the transaction is rolled back
+/// first so the next checkout starts clean.
+pub struct PooledConnection {
+    conn: Option<Connection>,
+    pool: Arc<ConnectionPool>,
+}
+
+impl Deref for PooledConnection {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        self.conn.as_ref().expect("pooled connection present")
+    }
+}
+
+impl DerefMut for PooledConnection {
+    fn deref_mut(&mut self) -> &mut Connection {
+        self.conn.as_mut().expect("pooled connection present")
+    }
+}
+
+impl Drop for PooledConnection {
+    fn drop(&mut self) {
+        if let Some(conn) = self.conn.take() {
+            if !conn.is_autocommit() {
+                let _ = conn.execute_batch("ROLLBACK;");
+            }
+            let mut idle = lock_recovering(&self.pool.idle);
+            idle.push(conn);
+            drop(idle);
+            self.pool.available.notify_one();
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Database {
-    conn: Arc<Mutex<Connection>>,
+    pool: Arc<ConnectionPool>,
 }
 
 impl Database {
@@ -28,24 +90,74 @@ impl Database {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("Failed creating DB directory: {e}"))?;
         }
-        let conn = Connection::open(path).map_err(|e| format!("Failed opening SQLite DB: {e}"))?;
-        Self::init_conn(conn)
+        let first = Connection::open(path).map_err(|e| format!("Failed opening SQLite DB: {e}"))?;
+        let first = Self::init_conn(first)?;
+        let mut conns = vec![first];
+        for _ in 1..DB_POOL_SIZE {
+            let conn = Connection::open(path)
+                .map_err(|e| format!("Failed opening pooled SQLite DB: {e}"))?;
+            Self::configure_conn(&conn)?;
+            conns.push(conn);
+        }
+        Ok(Self::from_connections(conns))
     }
 
     pub fn open_in_memory() -> Result<Self, String> {
-        let conn =
-            Connection::open_in_memory().map_err(|e| format!("Failed opening memory DB: {e}"))?;
-        Self::init_conn(conn)
+        // A shared-cache in-memory database so every pooled connection
+        // sees the same data. The name is unique per instance; the
+        // database lives as long as the pool holds a connection.
+        static NEXT_MEMORY_DB: AtomicU64 = AtomicU64::new(0);
+        let id = NEXT_MEMORY_DB.fetch_add(1, Ordering::Relaxed);
+        let uri = format!(
+            "file:sampati-memory-{}-{id}?mode=memory&cache=shared",
+            std::process::id()
+        );
+        let open_one = || {
+            Connection::open_with_flags(
+                &uri,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE
+                    | rusqlite::OpenFlags::SQLITE_OPEN_CREATE
+                    | rusqlite::OpenFlags::SQLITE_OPEN_URI,
+            )
+            .map_err(|e| format!("Failed opening memory DB: {e}"))
+        };
+        let first = Self::init_conn(open_one()?)?;
+        let mut conns = vec![first];
+        for _ in 1..DB_POOL_SIZE {
+            let conn = open_one()?;
+            Self::configure_conn(&conn)?;
+            conns.push(conn);
+        }
+        Ok(Self::from_connections(conns))
     }
 
-    fn init_conn(conn: Connection) -> Result<Self, String> {
-        conn.execute_batch(
-            "PRAGMA journal_mode = WAL;
-             PRAGMA foreign_keys = ON;
+    fn from_connections(conns: Vec<Connection>) -> Self {
+        Self {
+            pool: Arc::new(ConnectionPool {
+                idle: Mutex::new(conns),
+                available: Condvar::new(),
+            }),
+        }
+    }
+
+    /// Per-connection pragmas. `foreign_keys` and `busy_timeout` are
+    /// connection-local in SQLite, so every pooled connection needs
+    /// them, not just the first.
+    fn configure_conn(conn: &Connection) -> Result<(), String> {
+        conn.execute_batch(&format!(
+            "PRAGMA foreign_keys = ON;
              PRAGMA synchronous = NORMAL;
-             PRAGMA busy_timeout = 5000;",
-        )
-        .map_err(|e| format!("Failed configuring SQLite pragmas: {e}"))?;
+             PRAGMA busy_timeout = {BUSY_TIMEOUT_MS};"
+        ))
+        .map_err(|e| format!("Failed configuring SQLite pragmas: {e}"))
+    }
+
+    fn init_conn(conn: Connection) -> Result<Connection, String> {
+        // WAL is what makes concurrent readers possible while a write
+        // is in progress; it persists in the database file.
+        conn.execute_batch("PRAGMA journal_mode = WAL;")
+            .map_err(|e| format!("Failed configuring SQLite pragmas: {e}"))?;
+        Self::configure_conn(&conn)?;
         let current: i64 = conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .map_err(|e| format!("Failed reading SQLite user_version: {e}"))?;
@@ -59,9 +171,7 @@ impl Database {
         conn.execute_batch(SCHEMA_SQL)
             .map_err(|e| format!("Failed initializing SQLite schema: {e}"))?;
         Self::run_migrations(&conn, current)?;
-        Ok(Self {
-            conn: Arc::new(Mutex::new(conn)),
-        })
+        Ok(conn)
     }
 
     pub const CURRENT_SCHEMA_VERSION: i64 = 8;
@@ -276,8 +386,30 @@ impl Database {
         Ok(())
     }
 
-    pub fn lock(&self) -> MutexGuard<'_, Connection> {
-        self.conn.lock().expect("database mutex poisoned")
+    /// Check a connection out of the pool, waiting only if every
+    /// pooled connection is currently in use. The returned guard
+    /// dereferences to `Connection` and returns the connection to
+    /// the pool on drop. A poisoned pool lock is recovered rather
+    /// than crashing the process.
+    pub fn lock(&self) -> PooledConnection {
+        let mut idle = lock_recovering(&self.pool.idle);
+        loop {
+            if let Some(conn) = idle.pop() {
+                return PooledConnection {
+                    conn: Some(conn),
+                    pool: Arc::clone(&self.pool),
+                };
+            }
+            idle = match self.pool.available.wait(idle) {
+                Ok(guard) => guard,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+        }
+    }
+
+    /// Number of connections in the pool (for diagnostics/tests).
+    pub fn pool_size(&self) -> usize {
+        DB_POOL_SIZE
     }
 
     pub fn ping(&self) -> Result<(), String> {
@@ -482,12 +614,166 @@ mod tests {
     #[test]
     fn test_migration_upgrades_v0_to_v1() {
         let conn = Connection::open_in_memory().unwrap();
-        let db = Database::init_conn(conn).unwrap();
+        let db = Database::from_connections(vec![Database::init_conn(conn).unwrap()]);
         let ver: i64 = db
             .lock()
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
         assert_eq!(ver, Database::CURRENT_SCHEMA_VERSION);
+    }
+
+    fn temp_db_path(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "sampati-db-pool-{name}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("test.db")
+    }
+
+    #[test]
+    fn concurrent_reads_proceed_during_long_write() {
+        // Issue #130: a long write (export/reconcile/evaluation) must
+        // not stall unrelated dashboard reads. WAL + pool means the
+        // read below completes on another connection while the write
+        // transaction is still open.
+        let path = temp_db_path("concurrent-read");
+        let db = Database::open(&path).unwrap();
+        {
+            let conn = db.lock();
+            conn.execute_batch(
+                "CREATE TABLE pool_probe (id INTEGER PRIMARY KEY, v TEXT);
+                 INSERT INTO pool_probe (v) VALUES ('a'), ('b'), ('c');",
+            )
+            .unwrap();
+            let mode: String = conn
+                .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(mode.to_ascii_lowercase(), "wal");
+        }
+        let writer_db = db.clone();
+        let writer = std::thread::spawn(move || {
+            let conn = writer_db.lock();
+            conn.execute_batch("BEGIN IMMEDIATE; UPDATE pool_probe SET v = v || '-x';")
+                .unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(900));
+            conn.execute_batch("COMMIT;").unwrap();
+        });
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let start = std::time::Instant::now();
+        let count: i64 = db
+            .lock()
+            .query_row("SELECT COUNT(*) FROM pool_probe", [], |r| r.get(0))
+            .unwrap();
+        let elapsed = start.elapsed();
+        assert_eq!(count, 3);
+        assert!(
+            elapsed < std::time::Duration::from_millis(450),
+            "read waited on the long write: {elapsed:?}"
+        );
+        writer.join().unwrap();
+        let integrity: String = db
+            .lock()
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(integrity, "ok");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn panic_while_holding_connection_recovers_and_rolls_back() {
+        // Issue #130: a poisoned lock / panicking holder must not take
+        // the process down or leave a half-open transaction behind.
+        let db = Database::open_in_memory().unwrap();
+        db.lock()
+            .execute_batch("CREATE TABLE pool_probe (id INTEGER PRIMARY KEY, v TEXT);")
+            .unwrap();
+        let panic_db = db.clone();
+        let handle = std::thread::spawn(move || {
+            let conn = panic_db.lock();
+            conn.execute_batch("BEGIN IMMEDIATE; INSERT INTO pool_probe (v) VALUES ('lost');")
+                .unwrap();
+            panic!("simulated crash mid-transaction");
+        });
+        assert!(handle.join().is_err());
+        // Database still usable, uncommitted row rolled back.
+        let count: i64 = db
+            .lock()
+            .query_row("SELECT COUNT(*) FROM pool_probe", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
+        db.lock()
+            .execute("INSERT INTO pool_probe (v) VALUES ('kept')", [])
+            .unwrap();
+        db.ping().unwrap();
+    }
+
+    #[test]
+    fn poisoned_pool_lock_is_recovered() {
+        let db = Database::open_in_memory().unwrap();
+        let pool = Arc::clone(&db.pool);
+        let handle = std::thread::spawn(move || {
+            let _guard = pool.idle.lock().unwrap();
+            panic!("poison the pool lock");
+        });
+        assert!(handle.join().is_err());
+        assert!(db.pool.idle.is_poisoned());
+        // Checkout still works instead of crashing the process.
+        let value: i64 = db.lock().query_row("SELECT 42", [], |r| r.get(0)).unwrap();
+        assert_eq!(value, 42);
+    }
+
+    #[test]
+    fn concurrent_writers_and_readers_keep_integrity() {
+        let path = temp_db_path("concurrent-mixed");
+        let db = Database::open(&path).unwrap();
+        db.lock()
+            .execute_batch("CREATE TABLE pool_probe (id INTEGER PRIMARY KEY, v TEXT);")
+            .unwrap();
+        let mut handles = Vec::new();
+        for writer in 0..4 {
+            let writer_db = db.clone();
+            handles.push(std::thread::spawn(move || {
+                for i in 0..50 {
+                    writer_db
+                        .lock()
+                        .execute(
+                            "INSERT INTO pool_probe (v) VALUES (?1)",
+                            [format!("w{writer}-{i}")],
+                        )
+                        .unwrap();
+                }
+            }));
+        }
+        for _ in 0..4 {
+            let reader_db = db.clone();
+            handles.push(std::thread::spawn(move || {
+                for _ in 0..50 {
+                    let _: i64 = reader_db
+                        .lock()
+                        .query_row("SELECT COUNT(*) FROM pool_probe", [], |r| r.get(0))
+                        .unwrap();
+                }
+            }));
+        }
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        let conn = db.lock();
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM pool_probe", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 200);
+        let integrity: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(integrity, "ok");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]

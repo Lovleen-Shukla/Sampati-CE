@@ -123,15 +123,11 @@ impl DemoManager {
     }
 
     fn loaded(&self) -> Option<ActiveDemo> {
-        self.inner
-            .active
-            .read()
-            .expect("demo state poisoned")
-            .clone()
+        crate::sync_util::read_recovering(&self.inner.active).clone()
     }
 
     fn set_active(&self, value: Option<ActiveDemo>) {
-        *self.inner.active.write().expect("demo state poisoned") = value;
+        *crate::sync_util::write_recovering(&self.inner.active) = value;
     }
 
     /// Summary of the demo workspace if one exists, whether or not it is loaded yet.
@@ -171,7 +167,7 @@ impl DemoManager {
         remove_all(&base).map_err(DemoError::Internal)?;
         let paths = DemoPaths::new_generation(&base).map_err(DemoError::Internal)?;
 
-        let registry = primary.registry.read().expect("registry poisoned").clone();
+        let registry = crate::sync_util::read_recovering(&primary.registry).clone();
         let disabled: HashSet<String> = {
             let conn = primary.db.lock();
             let mut stmt = conn

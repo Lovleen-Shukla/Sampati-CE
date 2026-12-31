@@ -861,7 +861,7 @@ pub async fn seed_demo_workspace(state: &AppState) -> Result<DemoSeedSummary, St
         return Err("Refusing to seed demo data outside the demo workspace".to_string());
     }
 
-    let registry = state.registry.read().expect("registry poisoned").clone();
+    let registry = crate::sync_util::read_recovering(&state.registry).clone();
     let controls: Vec<ControlDefinition> = registry
         .compliance_plugins
         .values()

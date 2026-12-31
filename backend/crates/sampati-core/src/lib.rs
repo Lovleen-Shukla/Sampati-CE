@@ -4,5 +4,6 @@ pub mod config;
 pub mod contracts;
 pub mod core;
 pub mod db;
+pub mod sync_util;
 pub mod telemetry;
 pub mod worker;

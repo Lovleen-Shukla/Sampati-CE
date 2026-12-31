@@ -129,7 +129,7 @@ async fn process_next_queued_job(ctx: &WorkerContext) -> bool {
         return false;
     };
 
-    let registry_snapshot = ctx.registry.read().expect("registry lock poisoned").clone();
+    let registry_snapshot = crate::sync_util::read_recovering(&ctx.registry).clone();
     let scope = TenantScope { org_id, entity_id };
     let outcome = collect_for_instance(
         &ctx.db,

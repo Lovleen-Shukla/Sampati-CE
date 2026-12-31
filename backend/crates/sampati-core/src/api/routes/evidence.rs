@@ -546,7 +546,7 @@ pub async fn create_manual_evidence(
         );
     }
 
-    let reg = state.registry.read().expect("registry poisoned").clone();
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
     let mut control_ids = vec![ctrl_clean.clone()];
     if let Some(cc) = &cc_clean
         && !control_ids.contains(cc)
@@ -773,7 +773,7 @@ pub async fn upload_manual_evidence(
         );
     }
 
-    let reg = state.registry.read().expect("registry poisoned").clone();
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
     let mut control_ids = vec![control_id.clone()];
     if let Some(cc) = &common_control_id
         && !control_ids.contains(cc)
