@@ -78,8 +78,8 @@ describe("review queue normalization", () => {
 });
 
 describe("review queue labels", () => {
-  it("explains each reason in plain language, draft honesty kept", () => {
-    assert.match(reviewReasonLabel("strong_match"), /draft only/);
+  it("explains each reason in plain language", () => {
+    assert.match(reviewReasonLabel("strong_match"), /needs your confirmation/);
     assert.match(reviewReasonLabel("ambiguous_match"), /Ambiguous/);
     assert.match(reviewReasonLabel("weak_match"), /Weak match/);
   });

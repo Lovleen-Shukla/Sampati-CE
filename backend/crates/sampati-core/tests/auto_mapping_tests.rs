@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Plugin auto-mapping: exact IDs map directly, strong text matches become
-//! draft `related` mappings awaiting review (never auto-pass), weak or
+//! suggested `related` mappings awaiting confirmation (never auto-pass),
+///! weak or
 //! ambiguous matches wait in the review queue with no mapping, unique
 //! controls join the catalogue with their source plugin, and a second
 //! plugin reuses them instead of duplicating.
@@ -51,7 +52,7 @@ fn mapping_rows(
 }
 
 #[test]
-fn exact_id_declaration_auto_maps_as_equivalent_draft() {
+fn exact_id_declaration_auto_maps_as_equivalent_final() {
     let db = Database::open_in_memory().unwrap();
     let conn = db.lock();
     let mut control = incoming("acme-connector", "mfa-check", "Admin MFA enforced");
@@ -63,8 +64,7 @@ fn exact_id_declaration_auto_maps_as_equivalent_draft() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].0, "IAM-07");
     assert_eq!(rows[0].1, "equivalent");
-    // Draft honesty: auto-mapped is not expert-reviewed.
-    assert_eq!(rows[0].2, "draft");
+    assert_eq!(rows[0].2, "final");
     assert!(rows[0].3.contains("exact-id"));
     assert!(
         list_review_queue(&conn, Some("pending"))
@@ -86,7 +86,7 @@ fn exact_id_not_in_catalogue_is_added_with_source_plugin() {
     let catalogue = load_from_db(&conn).unwrap();
     let added = catalogue.iter().find(|c| c.id == "QNT-01").unwrap();
     assert_eq!(added.title, "Quantum key rotation");
-    assert_eq!(added.status, "draft");
+    assert_eq!(added.status, "active");
     let sources = plugin_sources(&conn).unwrap();
     assert!(sources.contains(&(
         "QNT-01".to_string(),
@@ -96,19 +96,19 @@ fn exact_id_not_in_catalogue_is_added_with_source_plugin() {
 }
 
 #[test]
-fn strong_text_match_is_draft_related_and_never_auto_passes() {
+fn strong_text_match_is_suggested_related_and_never_auto_passes() {
     let db = Database::open_in_memory().unwrap();
     let conn = db.lock();
     // Identical normalised title to IAM-07, but no exact ID asserted.
     let control = incoming("beta-pack", "BETA-1", "MFA for privileged / remote access");
     let summary = auto_map_controls(&conn, &[control]).unwrap();
-    assert_eq!(summary.strong_draft, 1);
+    assert_eq!(summary.strong_suggested, 1);
     assert_eq!(summary.exact_mapped, 0);
     let rows = mapping_rows(&conn, "plugin:beta-pack", "BETA-1");
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].0, "IAM-07");
     assert_eq!(rows[0].1, "related", "strong guess must not inherit");
-    assert_eq!(rows[0].2, "draft");
+    assert_eq!(rows[0].2, "final");
 
     // The safety property: even if the common control passes, derivation
     // from a related mapping cannot pass the requirement.
@@ -141,7 +141,7 @@ fn weak_match_queues_for_review_with_no_mapping_row() {
     let summary = auto_map_controls(&conn, &[control]).unwrap();
     assert_eq!(summary.queued_for_review, 1);
     assert_eq!(summary.exact_mapped, 0);
-    assert_eq!(summary.strong_draft, 0);
+    assert_eq!(summary.strong_suggested, 0);
     assert_eq!(
         summary.catalogue_added, 0,
         "weak match must not add a near-duplicate"
@@ -196,7 +196,7 @@ fn unique_control_joins_catalogue_and_second_plugin_reuses_it() {
         summary.catalogue_added, 0,
         "second plugin must not duplicate"
     );
-    assert_eq!(summary.strong_draft, 1);
+    assert_eq!(summary.strong_suggested, 1);
     assert_eq!(summary.reused, 1);
     assert_eq!(load_from_db(&conn).unwrap().len(), catalogue_before);
     let rows = mapping_rows(&conn, "plugin:epsilon-plugin", "parcel-seal");
@@ -242,7 +242,7 @@ fn rerun_is_idempotent_and_rejection_is_final() {
     assert_eq!(mapping_rows(&conn, "plugin:beta-pack", "BETA-1").len(), 1);
     assert_eq!(load_from_db(&conn).unwrap().len(), catalogue_len);
 
-    // Rejecting removes the draft mapping, and a later sync does not
+    // Rejecting removes the suggested mapping, and a later sync does not
     // resurrect the suggestion.
     let queue = list_review_queue(&conn, Some("pending")).unwrap();
     resolve_review_entry(&conn, &queue[0].id, "reject", None, "admin@example.com").unwrap();

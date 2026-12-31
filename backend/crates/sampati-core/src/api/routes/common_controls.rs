@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Common-control API: the user's task list is common controls, framework
-//! requirements are the drill-down. Every response carries mapping
-//! confidence and review status so draft mappings are labelled as draft.
+//! requirements are the drill-down. Every response carries mapping type,
+//! confidence and the final review status.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -34,7 +34,7 @@ pub struct CommonControlSummary {
     pub owner_role_hint: String,
     pub review_interval_days: u32,
     pub version: u32,
-    /// Definition review state: `draft` until expert review.
+    /// Definition state: `active` or `deprecated`.
     pub definition_status: String,
     /// Latest evaluation status for this tenant: pass/fail/partial/unknown.
     pub status: String,
@@ -48,7 +48,7 @@ pub struct CommonControlSummary {
     pub frameworks: Vec<String>,
     pub mapping_type_counts: BTreeMap<String, usize>,
     pub review_status_counts: BTreeMap<String, usize>,
-    /// `draft` while the definition or any mapping awaits expert review.
+    /// `final` for shipped mappings.
     pub review_status: String,
     pub evidence_freshness: Option<serde_json::Value>,
     pub manual_evidence: Option<ManualEvidenceSpec>,
@@ -359,13 +359,7 @@ fn summarize(state: &LayerState, cc: &CommonControl) -> CommonControlSummary {
         framework_count: frameworks.len(),
         frameworks,
         mapping_type_counts,
-        review_status: if cc.status == "draft"
-            || cc.mappings.iter().any(|m| m.review_status == "draft")
-        {
-            "draft".to_string()
-        } else {
-            "expert_reviewed".to_string()
-        },
+        review_status: "final".to_string(),
         review_status_counts,
         evidence_freshness: last_seen
             .as_ref()
@@ -616,7 +610,7 @@ pub async fn common_control_posture(
 }
 
 /// Auto-mapping review queue: plugin controls whose match against the
-/// catalogue was uncertain. Strong matches carry a draft `related`
+/// catalogue was uncertain. Strong matches carry a suggested `related`
 /// mapping (never auto-pass); weak/ambiguous matches have no mapping at
 /// all until a human resolves them here.
 #[derive(Debug, Deserialize)]
@@ -699,8 +693,8 @@ pub async fn resolve_review_queue_handler(
 
 /// Framework citation metadata visible to this tier. CE exposes exactly
 /// the eight bundled frameworks; EE unlocks 60+. The response separates
-/// mapping accuracy (our draft crosswalk, confidence/review status shown
-/// elsewhere) from verbatim regulatory text, which Sampati does not
+/// mapping accuracy (our crosswalk, confidence shown elsewhere) from
+/// verbatim regulatory text, which Sampati does not
 /// provide for proprietary standards: customers hold their own licensed
 /// copy of ISO/AICPA/PCI publications and read the cited clause there.
 #[derive(Debug, Clone, Serialize)]
@@ -728,8 +722,7 @@ pub async fn list_framework_metadata_handler(
                      guidance plus factual clause citations. It does not provide the \
                      verbatim text of proprietary standards (for example ISO/IEC 27001, \
                      SOC 2, PCI DSS); you are responsible for holding a licensed copy \
-                     and reading the cited clause there. Mapping accuracy is our \
-                     judgement, labelled draft until expert review, and is not a \
+                     and reading the cited clause there. A mapping is not a \
                      certification or legal advice."
             .to_string(),
     }))

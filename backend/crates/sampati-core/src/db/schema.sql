@@ -337,7 +337,7 @@ CREATE TABLE IF NOT EXISTS common_controls (
     owner_role_hint TEXT NOT NULL DEFAULT 'admin',
     review_interval_days INTEGER NOT NULL DEFAULT 365,
     version INTEGER NOT NULL DEFAULT 1,
-    status TEXT NOT NULL DEFAULT 'draft',
+    status TEXT NOT NULL DEFAULT 'active',
     source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -354,7 +354,7 @@ CREATE TABLE IF NOT EXISTS control_mappings (
     mapping_type TEXT NOT NULL DEFAULT 'related',
     delta TEXT,
     confidence TEXT NOT NULL DEFAULT 'low',
-    review_status TEXT NOT NULL DEFAULT 'draft',
+    review_status TEXT NOT NULL DEFAULT 'final',
     source TEXT NOT NULL DEFAULT '',
     source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
     created_at TEXT NOT NULL,
@@ -388,7 +388,7 @@ CREATE INDEX IF NOT EXISTS ix_cc_findings_tenant_status ON common_control_findin
 
 -- Plugin auto-mapping review queue: incoming plugin controls whose match
 -- against the common control catalogue is uncertain. Strong text matches
--- also get a draft `related` mapping (never auto-pass); weak/ambiguous
+-- also get a suggested `related` mapping (never auto-pass); weak/ambiguous
 -- matches get no mapping at all until a human resolves the queue entry.
 CREATE TABLE IF NOT EXISTS common_control_review_queue (
     id TEXT PRIMARY KEY,

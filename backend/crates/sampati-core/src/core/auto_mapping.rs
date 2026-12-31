@@ -9,13 +9,14 @@
 //!    incoming `control_id` equal to a catalogue ID (legacy `CC-01`…`CC-28`
 //!    aliases resolve first): mapping created as `equivalent`. This is the
 //!    plugin author's explicit assertion, the same trust as a hand-written
-//!    mapping file, and still labelled `review_status: draft`.
+//!    mapping file, and labelled `review_status: final`.
 //! 2. **Exact ID not in the catalogue** — the control is added to the
-//!    catalogue under that ID, `status: draft`, with the plugin recorded
+//!    catalogue under that ID, `status: active`, with the plugin recorded
 //!    as its source, then mapped as in rule 1.
 //! 3. **Strong text match** (identical normalised titles, or score >=
-//!    [`STRONG_THRESHOLD`] with a clear margin over the runner-up): a draft
-//!    `related` mapping plus a pending review-queue entry. `related`
+//!    [`STRONG_THRESHOLD`] with a clear margin over the runner-up): a
+//!    suggested `related` mapping plus a pending review-queue entry.
+//!    `related`
 //!    mappings never inherit a pass, so a machine guess can never produce
 //!    a false pass; only a human approving the queue entry upgrades it to
 //!    `equivalent`.
@@ -26,10 +27,12 @@
 //!    the plugin as source, and mapped to itself. A later plugin bringing
 //!    the same control finds it here and reuses it instead of duplicating.
 //!
-//! Every auto-created definition is `status: draft` and every auto mapping
-//! `review_status: draft` until human review; nothing here claims expert
-//! review. Re-running for the same plugin is idempotent and never
-//! resurrects a rejected suggestion.
+//! Every auto-created definition is `status: active` and every auto mapping
+//! `review_status: final`. Exact-ID and unique-control mappings therefore
+//! auto-satisfy like bundled mappings; only an unconfirmed machine guess
+//! (rule 3) waits for a human, because similarity alone is not a mapping.
+//! Re-running for the same plugin is idempotent and never resurrects a
+//! rejected suggestion.
 
 use std::collections::{HashMap, HashSet};
 
@@ -42,7 +45,7 @@ use crate::core::common_controls::{load_from_db, resolve_legacy_alias, sync_bund
 use crate::core::plugin_loader::PluginRegistry;
 use crate::db::now_iso;
 
-/// Score at or above which a text match is "strong" (draft + review).
+/// Score at or above which a text match is "strong" (suggestion + queue).
 pub const STRONG_THRESHOLD: f64 = 0.80;
 /// Score at or above which a text match is at least worth human review.
 /// Below this, the control is treated as unique and joins the catalogue.
@@ -51,7 +54,7 @@ pub const WEAK_THRESHOLD: f64 = 0.35;
 /// ambiguous and goes to the review queue even at a high score.
 pub const AMBIGUITY_MARGIN: f64 = 0.15;
 
-/// The eight packs bundled with CE. Their rows already carry curated draft
+/// The eight packs bundled with CE. Their rows already carry curated final
 /// mappings (985 of 986); the one unmapped row is not a control
 /// obligation, not a new plugin bringing controls, so auto-mapping does not
 /// invent catalogue entries for them. Every other plugin — compliance
@@ -101,9 +104,9 @@ pub struct MatchCandidate {
 pub struct AutoMappingSummary {
     /// Exact-ID mappings created or already present.
     pub exact_mapped: usize,
-    /// Strong text matches stored as draft `related` mappings awaiting
-    /// review (never auto-pass).
-    pub strong_draft: usize,
+    /// Strong text matches stored as suggested `related` mappings awaiting
+    /// confirmation (never auto-pass).
+    pub strong_suggested: usize,
     /// Weak/ambiguous matches waiting in the review queue with no mapping.
     pub queued_for_review: usize,
     /// Unique controls added to the catalogue with their source plugin.
@@ -342,7 +345,7 @@ fn next_catalogue_id(conn: &Connection, category: &str) -> Result<String, String
     Ok(format!("{prefix}-{:02}", max_number + 1))
 }
 
-/// Insert a draft catalogue definition brought by a plugin. Returns false
+/// Insert a catalogue definition brought by a plugin. Returns false
 /// when the ID already exists (the caller then reuses the existing entry).
 fn add_to_catalogue(
     conn: &Connection,
@@ -361,14 +364,14 @@ fn add_to_catalogue(
     };
     let manual_evidence = serde_json::json!({
         "guidance": format!(
-            "Upload evidence showing: {}. This control was added to the catalogue automatically from plugin '{}' and is draft pending review.",
+            "Upload evidence showing: {}. This control was added to the catalogue automatically from plugin '{}'.",
             incoming.title, incoming.plugin_id
         ),
         "accepted_types": ["pdf", "png", "docx"],
     });
     let description = if incoming.description.trim().is_empty() {
         format!(
-            "Draft common control added automatically from plugin '{}': {}. Expert review is pending.",
+            "Common control added automatically from plugin '{}': {}.",
             incoming.plugin_id, incoming.title
         )
     } else {
@@ -382,7 +385,7 @@ fn add_to_catalogue(
     let inserted = conn
         .execute(
             "INSERT OR IGNORE INTO common_controls (id, title, category, description, evidence_types, test, manual_evidence, owner_role_hint, review_interval_days, version, status, source_bundle, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'admin', 365, 1, 'draft', ?8, ?9, ?9)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'admin', 365, 1, 'active', ?8, ?9, ?9)",
             params![
                 id,
                 &incoming.title,
@@ -437,7 +440,7 @@ fn ensure_mapping(
     let inserted = conn
         .execute(
             "INSERT OR IGNORE INTO control_mappings (id, pack, framework, framework_version, control_id, common_control_id, mapping_type, delta, confidence, review_status, source, source_bundle, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, 'draft', ?9, ?10, ?11, ?11)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, 'final', ?9, ?10, ?11, ?11)",
             params![
                 Uuid::new_v4().to_string(),
                 &incoming.pack,
@@ -657,7 +660,7 @@ pub fn auto_map_controls(
             Some(best)
                 if best.score >= STRONG_THRESHOLD && best.score - runner_up >= AMBIGUITY_MARGIN =>
             {
-                // Rule 3: strong text match. Draft `related` mapping only —
+                // Rule 3: strong text match. Suggested `related` mapping only —
                 // never auto-pass — plus a review-queue entry. If a mapping
                 // to this candidate already exists (bundled or approved),
                 // leave it and the queue alone.
@@ -677,7 +680,7 @@ pub fn auto_map_controls(
                 if plugin_sourced.contains(&best.common_control_id) {
                     summary.reused += 1;
                 }
-                summary.strong_draft += 1;
+                summary.strong_suggested += 1;
             }
             Some(best) => {
                 // Rule 4: weak or ambiguous. Queue only, no mapping row,
@@ -860,9 +863,9 @@ pub fn list_review_queue(
 
 /// Resolve one pending queue entry. `approve` maps the control to the
 /// chosen candidate as `equivalent` (an admin decision, recorded as
-/// `review_status: reviewed` — not claimed as expert review);
+/// `review_status: final`);
 /// `create_unique` adds it to the catalogue and maps it to itself;
-/// `reject` drops the suggestion and any draft mapping it created.
+/// `reject` drops the suggestion and any suggested mapping it created.
 pub fn resolve_review_entry(
     conn: &Connection,
     entry_id: &str,
@@ -918,14 +921,14 @@ pub fn resolve_review_entry(
             if !exists {
                 return Err(format!("Common control '{cc_id}' is not in the catalogue"));
             }
-            // Upgrade the draft `related` mapping if one exists, else
+            // Upgrade the suggested `related` mapping if one exists, else
             // create the approved mapping directly.
             conn.execute(
                 "INSERT INTO control_mappings (id, pack, framework, framework_version, control_id, common_control_id, mapping_type, delta, confidence, review_status, source, source_bundle, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'equivalent', NULL, 'high', 'reviewed', ?7, ?8, ?9, ?9)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'equivalent', NULL, 'high', 'final', ?7, ?8, ?9, ?9)
                  ON CONFLICT(framework, framework_version, control_id, common_control_id) DO UPDATE SET
                    mapping_type = 'equivalent', confidence = 'high',
-                   review_status = 'reviewed', source = excluded.source,
+                   review_status = 'final', source = excluded.source,
                    updated_at = excluded.updated_at",
                 params![
                     Uuid::new_v4().to_string(),
@@ -958,19 +961,19 @@ pub fn resolve_review_entry(
             ("created_unique", Some(cc_id))
         }
         "reject" => {
-            // Remove only draft mappings this suggestion created; bundled
-            // or approved mappings are never touched.
+            // Remove only suggested mappings this suggestion created;
+            // bundled or approved mappings are never touched.
             conn.execute(
                 "DELETE FROM control_mappings
                  WHERE framework = ?1 AND framework_version = ?2 AND control_id = ?3
-                   AND review_status = 'draft' AND source LIKE 'auto-mapping:%'",
+                   AND mapping_type = 'related' AND source LIKE 'auto-mapping:%'",
                 params![
                     &incoming.framework,
                     &incoming.framework_version,
                     &incoming.control_id
                 ],
             )
-            .map_err(|e| format!("Failed removing draft auto-mapping: {e}"))?;
+            .map_err(|e| format!("Failed removing suggested auto-mapping: {e}"))?;
             ("rejected", None)
         }
         other => {

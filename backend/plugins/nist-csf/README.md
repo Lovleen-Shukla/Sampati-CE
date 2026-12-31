@@ -1,6 +1,6 @@
 # NIST Cybersecurity Framework 2.0 Control Pack (Sampati)
 
-**Draft for legal/expert (lawyer/CA/auditor) review. Not legal advice, not certification/assessment advice, and not a substitute for the official framework text.**
+**Not legal advice, not certification/assessment advice, and not a substitute for the official framework text.**
 
 - Files: `manifest.yaml` (v0.3.0) + `controls/controls.yaml`
 - **Count: 106 controls (42 yaml-rule, 64 manual-evidence). Before this audit: 106.**

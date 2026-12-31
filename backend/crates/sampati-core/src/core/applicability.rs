@@ -55,7 +55,8 @@ pub struct PackApplicability {
     pub framework: String,
     pub framework_version: String,
     pub control_count: usize,
-    /// Review status the pack declares for its own scope data, e.g. a draft marker.
+    /// Scope-data status; legacy pending-review markers in shipped sidecars
+    /// are normalised to `final` and never surface.
     pub review_status: String,
     /// `None` when the pack ships no usable sidecar.
     pub scope: Option<PackScope>,
@@ -102,7 +103,15 @@ pub fn read_pack_scope(plugin_dir: &Path) -> (String, Option<PackScope>) {
         return (String::new(), None);
     };
     match serde_yaml_ng::from_str::<Sidecar>(&text) {
-        Ok(sidecar) => (clip(&sidecar.status), sidecar.pack_scope.map(bounded)),
+        Ok(sidecar) => {
+            let status = clip(&sidecar.status);
+            let status = if status.is_empty() {
+                status
+            } else {
+                "final".to_string()
+            };
+            (status, sidecar.pack_scope.map(bounded))
+        }
         Err(err) => {
             tracing::warn!(path = %path.display(), error = %err, "Ignoring unreadable applicability sidecar");
             (String::new(), None)

@@ -136,7 +136,9 @@
     },
     "review_status": {
       "enum": [
+        "final",
         "draft",
+        "reviewed",
         "expert_reviewed"
       ]
     },

@@ -33,7 +33,7 @@ Eight Community Edition compliance packs ship pre-installed and are discovered o
 | Essential Eight | ASD Essential Eight |
 | IT SPDI | India's IT (SPDI) Rules |
 
-Controls are mapped to official sources and are being strengthened through independent expert review. Sampati helps you organise controls, evidence and evaluations — it is not legal advice, an audit, or a certification, and it does not by itself make an organisation compliant. Always confirm obligations against the official source text and qualified legal/compliance advice.
+Controls are mapped to official sources. Sampati helps you organise controls, evidence and evaluations — it is not legal advice, an audit, or a certification, and it does not by itself make an organisation compliant. Always confirm obligations against the official source text and qualified legal/compliance advice.
 
 ## Screenshots
 

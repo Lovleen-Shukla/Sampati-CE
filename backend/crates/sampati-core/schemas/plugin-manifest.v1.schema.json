@@ -370,7 +370,7 @@
       "uniqueItems": true
     },
     "provides_controls": {
-      "description": "The plugin's declared control list. Auto-mapping matches each entry against the common control catalogue: exact IDs map directly, strong text matches become draft mappings awaiting human review (never auto-pass), weak matches wait in the review queue, unique controls are added to the catalogue with this plugin as source. Optional.",
+      "description": "The plugin's declared control list. Auto-mapping matches each entry against the common control catalogue: exact IDs map directly, strong text matches become suggested mappings awaiting human confirmation (never auto-pass), weak matches wait in the review queue, unique controls are added to the catalogue with this plugin as source. Optional.",
       "items": {
         "$ref": "#/$defs/DeclaredPluginControl"
       },

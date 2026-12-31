@@ -31,7 +31,7 @@ const EIGHT_PACKS: [&str; 8] = [
 ];
 
 #[test]
-fn bundled_library_covers_the_eight_packs_with_draft_mappings() {
+fn bundled_library_covers_the_eight_packs_with_final_mappings() {
     let controls = builtin_common_controls();
     validate(&controls).unwrap();
     // Every shipped definition carries at least one mapped CE requirement
@@ -52,12 +52,16 @@ fn bundled_library_covers_the_eight_packs_with_draft_mappings() {
 
     let mut by_type: BTreeMap<&str, usize> = BTreeMap::new();
     for control in &controls {
-        assert_eq!(control.status, "draft", "{}", control.id);
+        assert_eq!(control.status, "active", "{}", control.id);
+        assert!(
+            !control.description.contains("Expert review is pending"),
+            "{}",
+            control.id
+        );
         assert!(!control.test_rule.is_empty(), "{}", control.id);
         for mapping in &control.mappings {
             *by_type.entry(mapping.mapping_type.as_str()).or_insert(0) += 1;
-            // Draft honesty: nothing claims expert review yet.
-            assert_eq!(mapping.review_status, "draft");
+            assert_eq!(mapping.review_status, "final");
             assert!(matches!(
                 mapping.confidence.as_str(),
                 "high" | "medium" | "low"
@@ -109,7 +113,7 @@ fn legacy_aliases_resolve_and_bundle_validates_against_schemas() {
         "common_control_id": "IAM-07",
         "mapping_type": "superset",
         "confidence": "high",
-        "review_status": "draft"
+        "review_status": "final"
     });
     assert!(validate_control_mapping(&bad).is_err());
 }
@@ -439,7 +443,7 @@ async fn one_common_control_upload_passes_multiple_frameworks() {
         );
         assert_eq!(
             details["derived_from_common_controls"][0]["review_status"],
-            "draft"
+            "final"
         );
     }
 
@@ -549,11 +553,11 @@ async fn common_control_api_list_detail_posture_and_overview() {
         .iter()
         .find(|c| c["id"] == "PRI-02")
         .unwrap();
-    assert_eq!(pri02["definition_status"], "draft");
+    assert_eq!(pri02["definition_status"], "active");
     assert_eq!(pri02["status"], "unknown");
     assert_eq!(pri02["mapped_control_count"], 10);
     assert_eq!(pri02["covers_count"], 10);
-    assert_eq!(pri02["review_status"], "draft");
+    assert_eq!(pri02["review_status"], "final");
     assert_eq!(pri02["mapped_controls"].as_array().unwrap().len(), 10);
 
     let detail = app
@@ -575,7 +579,7 @@ async fn common_control_api_list_detail_posture_and_overview() {
             .as_array()
             .unwrap()
             .iter()
-            .all(|m| m["review_status"] == "draft" && m["title"].is_string())
+            .all(|m| m["review_status"] == "final" && m["title"].is_string())
     );
 
     // Legacy ids resolve to the current definition.

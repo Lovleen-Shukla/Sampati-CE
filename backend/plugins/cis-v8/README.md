@@ -1,6 +1,6 @@
 # CIS Controls v8.1 Control Pack (IG1+IG2+IG3) (Sampati)
 
-**Draft for legal/expert (lawyer/CA/auditor) review. Not legal advice, not certification/assessment advice, and not a substitute for the official framework text.**
+**Not legal advice, not certification/assessment advice, and not a substitute for the official framework text.**
 
 - Files: `manifest.yaml` (v0.3.0) + `controls/controls.yaml`
 - **Count: 153 controls (116 yaml-rule, 37 manual-evidence). Before this audit: 153.**

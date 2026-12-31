@@ -67,8 +67,8 @@ requires_evidence_types:
     }
 }
 
-const SCOPED_SIDECAR: &str = r#"schema_version: applicability-sidecar/1.0.0-draft
-status: draft_needs_legal_review
+const SCOPED_SIDECAR: &str = r#"schema_version: applicability-sidecar/1.0.0
+status: final
 pack: unit-scoped
 pack_scope:
   basis: law
@@ -98,7 +98,7 @@ fn sidecar_is_optional_and_bad_files_are_ignored() {
 
     std::fs::write(temp.path().join("applicability.yaml"), SCOPED_SIDECAR).unwrap();
     let (status, scope) = read_pack_scope(temp.path());
-    assert_eq!(status, "draft_needs_legal_review");
+    assert_eq!(status, "final");
     let scope = scope.unwrap();
     assert_eq!(scope.basis, "law");
     assert_eq!(scope.jurisdictions, vec!["XX"]);
@@ -223,7 +223,7 @@ async fn endpoint_lists_every_pack_with_or_without_scope_and_requires_auth() {
     assert_eq!(packs[0]["review_status"], "");
 
     assert_eq!(packs[1]["framework"], "SCOPED");
-    assert_eq!(packs[1]["review_status"], "draft_needs_legal_review");
+    assert_eq!(packs[1]["review_status"], "final");
     assert_eq!(packs[1]["scope"]["basis"], "law");
     assert_eq!(packs[1]["scope"]["jurisdictions"], json!(["XX"]));
     assert_eq!(packs[1]["scope"]["exclusions"], json!(["household_use"]));

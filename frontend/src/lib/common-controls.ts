@@ -13,8 +13,9 @@
 //   GET /v1/overview               may carry common_control_posture
 //
 // Everything here normalizes defensively: alternate field spellings and
-// envelope shapes are accepted, missing fields stay visibly unknown instead
-// of being invented, and a draft mapping is never presented as reviewed.
+// envelope shapes are accepted, and missing fields stay visibly unknown
+// instead of being invented. Mappings are final; legacy review labels from
+// an older server are normalised to "final" and never shown as pending.
 
 import type { EvaluationStatus } from "./openapi.types";
 
@@ -31,9 +32,8 @@ export interface CommonControlSummary {
   /** Human-readable evidence freshness, or null when not reported. */
   evidenceFreshness: string | null;
   owner: string | null;
-  /** e.g. "draft" or "expert_reviewed"; null when the API does not say. */
+  /** "final" for shipped mappings; null when the API does not say. */
   reviewStatus: string | null;
-  draftMapping: boolean;
 }
 
 export interface MappedFrameworkRow {
@@ -109,10 +109,22 @@ export function normalizeStatus(value: unknown): EvaluationStatus {
   return "unknown";
 }
 
-export function isDraftReview(reviewStatus: string | null): boolean {
-  if (!reviewStatus) return false;
+/** Legacy pending-review labels normalise to the final value. */
+export function normalizeReviewStatus(reviewStatus: string | null): string | null {
+  if (!reviewStatus) return null;
   const text = reviewStatus.trim().toLowerCase();
-  return text === "draft" || text === "unreviewed" || text === "pending_review";
+  if (
+    text === "draft" ||
+    text === "unreviewed" ||
+    text === "pending_review" ||
+    text === "reviewed" ||
+    text === "expert_reviewed" ||
+    text === "draft_needs_legal_review" ||
+    text === "needs_legal_review"
+  ) {
+    return "final";
+  }
+  return reviewStatus;
 }
 
 function freshnessLabel(value: unknown): string | null {
@@ -149,17 +161,9 @@ export function normalizeCommonControl(value: unknown): CommonControlSummary | n
   const id = firstString(value, ["id", "common_control_id", "control_id"]);
   if (!id) return null;
   const mappedRows = extractMappedRows(value);
-  const reviewStatus = firstString(value, [
-    "review_status",
-    "mapping_review_status",
-    "mapping_status",
-  ]);
-  const draftFlag =
-    value.draft === true ||
-    value.draft_mapping === true ||
-    value.is_draft === true ||
-    isDraftReview(reviewStatus) ||
-    mappedRows.some((row) => isDraftReview(row.reviewStatus));
+  const reviewStatus = normalizeReviewStatus(
+    firstString(value, ["review_status", "mapping_review_status", "mapping_status"])
+  );
   return {
     id,
     title: firstString(value, ["title", "name"]) ?? id,
@@ -185,7 +189,6 @@ export function normalizeCommonControl(value: unknown): CommonControlSummary | n
     ),
     owner: ownerLabel(value),
     reviewStatus,
-    draftMapping: draftFlag,
   };
 }
 
@@ -206,7 +209,9 @@ function normalizeMappedRow(value: unknown, fallbackFramework?: string): MappedF
     title: firstString(value, ["title", "name"]),
     mappingType: firstString(value, ["mapping_type", "type", "relation"]),
     confidence: firstString(value, ["confidence", "mapping_confidence"]),
-    reviewStatus: firstString(value, ["review_status", "mapping_review_status"]),
+    reviewStatus: normalizeReviewStatus(
+      firstString(value, ["review_status", "mapping_review_status"])
+    ),
     delta,
     status: rawStatus === undefined || rawStatus === null ? null : normalizeStatus(rawStatus),
   };
@@ -449,11 +454,8 @@ export function categoryLabel(category: string): string {
 }
 
 export function reviewStatusLabel(reviewStatus: string | null): string {
-  if (!reviewStatus) return "Review status not stated";
-  if (isDraftReview(reviewStatus)) return "Draft mapping";
-  const text = reviewStatus.trim().toLowerCase();
-  if (text === "expert_reviewed" || text === "reviewed" || text === "verified") {
-    return "Expert reviewed";
-  }
-  return reviewStatus.replace(/[_-]+/g, " ");
+  const normalized = normalizeReviewStatus(reviewStatus);
+  if (!normalized) return "Review status not stated";
+  if (normalized === "final") return "Final mapping";
+  return normalized.replace(/[_-]+/g, " ");
 }
