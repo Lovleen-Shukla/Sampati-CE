@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Lock } from "lucide-react";
+import { t } from "@/i18n";
 import type { ConfigField, PluginManifest } from "@/lib/openapi.types";
 
 interface SchemaConfigFormProps {
@@ -69,14 +70,14 @@ export function SchemaConfigForm({
         }
         const str = String(raw ?? "");
         if (f.required && !str) {
-          setError(`Field "${f.label}" is required.`);
+          setError(t("schemaConfig.requiredField").replace("{label}", () => String(f.label)));
           return;
         }
         if (str) secrets[f.name] = str;
       } else if (f.type === "integer") {
         if (raw === "" || raw === undefined || raw === null) {
           if (f.required) {
-            setError(`Field "${f.label}" is required.`);
+            setError(t("schemaConfig.requiredField").replace("{label}", () => String(f.label)));
             return;
           }
         } else {
@@ -87,7 +88,7 @@ export function SchemaConfigForm({
       } else {
         const str = String(raw ?? "");
         if (f.required && !str.trim()) {
-          setError(`Field "${f.label}" is required.`);
+          setError(t("schemaConfig.requiredField").replace("{label}", () => String(f.label)));
           return;
         }
         if (str !== "") config[f.name] = str;
@@ -102,7 +103,7 @@ export function SchemaConfigForm({
         schedule_cron: scheduleCron.trim() || null,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save connection");
+      setError(err instanceof Error ? err.message : t("schemaConfig.saveFailed"));
     }
   };
 
@@ -110,7 +111,7 @@ export function SchemaConfigForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label htmlFor="display_name" className="block text-xs font-bold uppercase tracking-wide text-navy-800">
-          Connection name
+          {t("schemaConfig.connectionName")}
         </label>
         <input
           id="display_name"
@@ -169,7 +170,7 @@ export function SchemaConfigForm({
               onChange={(e) => handleFieldChange(field, e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-navy-900"
             >
-              <option value="">Select...</option>
+              <option value="">{t("schemaConfig.selectPlaceholder")}</option>
               {field.options.map((opt) => (
                 <option key={opt} value={opt}>
                   {opt}
@@ -190,7 +191,7 @@ export function SchemaConfigForm({
                 onChange={(e) => handleFieldChange(field, e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300 text-navy-600"
               />
-              <span id={enableId}>Enable</span>
+              <span id={enableId}>{t("plugins.enable")}</span>
             </label>
           ) : field.type === "textarea" ? (
             <textarea
@@ -219,7 +220,7 @@ export function SchemaConfigForm({
               aria-describedby={descId}
               min={field.min_value ?? undefined}
               max={field.max_value ?? undefined}
-              placeholder={field.placeholder ?? (field.secret ? "Stored encrypted at rest (AES-256-GCM)" : "")}
+              placeholder={field.placeholder ?? (field.secret ? t("schemaConfig.encryptedPlaceholder") : "")}
               value={String(values[field.name] ?? "")}
               onChange={(e) => handleFieldChange(field, e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 focus:bg-white"
@@ -231,25 +232,25 @@ export function SchemaConfigForm({
 
       <div>
         <label htmlFor="schedule_cron" className="block text-xs font-bold uppercase tracking-wide text-navy-800">
-          Scheduled collection cadence (UTC)
+          {t("schemaConfig.scheduleLabel")}
         </label>
         <input
           id="schedule_cron"
           type="text"
-          placeholder="0 */6 * * * (leave blank to disable scheduled collection)"
+          placeholder={t("schemaConfig.schedulePlaceholder")}
           value={scheduleCron}
           onChange={(e) => setScheduleCron(e.target.value)}
           className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 font-mono text-xs text-navy-900 focus:border-navy-500 focus:bg-white"
         />
         <p className="mt-1 text-[11px] text-slate-500">
-          When non-empty, the background worker collects every 6 hours at 00:00, 06:00, 12:00, and 18:00 UTC. Leave blank to disable scheduled runs.
+          {t("schemaConfig.scheduleHint")}
         </p>
       </div>
 
       {manifest.permissions.length > 0 && (
         <div className="rounded-xl border border-navy-200/80 bg-navy-50/70 p-3.5">
           <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
-            Declared read-only permissions
+            {t("schemaConfig.permissionsHeading")}
           </div>
           <ul className="mt-2 space-y-1.5 text-xs text-navy-900">
             {manifest.permissions.map((perm) => (
@@ -280,14 +281,14 @@ export function SchemaConfigForm({
           onClick={onCancel}
           className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
         >
-          Cancel
+          {t("settings.cancel")}
         </button>
         <button
           type="submit"
           disabled={submitting}
           className="rounded-xl bg-navy-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-700 disabled:opacity-60"
         >
-          {submitting ? "Saving..." : mode === "edit" ? "Update configuration" : "Save connection"}
+          {submitting ? t("schemaConfig.saving") : mode === "edit" ? t("schemaConfig.update") : t("schemaConfig.save")}
         </button>
       </div>
     </form>

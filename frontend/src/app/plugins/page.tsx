@@ -162,7 +162,7 @@ function PluginsPageInner() {
       setInstances(inst);
       setJobs(jobRows);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load plugins");
+      setError(err instanceof Error ? err.message : t("plugins.loadFailed"));
     }
   };
 
@@ -176,7 +176,7 @@ function PluginsPageInner() {
         generated_at: null,
         security_policy: null,
         plugins: [],
-        fetch_error: err instanceof Error ? err.message : "Failed reaching Marketplace index",
+        fetch_error: err instanceof Error ? err.message : t("plugins.marketplaceLoadFailed"),
       });
     } finally {
       setMktLoading(false);
@@ -222,16 +222,20 @@ function PluginsPageInner() {
       await load();
       const shortSha = res.installed.commit_sha ? res.installed.commit_sha.slice(0, 7) : "";
       setMessage(
-        `${
-          warning.isReviewed
-            ? "Installed reviewed (unsigned) plugin"
-            : "Installed unreviewed (unsigned) community plugin"
-        } '${res.installed.name}' v${res.installed.version}${
-          shortSha ? ` (@${shortSha})` : ""
-        } persistently.`
+        t("plugins.marketplaceInstalledNotice").replace(/\{(reviewLabel|name|version|commit)\}/g, (_, name: string) => {
+          const values: Record<string, string> = {
+            reviewLabel: String(warning.isReviewed
+            ? t("plugins.installedReviewedPrefix")
+            : t("plugins.installedUnreviewedPrefix")),
+            name: String(res.installed.name),
+            version: String(res.installed.version),
+            commit: String(shortSha ? ` (@${shortSha})` : ""),
+          };
+          return values[name];
+        })
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Marketplace installation failed");
+      setError(err instanceof Error ? err.message : t("plugins.marketplaceInstallFailed"));
     } finally {
       setBusyId(null);
     }
@@ -241,7 +245,7 @@ function PluginsPageInner() {
     e.preventDefault();
     if (!archiveFile) return;
     if (!archiveTrustAck) {
-      setError("Acknowledge same-OS-privileges risk before installing.");
+      setError(t("plugins.archiveTrustRequired"));
       return;
     }
     setBusyId("install");
@@ -255,10 +259,17 @@ function PluginsPageInner() {
       setInstallOpen(false);
       await load();
       setMessage(
-        `Installed ${res.installed.plugin_type} plugin '${res.installed.name}' (${res.installed.plugin_id}) persistently to disk.`
+        t("plugins.archiveInstalledNotice").replace(/\{(type|name|id)\}/g, (_, name: string) => {
+          const values: Record<string, string> = {
+            type: String(res.installed.plugin_type),
+            name: String(res.installed.name),
+            id: String(res.installed.plugin_id),
+          };
+          return values[name];
+        })
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Plugin archive installation failed");
+      setError(err instanceof Error ? err.message : t("plugins.archiveInstallFailed"));
     } finally {
       setBusyId(null);
     }
@@ -267,7 +278,7 @@ function PluginsPageInner() {
   const handleInstallYaml = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!yamlTrustAck) {
-      setError("Acknowledge pack trust and review notice before installing.");
+      setError(t("plugins.yamlTrustRequired"));
       return;
     }
     setBusyId("install");
@@ -284,10 +295,16 @@ function PluginsPageInner() {
       setInstallOpen(false);
       await load();
       setMessage(
-        `Installed compliance pack '${res.installed.name}' with ${res.installed.control_count} control(s) persistently.`
+        t("plugins.yamlInstalledNotice").replace(/\{(name|count)\}/g, (_, name: string) => {
+          const values: Record<string, string> = {
+            name: String(res.installed.name),
+            count: String(res.installed.control_count),
+          };
+          return values[name];
+        })
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "YAML compliance pack installation failed");
+      setError(err instanceof Error ? err.message : t("plugins.yamlInstallFailed"));
     } finally {
       setBusyId(null);
     }
@@ -302,11 +319,23 @@ function PluginsPageInner() {
       await load();
       setMessage(
         nextEnabled
-          ? `Enabled '${p.name}' (${res.synced_controls} active controls synced).`
-          : `Disabled '${p.name}' persistently across restarts (${res.pruned_controls} controls paused).`
+          ? t("plugins.enabledNotice").replace(/\{(name|count)\}/g, (_, name: string) => {
+            const values: Record<string, string> = {
+              name: String(p.name),
+              count: String(res.synced_controls),
+            };
+            return values[name];
+          })
+          : t("plugins.disabledNotice").replace(/\{(name|count)\}/g, (_, name: string) => {
+            const values: Record<string, string> = {
+              name: String(p.name),
+              count: String(res.pruned_controls),
+            };
+            return values[name];
+          })
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed updating plugin state");
+      setError(err instanceof Error ? err.message : t("plugins.updateStateFailed"));
     } finally {
       setBusyId(null);
     }
@@ -323,10 +352,17 @@ function PluginsPageInner() {
       setUninstalling(null);
       await load();
       setMessage(
-        `Removed '${target.name}' (${res.uninstalled}) permanently from disk (${res.pruned_controls} controls pruned; immutable evidence preserved).`
+        t("plugins.removedNotice").replace(/\{(name|count|pruned)\}/g, (_, name: string) => {
+          const values: Record<string, string> = {
+            name: String(target.name),
+            count: String(res.uninstalled),
+            pruned: String(res.pruned_controls),
+          };
+          return values[name];
+        })
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed uninstalling plugin");
+      setError(err instanceof Error ? err.message : t("plugins.uninstallFailed"));
     } finally {
       setBusyId(null);
     }
@@ -345,7 +381,7 @@ function PluginsPageInner() {
         ...payload,
       });
       setConnecting(null);
-      setMessage(`Connected ${connecting.name}. Secrets encrypted with AES-256-GCM at rest.`);
+      setMessage(t("plugins.connectedNotice").replace("{name}", () => String(connecting.name)));
       await load();
     } finally {
       setBusyId(null);
@@ -359,13 +395,13 @@ function PluginsPageInner() {
     try {
       const res = await api.testPluginInstance(id);
       if (res.ok) {
-        setMessage(`Health check OK: ${res.message}`);
+        setMessage(t("plugins.healthOkNotice").replace("{message}", () => String(res.message)));
       } else {
-        setError(`Health check FAILED: ${res.message}`);
+        setError(t("plugins.healthFailedNotice").replace("{message}", () => String(res.message)));
       }
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Health test failed");
+      setError(err instanceof Error ? err.message : t("plugins.healthTestFailed"));
     } finally {
       setBusyId(null);
     }
@@ -378,15 +414,15 @@ function PluginsPageInner() {
     try {
       const res = await api.collectPluginInstance(id, mode);
       if (res.status === "failed") {
-        setError("Collection failed. Inspect job details below.");
+        setError(t("plugins.collectionJobFailed"));
       } else if (mode === "queue") {
-        setMessage(`Queued background collection job ${res.job_run_id.slice(0, 8)}...`);
+        setMessage(t("plugins.jobQueuedNotice").replace("{id}", () => String(res.job_run_id.slice(0, 8))));
       } else {
-        setMessage(`Collection ${res.status}. Findings updated deterministically.`);
+        setMessage(t("plugins.collectionNotice").replace("{status}", () => String(res.status)));
       }
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Collection failed");
+      setError(err instanceof Error ? err.message : t("plugins.collectionFailed"));
     } finally {
       setBusyId(null);
     }
@@ -407,7 +443,7 @@ function PluginsPageInner() {
         schedule_cron: payload.schedule_cron ?? null,
       });
       setEditingInstance(null);
-      setMessage(`Updated configuration for ${payload.display_name}.`);
+      setMessage(t("plugins.configurationUpdatedNotice").replace("{name}", () => String(payload.display_name)));
       await load();
     } finally {
       setBusyId(null);
@@ -419,10 +455,16 @@ function PluginsPageInner() {
     setError(null);
     try {
       await api.updatePluginInstance(inst.id, { enabled: !inst.enabled });
-      setMessage(`${inst.display_name} ${inst.enabled ? "disabled" : "enabled"}.`);
+      setMessage(t("plugins.connectionStateNotice").replace(/\{(name|state)\}/g, (_, name: string) => {
+        const values: Record<string, string> = {
+          name: String(inst.display_name),
+          state: String(inst.enabled ? t("plugins.disabledWord") : t("plugins.enabledWord")),
+        };
+        return values[name];
+      }));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to toggle plugin");
+      setError(err instanceof Error ? err.message : t("plugins.toggleFailed"));
     } finally {
       setBusyId(null);
     }
@@ -435,12 +477,18 @@ function PluginsPageInner() {
     setError(null);
     try {
       await api.rotatePluginSecret(rotating.id, rotateField, rotateValue);
-      setMessage(`Rotated secret '${rotateField}' for ${rotating.display_name}.`);
+      setMessage(t("plugins.secretRotatedNotice").replace(/\{(field|name)\}/g, (_, name: string) => {
+        const values: Record<string, string> = {
+          field: String(rotateField),
+          name: String(rotating.display_name),
+        };
+        return values[name];
+      }));
       setRotating(null);
       setRotateValue("");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Secret rotation failed");
+      setError(err instanceof Error ? err.message : t("plugins.secretRotationFailed"));
     } finally {
       setBusyId(null);
     }
@@ -453,11 +501,17 @@ function PluginsPageInner() {
     try {
       const res = await api.syncPlugins();
       setMessage(
-        `Reconciled plugins: ${res.synced_controls} active controls synced, ${res.pruned_controls} stale controls pruned.`
+        t("plugins.reconciledNotice").replace(/\{(active|pruned)\}/g, (_, name: string) => {
+          const values: Record<string, string> = {
+            active: String(res.synced_controls),
+            pruned: String(res.pruned_controls),
+          };
+          return values[name];
+        })
       );
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Plugin sync failed");
+      setError(err instanceof Error ? err.message : t("plugins.syncFailed"));
     } finally {
       setBusyId(null);
     }
@@ -468,10 +522,10 @@ function PluginsPageInner() {
     setError(null);
     try {
       await api.deletePluginInstance(id);
-      setMessage("Plugin connection removed (immutable evidence history preserved).");
+      setMessage(t("plugins.connectionRemoved"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed");
+      setError(err instanceof Error ? err.message : t("plugins.deleteFailed"));
     } finally {
       setBusyId(null);
     }
@@ -550,7 +604,7 @@ function PluginsPageInner() {
                 className={`h-3.5 w-3.5 ${busyId === "sync" ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
-              Sync &amp; prune plugins
+              {t("plugins.syncAndPrune")}
             </button>
             <button
               type="button"
@@ -564,14 +618,14 @@ function PluginsPageInner() {
               className="inline-flex items-center gap-2 rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-navy-700"
             >
               <Plus className="h-4 w-4 text-saffron-300" aria-hidden="true" />
-              Install Plugin
+              {t("plugins.installPlugin")}
             </button>
           </div>
         )}
       </div>
 
-      <div className="mt-6 flex gap-2" role="tablist" aria-label="Plugin type">
-        {([["platform", "Platform Plugins", "Connect systems and collect evidence"], ["compliance", "Compliance Controls", "Framework control packs"]] as const).map(([id, label, hint]) => (
+      <div className="mt-6 flex gap-2" role="tablist" aria-label={t("plugins.typeLabel")}>
+        {([["platform", t("plugins.platformTab"), t("plugins.platformTabHint")], ["compliance", t("plugins.complianceTab"), t("plugins.complianceTabHint")]] as const).map(([id, label, hint]) => (
           <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => setActiveTab(id)} className={`rounded-2xl border px-4 py-3 text-left transition ${activeTab === id ? "border-navy-600 bg-navy-600 text-white" : "border-slate-200 bg-white text-navy-900 hover:border-navy-200"}`}>
             <span className="block text-sm font-bold">{label}</span>
             <span className={`block text-xs ${activeTab === id ? "text-navy-100" : "text-slate-500"}`}>{hint}</span>
@@ -584,8 +638,8 @@ function PluginsPageInner() {
           role="alert"
           className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
         >
-          <strong>Plugin load errors:</strong>{" "}
-          {loadErrors.map((le) => `${le.plugin || le.name || "unknown"}: ${le.error}`).join(" | ")}
+          <strong>{t("plugins.loadErrorsLabel")}</strong>{" "}
+          {loadErrors.map((le) => `${le.plugin || le.name || t("plugins.unknownPlugin")}: ${le.error}`).join(" | ")}
         </div>
       )}
 
@@ -596,11 +650,11 @@ function PluginsPageInner() {
         >
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
           <div>
-            <strong>Security Advisory — Revoked Plugin Installed:</strong>{" "}
+            <strong>{t("plugins.revokedAdvisoryTitle")}</strong>{" "}
             {revokedInstalled
               .map((r) => `${r.name} (${r.plugin_id} v${r.version})`)
               .join(", ")}{" "}
-            has been revoked in the Marketplace index. Disable or remove it immediately below.
+            {t("plugins.revokedAdvisoryBody")}
           </div>
         </div>
       )}
@@ -637,7 +691,7 @@ function PluginsPageInner() {
           <div className="mt-3 flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-card">
             <PlugZap className="h-8 w-8 text-slate-400" aria-hidden="true" />
             <p className="mt-2 max-w-md text-sm text-slate-600">
-              No platform plugin connections configured yet. Install and connect a platform plugin below to start collecting evidence.
+              {t("plugins.noConnections")}
             </p>
           </div>
         ) : (
@@ -655,7 +709,7 @@ function PluginsPageInner() {
                       <span>{inst.display_name}</span>
                       {!inst.enabled && (
                         <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">
-                          Paused
+                          {t("plugins.paused")}
                         </span>
                       )}
                     </h3>
@@ -697,17 +751,17 @@ function PluginsPageInner() {
                 <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                   <span className="inline-flex items-center gap-1">
                     <Lock className="h-3 w-3 text-emerald-600" aria-hidden="true" />
-                    Secrets encrypted:{" "}
+                    {t("plugins.encryptedSecretsLabel")}{" "}
                     <strong className="font-mono text-navy-700">
-                      {inst.configured_secret_fields.join(", ") || "none"}
+                      {inst.configured_secret_fields.join(", ") || t("plugins.noSecrets")}
                     </strong>
                   </span>
                   <span>·</span>
                   <span className="tabular-nums">
-                    Last collected:{" "}
+                    {t("plugins.lastCollectedLabel")}{" "}
                     {inst.last_collected_at
                       ? formatDateTime(currentLocale(), inst.last_collected_at)
-                      : "never"}
+                      : t("plugins.neverCollected")}
                   </span>
                 </div>
 
@@ -735,12 +789,12 @@ function PluginsPageInner() {
                       type="button"
                       disabled={busyId === inst.id}
                       onClick={() => handleCollect(inst.id, "queue")}
-                      aria-label={`Queue background collection job for ${inst.display_name}`}
-                      title="Enqueue asynchronous background worker job"
+                      aria-label={t("plugins.queueJobLabel").replace("{name}", () => String(inst.display_name))}
+                      title={t("plugins.queueJobHint")}
                       className="inline-flex items-center gap-1 rounded-xl border border-navy-200 bg-navy-50 px-2.5 py-1.5 text-xs font-semibold text-navy-700 transition hover:bg-navy-100 disabled:opacity-60"
                     >
                       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                      Queue
+                      {t("plugins.queue")}
                     </button>
                     {hasRole("admin") && (
                       <>
@@ -752,7 +806,7 @@ function PluginsPageInner() {
                             className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-navy-800 transition hover:bg-slate-50"
                           >
                             <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Configure
+                            {t("plugins.configure")}
                           </button>
                         )}
                         {inst.configured_secret_fields.length > 0 && (
@@ -773,7 +827,7 @@ function PluginsPageInner() {
                           type="button"
                           disabled={busyId === inst.id}
                           onClick={() => handleToggleEnabled(inst)}
-                          aria-label={inst.enabled ? `Pause ${inst.display_name}` : `Resume ${inst.display_name}`}
+                          aria-label={inst.enabled ? t("plugins.pauseLabel").replace("{name}", () => String(inst.display_name)) : t("plugins.resumeLabel").replace("{name}", () => String(inst.display_name))}
                           className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
                           <Power className="h-3.5 w-3.5" aria-hidden="true" />
@@ -782,7 +836,7 @@ function PluginsPageInner() {
                           type="button"
                           disabled={busyId === inst.id}
                           onClick={() => handleDelete(inst.id)}
-                          aria-label={`Delete ${inst.display_name}`}
+                          aria-label={t("plugins.deleteLabel").replace("{name}", () => String(inst.display_name))}
                           className="ml-auto inline-flex items-center gap-1 rounded-xl border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -814,9 +868,9 @@ function PluginsPageInner() {
           <div className="mt-3 flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600 shadow-card">
             <Archive className="h-8 w-8 text-slate-400" aria-hidden="true" />
             <p className="mt-2 max-w-md">
-              No {catalogFilter} plugins installed yet. Use{" "}
-              <strong>Install Plugin</strong> to upload a <code className="font-mono">.tar.gz</code>/
-              <code className="font-mono">.zip</code> package or declarative YAML compliance pack — installed plugins persist across restarts until manually removed.
+              {t("plugins.catalogEmptyPrefix")} {t(`plugins.marketplaceFilter.${catalogFilter}`)} {t("plugins.catalogEmptyAfterType")}{" "}
+              <strong>{t("plugins.installPlugin")}</strong> {t("plugins.catalogEmptyUploadPrefix")} <code className="font-mono">.tar.gz</code>/
+              <code className="font-mono">.zip</code> {t("plugins.catalogEmptyUploadSuffix")}
             </p>
             {hasRole("admin") && (
               <button
@@ -825,7 +879,7 @@ function PluginsPageInner() {
                 className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-700"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Install Plugin
+                {t("plugins.installPlugin")}
               </button>
             )}
           </div>
@@ -859,7 +913,7 @@ function PluginsPageInner() {
                             : "bg-slate-100 text-slate-600"
                         }`}
                       >
-                        {isEnabled ? "Active" : "Disabled"}
+                        {isEnabled ? t("plugins.active") : t("settings.webhookDisabled")}
                       </span>
                     </div>
                   </div>
@@ -869,10 +923,15 @@ function PluginsPageInner() {
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 font-mono text-[11px] text-slate-600">
                     <span className="min-w-0 break-words leading-relaxed">
                       {p.plugin_type === "platform"
-                        ? `Emits: ${p.provides_evidence_types.join(", ")}`
-                        : `Framework: ${p.framework} v${p.framework_version}${
-                            meta ? ` (${meta.control_count} controls)` : ""
-                          }`}
+                        ? t("plugins.emitsLabel").replace("{types}", () => String(p.provides_evidence_types.join(", ")))
+                        : t("plugins.frameworkLabel").replace(/\{(framework|version|controls)\}/g, (_, name: string) => {
+                          const values: Record<string, string> = {
+                            framework: String(p.framework),
+                            version: String(p.framework_version),
+                            controls: String(meta ? t("plugins.frameworkControlCount").replace("{count}", () => String(meta.control_count)) : ""),
+                          };
+                          return values[name];
+                        })}
                     </span>
                     {meta && (() => {
                         const isMkt =
@@ -900,27 +959,27 @@ function PluginsPageInner() {
                             installedReviewed === true ? (
                               <>
                                 <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                                Marketplace Reviewed
+                                {t("plugins.sourceReviewed")}
                                 {meta.commit_sha ? ` @${meta.commit_sha.slice(0, 7)}` : ""}
                               </>
                             ) : installedReviewed === false ? (
                               <>
                                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                                Marketplace Unreviewed
+                                {t("plugins.sourceUnreviewed")}
                                 {meta.commit_sha ? ` @${meta.commit_sha.slice(0, 7)}` : ""}
                               </>
                             ) : (
                               <>
-                                Marketplace
+                                {t("plugins.sourceMarketplace")}
                                 {meta.commit_sha ? ` @${meta.commit_sha.slice(0, 7)}` : ""}
                               </>
                             )
                           ) : meta.source === "ui_archive" ? (
-                            "UI Archive"
+                            t("plugins.sourceArchive")
                           ) : meta.source === "ui_yaml" ? (
-                            "YAML Pack"
+                            t("plugins.sourceYaml")
                           ) : (
-                            "Disk"
+                            t("plugins.sourceDisk")
                           )}
                         </span>
                         );
@@ -932,11 +991,11 @@ function PluginsPageInner() {
                     hasRole("admin") && (
                       <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-saffron-200 bg-saffron-50 px-3 py-2 text-xs text-saffron-700">
                         <span>
-                          Re-verified Marketplace release{" "}
+                          {t("plugins.reverifiedRelease")}{" "}
                           <strong className="font-mono">
                             v{mktById[p.id].latest_verified_version}
                           </strong>{" "}
-                          available
+                          {t("plugins.releaseAvailable")}
                         </span>
                         <button
                           type="button"
@@ -945,8 +1004,8 @@ function PluginsPageInner() {
                           className="rounded-lg bg-navy-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-navy-700"
                         >
                           {busyId === `mkt:${p.id}`
-                            ? "Verifying..."
-                            : `Update to v${mktById[p.id].latest_verified_version}`}
+                            ? t("plugins.verifying")
+                            : t("plugins.updateVersionLabel").replace("{version}", () => String(mktById[p.id].latest_verified_version))}
                         </button>
                       </div>
                     )}
@@ -968,7 +1027,7 @@ function PluginsPageInner() {
                         className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50 px-3 py-1.5 text-xs font-semibold text-navy-700 transition hover:bg-navy-100"
                       >
                         <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        View controls
+                        {t("plugins.viewControls")}
                       </Link>
                     )}
                     {hasRole("admin") && (
@@ -980,18 +1039,18 @@ function PluginsPageInner() {
                           className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                         >
                           <Power className="h-3.5 w-3.5" aria-hidden="true" />
-                          {isEnabled ? "Disable" : "Enable"}
+                          {isEnabled ? t("settings.disableWebhook") : t("plugins.enable")}
                         </button>
                         {(!meta || meta.removable) && (
                           <button
                             type="button"
                             disabled={busyId === `cat:${p.id}`}
                             onClick={() => setUninstalling(p)}
-                            aria-label={`Uninstall ${p.name}`}
+                            aria-label={t("plugins.uninstallLabel").replace("{name}", () => String(p.name))}
                             className="ml-auto inline-flex items-center gap-1 rounded-xl border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Remove
+                            {t("plugins.remove")}
                           </button>
                         )}
                       </>
@@ -1014,11 +1073,11 @@ function PluginsPageInner() {
               </h2>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                 <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                Commit SHA + SHA-256 Pinned
+                {t("plugins.pinnedReleaseLabel")}
               </span>
             </div>
             <p className="mt-1 text-xs text-slate-600">
-              {t("plugins.marketplaceSubtitle")} Every plugin update requires maintainer re-verification of the exact Git commit SHA and release checksum.
+              {t("plugins.marketplaceSubtitle")} {t("plugins.reverificationNote")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1029,8 +1088,8 @@ function PluginsPageInner() {
               />
               <input
                 type="search"
-                aria-label="Search Marketplace plugins"
-                placeholder="Search Marketplace..."
+                aria-label={t("plugins.marketplaceSearchLabel")}
+                placeholder={t("plugins.marketplaceSearchPlaceholder")}
                 value={mktSearch}
                 onChange={(e) => setMktSearch(e.target.value)}
                 className="w-48 rounded-xl border border-slate-200 bg-slate-50/60 py-1.5 pl-8 pr-3 text-xs text-navy-900 focus:bg-white"
@@ -1038,7 +1097,7 @@ function PluginsPageInner() {
             </div>
               <div
                 role="group"
-                aria-label="Filter Marketplace plugins"
+                aria-label={t("plugins.marketplaceFilterLabel")}
                 className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-0.5"
               >
                 {(["all", "verified", "unverified", "platform", "compliance"] as const).map(
@@ -1054,7 +1113,7 @@ function PluginsPageInner() {
                           : "text-slate-600 hover:text-navy-900"
                       }`}
                     >
-                      {kind}
+                      {t(`plugins.marketplaceFilter.${kind}`)}
                     </button>
                   )
                 )}
@@ -1069,31 +1128,31 @@ function PluginsPageInner() {
                   className={`h-3.5 w-3.5 ${mktLoading ? "animate-spin" : ""}`}
                   aria-hidden="true"
                 />
-                Refresh
+                {t("plugins.refresh")}
               </button>
             </div>
           </div>
 
           <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-[11px] leading-relaxed text-slate-600">
-            <strong className="text-navy-900">Community &amp; Independent Plugins (AS-IS):</strong>{" "}
-            Every listing pins an exact release version, 40-char Git commit SHA, and SHA-256 artifact checksum. Third-party plugins run under their authors&apos; licenses with zero warranty or liability by VayuX Systems LLP.
+            <strong className="text-navy-900">{t("plugins.communityNoticeTitle")}</strong>{" "}
+            {t("plugins.communityNoticeBody")}
           </div>
 
           {marketplace?.enabled === false ? (
             <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-              Remote Marketplace discovery is disabled (`SAMPATI_MARKETPLACE_ENABLED=false`). Install verified bundles or YAML packs directly via <strong>Install Plugin</strong>.
+              {t("plugins.marketplaceDisabledNote")} <strong>{t("plugins.installPlugin")}</strong>.
             </div>
           ) : marketplace?.fetch_error ? (
             <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-              Marketplace index unreachable right now ({marketplace.fetch_error}). You can still install local plugin archives or YAML compliance packs directly above.
+              {t("plugins.marketplaceUnavailablePrefix")}{marketplace.fetch_error}{t("plugins.marketplaceUnavailableSuffix")}
             </div>
           ) : visibleMarketplace.length === 0 ? (
             <div className="mt-4 flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-7 text-center">
               <Store className="h-7 w-7 text-slate-400" aria-hidden="true" />
               <p className="mt-2 max-w-lg text-xs leading-relaxed text-slate-600">
                 {mktSearch || mktFilter !== "all"
-                  ? "No Marketplace plugins match your current filter."
-                  : "No community plugins published in this Marketplace index yet. Built a plugin with @sampati/sdk or sampati-sdk? Submit it in one command (`sampati-sdk marketplace submit`) with your pinned commit SHA and SHA-256 digest."}
+                  ? t("plugins.marketplaceNoMatches")
+                  : t("plugins.marketplaceEmpty")}
               </p>
               <a
                 href="https://github.com/VayuX-Systems/sampati-plugin-sdk/tree/main/marketplace"
@@ -1101,7 +1160,7 @@ function PluginsPageInner() {
                 rel="noreferrer"
                 className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-navy-200 bg-white px-3 py-1.5 text-xs font-semibold text-navy-700 hover:bg-navy-50"
               >
-                Submit or browse sampati-sdk Marketplace
+                {t("plugins.browseMarketplace")}
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             </div>
@@ -1114,8 +1173,8 @@ function PluginsPageInner() {
                 const isRevoked = status === "revoked";
                 const installed = installedMeta[item.plugin_id];
                 const isSameInstalled = installed && verEntry && installed.version === verEntry.version;
-                const publisher = derivePublisherStatus(item, verEntry ?? null);
-                const badges = deriveQualityBadges(item, verEntry ?? null);
+                const publisher = derivePublisherStatus(item, verEntry ?? null, t);
+                const badges = deriveQualityBadges(item, verEntry ?? null, t);
                 return (
                   <div
                     key={item.plugin_id}
@@ -1132,7 +1191,7 @@ function PluginsPageInner() {
                         <h3 className="text-sm font-bold text-navy-900">{item.name}</h3>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-500">
                           <span>
-                            {item.plugin_id} · {item.license} · by{" "}
+                            {item.plugin_id} · {item.license} {t("plugins.authorPrefix")}{" "}
                             {publisher.url ? (
                               <a
                                 href={publisher.url}
@@ -1172,7 +1231,7 @@ function PluginsPageInner() {
                     </div>
                     <div
                       className="mt-2.5 flex flex-wrap gap-1.5"
-                      aria-label="Marketplace quality badges"
+                      aria-label={t("plugins.qualityBadgesLabel")}
                     >
                       {badges.map((badge) => (
                         <span
@@ -1192,7 +1251,7 @@ function PluginsPageInner() {
                       <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
                         <span>
-                          <strong>Unreviewed &amp; unsigned plugin:</strong> Incomplete or pending maintainer review. Inspect the pinned source commit before installing.
+                          <strong>{t("plugins.unreviewedWarningTitle")}</strong> {t("plugins.unreviewedWarningBody")}
                         </span>
                       </div>
                     )}
@@ -1200,7 +1259,7 @@ function PluginsPageInner() {
                       <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] text-rose-900">
                         <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" aria-hidden="true" />
                         <span>
-                          <strong>Revoked:</strong> Blocked from installation by maintainers.
+                          <strong>{t("plugins.revokedWarningTitle")}</strong> {t("plugins.revokedWarningBody")}
                         </span>
                       </div>
                     )}
@@ -1210,17 +1269,17 @@ function PluginsPageInner() {
                           {isReviewed ? (
                             <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
                               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                              Reviewed v{verEntry.version}
+                              {t("plugins.reviewedVersionPrefix")}{verEntry.version}
                             </span>
                           ) : isRevoked ? (
                             <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
                               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                              Revoked v{verEntry.version}
+                              {t("plugins.revokedVersionPrefix")}{verEntry.version}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
                               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                              Unreviewed v{verEntry.version}
+                              {t("plugins.unreviewedVersionPrefix")}{verEntry.version}
                             </span>
                           )}
                           <span className="inline-flex items-center gap-1 text-slate-500">
@@ -1240,7 +1299,7 @@ function PluginsPageInner() {
                           onClick={() => setDetailTarget({ listing: item, versionEntry: verEntry ?? null })}
                           className="text-xs font-semibold text-navy-700 hover:underline"
                         >
-                          View details
+                          {t("plugins.viewDetails")}
                         </button>
                         <a
                           href={
@@ -1252,7 +1311,7 @@ function PluginsPageInner() {
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 text-xs font-semibold text-navy-700 hover:underline"
                         >
-                          Inspect pinned commit
+                          {t("plugins.inspectCommit")}
                           <ExternalLink className="h-3 w-3" aria-hidden="true" />
                         </a>
                       </div>
@@ -1268,14 +1327,14 @@ function PluginsPageInner() {
                           }`}
                         >
                           {isSameInstalled
-                            ? `Installed v${verEntry.version}`
+                            ? t("plugins.installedVersionLabel").replace("{version}", () => String(verEntry.version))
                             : busyId === `mkt:${item.plugin_id}`
-                              ? "Verifying & Installing..."
+                              ? t("plugins.verifyingAndInstalling")
                               : !isReviewed
-                                ? `Install Unreviewed v${verEntry.version}`
+                                ? t("plugins.installUnreviewedVersionLabel").replace("{version}", () => String(verEntry.version))
                                 : installed
-                                  ? `Update to v${verEntry.version}`
-                                  : `Install v${verEntry.version}`}
+                                  ? t("plugins.updateVersionLabel").replace("{version}", () => String(verEntry.version))
+                                  : t("plugins.installVersionLabel").replace("{version}", () => String(verEntry.version))}
                         </button>
                       )}
                     </div>
@@ -1288,21 +1347,21 @@ function PluginsPageInner() {
 
       <section className="mt-8 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
         <h2 className="text-base font-bold tracking-tight text-navy-900">
-          Recent collection &amp; evaluation jobs
+          {t("plugins.jobsHeading")}
         </h2>
         {jobs.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500">No job runs recorded yet.</p>
+          <p className="mt-2 text-xs text-slate-500">{t("plugins.noJobs")}</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <caption className="sr-only">Recent collection and evaluation jobs</caption>
+              <caption className="sr-only">{t("plugins.jobsCaption")}</caption>
               <thead className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th scope="col" className="py-2.5 pr-4">Type</th>
-                  <th scope="col" className="py-2.5 pr-4">Status</th>
-                  <th scope="col" className="py-2.5 pr-4">Attempts</th>
-                  <th scope="col" className="py-2.5 pr-4">Created</th>
-                  <th scope="col" className="py-2.5">Error</th>
+                  <th scope="col" className="py-2.5 pr-4">{t("plugins.jobType")}</th>
+                  <th scope="col" className="py-2.5 pr-4">{t("plugins.jobStatus")}</th>
+                  <th scope="col" className="py-2.5 pr-4">{t("settings.attempts")}</th>
+                  <th scope="col" className="py-2.5 pr-4">{t("plugins.jobCreated")}</th>
+                  <th scope="col" className="py-2.5">{t("plugins.jobError")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1353,10 +1412,10 @@ function PluginsPageInner() {
                   id="install-plugin-dialog-title"
                   className="text-lg font-extrabold tracking-tight text-navy-900"
                 >
-                  Install Platform or Compliance Plugin
+                  {t("plugins.installDialogTitle")}
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Validated against frozen v1 JSON schemas and persisted on disk across restarts until removed manually.
+                  {t("plugins.installDialogHint")}
                 </p>
               </div>
               <button
@@ -1364,13 +1423,13 @@ function PluginsPageInner() {
                 onClick={() => setInstallOpen(false)}
                 className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
               >
-                Close
+                {t("plugins.close")}
               </button>
             </div>
 
             <div
               role="tablist"
-              aria-label="Plugin installation methods"
+              aria-label={t("plugins.installMethodsLabel")}
               className="mt-4 inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1"
             >
               <button
@@ -1390,7 +1449,7 @@ function PluginsPageInner() {
                 }`}
               >
                 <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                Package Archive (.tar.gz / .zip)
+                {t("plugins.archiveTab")}
               </button>
               <button
                 ref={(el) => {
@@ -1409,7 +1468,7 @@ function PluginsPageInner() {
                 }`}
               >
                 <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Declarative YAML Compliance Pack
+                {t("plugins.yamlTab")}
               </button>
             </div>
 
@@ -1445,8 +1504,8 @@ function PluginsPageInner() {
       )}
 
       {detailTarget && (() => {
-        const dPub = derivePublisherStatus(detailTarget.listing, detailTarget.versionEntry);
-        const dBadges = deriveQualityBadges(detailTarget.listing, detailTarget.versionEntry);
+        const dPub = derivePublisherStatus(detailTarget.listing, detailTarget.versionEntry, t);
+        const dBadges = deriveQualityBadges(detailTarget.listing, detailTarget.versionEntry, t);
         const dVer = detailTarget.versionEntry;
         const dReviewed = isReleaseReviewed(detailTarget.listing, dVer);
         const dRevoked = dVer?.verification.status === "revoked";
@@ -1492,7 +1551,7 @@ function PluginsPageInner() {
                   onClick={() => setDetailTarget(null)}
                   className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
                 >
-                  Close
+                  {t("plugins.close")}
                 </button>
               </div>
               <p className="text-xs leading-relaxed text-slate-600">{dPub.criteria}</p>
@@ -1500,7 +1559,7 @@ function PluginsPageInner() {
                 {detailTarget.listing.description}
               </p>
               <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="text-xs font-bold text-navy-900">Quality badge criteria</div>
+                <div className="text-xs font-bold text-navy-900">{t("plugins.badgeCriteriaHeading")}</div>
                 <ul className="space-y-1.5 text-[11px] text-slate-600">
                   {dBadges.map((badge) => (
                     <li key={badge.id} className="flex flex-wrap items-start gap-2">
@@ -1516,15 +1575,15 @@ function PluginsPageInner() {
               </div>
               {dVer && (
                 <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3 font-mono text-[11px] text-slate-600">
-                  <div>Version: {dVer.version}</div>
-                  <div className="break-all">Commit: {dVer.commit_sha}</div>
-                  <div className="break-all">Artifact SHA-256: {dVer.artifact_sha256}</div>
-                  <div className="break-all">Manifest SHA-256: {dVer.manifest_sha256}</div>
+                  <div>{t("plugins.versionLabel")} {dVer.version}</div>
+                  <div className="break-all">{t("plugins.commitLabel")} {dVer.commit_sha}</div>
+                  <div className="break-all">{t("plugins.artifactHashLabel")} {dVer.artifact_sha256}</div>
+                  <div className="break-all">{t("plugins.manifestHashLabel")} {dVer.manifest_sha256}</div>
                 </div>
               )}
               {detailTarget.listing.permissions.length > 0 && (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                  <div className="font-bold text-navy-800">Declared permissions</div>
+                  <div className="font-bold text-navy-800">{t("plugins.declaredPermissions")}</div>
                   <ul className="mt-1.5 space-y-1 text-slate-600">
                     {detailTarget.listing.permissions.map((perm) => (
                       <li key={perm.scope}>
@@ -1541,7 +1600,7 @@ function PluginsPageInner() {
                   onClick={() => setDetailTarget(null)}
                   className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
                 >
-                  Close
+                  {t("plugins.close")}
                 </button>
                 {hasRole("admin") && dVer && !dRevoked && (
                   <button
@@ -1554,7 +1613,7 @@ function PluginsPageInner() {
                         : "bg-amber-700 text-white hover:bg-amber-800"
                     }`}
                   >
-                    {dSame ? `Installed v${dVer.version}` : `Install v${dVer.version}`}
+                    {dSame ? t("plugins.installedVersionLabel").replace("{version}", () => String(dVer.version)) : t("plugins.installVersionLabel").replace("{version}", () => String(dVer.version))}
                   </button>
                 )}
               </div>
@@ -1565,7 +1624,7 @@ function PluginsPageInner() {
 
       {unverifiedTarget && (() => {
         const wReviewed = isReleaseReviewed(unverifiedTarget.listing, unverifiedTarget.versionEntry);
-        const wBadges = deriveQualityBadges(unverifiedTarget.listing, unverifiedTarget.versionEntry);
+        const wBadges = deriveQualityBadges(unverifiedTarget.listing, unverifiedTarget.versionEntry, t);
         return (
         <div
           ref={unverifiedDialogRef}
@@ -1585,7 +1644,7 @@ function PluginsPageInner() {
                   id="unverified-plugin-dialog-title"
                   className="text-lg font-extrabold tracking-tight text-navy-900"
                 >
-                  {wReviewed ? "Install Unsigned Plugin?" : "Install Unreviewed & Unsigned Plugin?"}
+                  {wReviewed ? t("plugins.confirmUnsignedTitle") : t("plugins.confirmUnreviewedTitle")}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
                   <strong>{unverifiedTarget.listing.name}</strong> (
@@ -1594,8 +1653,8 @@ function PluginsPageInner() {
                   </code>
                   ){" "}
                   {wReviewed
-                    ? "is a maintainer-reviewed release, but it is unsigned because registry v1 has no cryptographic signature metadata yet."
-                    : "is an unreviewed and unsigned community submission awaiting complete Sampati maintainer review (registry v1 has no cryptographic signature metadata yet)."}
+                    ? t("plugins.unsignedReleaseNote")
+                    : t("plugins.unreviewedReleaseNote")}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {wBadges.map((badge) => (
@@ -1614,11 +1673,11 @@ function PluginsPageInner() {
 
             <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-950">
               <div>
-                <strong>Pinned Git Commit:</strong>{" "}
+                <strong>{t("plugins.pinnedCommitLabel")}</strong>{" "}
                 <code className="font-mono">{unverifiedTarget.versionEntry.commit_sha}</code>
               </div>
               <div className="break-all">
-                <strong>Artifact SHA-256:</strong>{" "}
+                <strong>{t("plugins.artifactHashLabel")}</strong>{" "}
                 <code className="font-mono">{unverifiedTarget.versionEntry.artifact_sha256}</code>
               </div>
               <div>
@@ -1628,7 +1687,7 @@ function PluginsPageInner() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 font-semibold text-navy-800 underline"
                 >
-                  Inspect exact source code on author repository
+                  {t("plugins.inspectSource")}
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               </div>
@@ -1636,7 +1695,7 @@ function PluginsPageInner() {
 
             {unverifiedTarget.listing.permissions.length > 0 && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                <div className="font-bold text-navy-800">Declared permissions</div>
+                <div className="font-bold text-navy-800">{t("plugins.declaredPermissions")}</div>
                 <ul className="mt-1.5 space-y-1 text-slate-600">
                   {unverifiedTarget.listing.permissions.map((perm) => (
                     <li key={perm.scope}>
@@ -1658,11 +1717,11 @@ function PluginsPageInner() {
               <span>
                 {wReviewed ? (
                   <>
-                    I understand this plugin release is <strong>unsigned</strong> (no cryptographic signature metadata in registry v1) and subprocess plugins execute with the <strong>same OS user privileges as the Sampati backend (no OS-level sandbox)</strong>.
+                    {t("plugins.unsignedTrustPrefix")} <strong>{t("plugins.unsignedTrustEmphasis")}</strong> {t("plugins.unsignedTrustBody")} <strong>{t("plugins.osPrivilegesWarning")}</strong>.
                   </>
                 ) : (
                   <>
-                    I understand this unreviewed, unsigned community plugin is provided <strong>AS-IS</strong> without Sampati maintainer review or warranty. Subprocess plugins execute with the <strong>same OS user privileges as the Sampati backend (no OS-level sandbox)</strong>, and I accept full responsibility for running it in my workspace.
+                    {t("plugins.unreviewedTrustPrefix")} <strong>{t("plugins.asIsEmphasis")}</strong> {t("plugins.unreviewedTrustBody")} <strong>{t("plugins.osPrivilegesWarning")}</strong>{t("plugins.unreviewedTrustSuffix")}
                   </>
                 )}
               </span>
@@ -1677,7 +1736,7 @@ function PluginsPageInner() {
                 }}
                 className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
               >
-                Cancel
+                {t("settings.cancel")}
               </button>
               <button
                 type="button"
@@ -1691,7 +1750,7 @@ function PluginsPageInner() {
                 }
                 className="rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
               >
-                {wReviewed ? "Install Unsigned Plugin" : "Install Unreviewed Plugin"}
+                {wReviewed ? t("plugins.installUnsigned") : t("plugins.installUnreviewed")}
               </button>
             </div>
           </div>
@@ -1713,10 +1772,10 @@ function PluginsPageInner() {
               id="edit-instance-dialog-title"
               className="text-lg font-extrabold tracking-tight text-navy-900"
             >
-              Configure {editingInstance.display_name}
+              {t("plugins.configure")} {editingInstance.display_name}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Update non-secret configuration and UTC collection cadence. Secrets remain encrypted separately via Rotate secret.
+              {t("plugins.editConfigurationHint")}
             </p>
             <div className="mt-4">
               <SchemaConfigForm
@@ -1748,10 +1807,10 @@ function PluginsPageInner() {
               id="uninstall-plugin-dialog-title"
               className="text-lg font-extrabold tracking-tight text-navy-900"
             >
-              Remove plugin &ldquo;{uninstalling.name}&rdquo;?
+              {t("plugins.removeDialogPrefix")}{uninstalling.name}&rdquo;?
             </h2>
             <p className="text-xs leading-relaxed text-slate-600">
-              This permanently removes <code className="font-mono">{uninstalling.id}</code> from persistent disk storage (and removes any configured connections, secrets, or controls owned by it). Historical immutable evidence records remain intact in the ledger.
+              {t("plugins.removeWarningPrefix")} <code className="font-mono">{uninstalling.id}</code> {t("plugins.removeWarningSuffix")}
             </p>
             <div className="flex justify-end gap-2">
               <button
@@ -1759,7 +1818,7 @@ function PluginsPageInner() {
                 onClick={() => setUninstalling(null)}
                 className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
               >
-                Cancel
+                {t("settings.cancel")}
               </button>
               <button
                 type="button"
@@ -1767,7 +1826,7 @@ function PluginsPageInner() {
                 onClick={handleConfirmUninstall}
                 className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
               >
-                Remove permanently
+                {t("plugins.removePermanently")}
               </button>
             </div>
           </div>
@@ -1788,7 +1847,7 @@ function PluginsPageInner() {
               id="connect-plugin-dialog-title"
               className="text-lg font-extrabold tracking-tight text-navy-900"
             >
-              Connect {connecting.name}
+              {t("plugins.connectDialogPrefix")} {connecting.name}
             </h2>
             <p className="mt-1 text-xs text-slate-500">{t("plugins.readOnlyNote")}</p>
             <div className="mt-4">
@@ -1820,11 +1879,11 @@ function PluginsPageInner() {
               id="rotate-secret-dialog-title"
               className="text-lg font-extrabold tracking-tight text-navy-900"
             >
-              Rotate secret: {rotating.display_name}
+              {t("plugins.rotateSecretLabel")} {rotating.display_name}
             </h2>
             <div>
               <label htmlFor="rot-field" className="block text-xs font-bold text-navy-800">
-                Secret field
+                {t("plugins.secretFieldLabel")}
               </label>
               <select
                 id="rot-field"
@@ -1841,7 +1900,7 @@ function PluginsPageInner() {
             </div>
             <div>
               <label htmlFor="rot-val" className="block text-xs font-bold text-navy-800">
-                New secret value
+                {t("plugins.newSecretLabel")}
               </label>
               <input
                 id="rot-val"
@@ -1861,14 +1920,14 @@ function PluginsPageInner() {
                 }}
                 className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
               >
-                Cancel
+                {t("settings.cancel")}
               </button>
               <button
                 type="submit"
                 disabled={busyId === rotating.id}
                 className="rounded-xl bg-navy-600 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700"
               >
-                Rotate &amp; encrypt
+                {t("plugins.rotateAndEncrypt")}
               </button>
             </div>
           </form>

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Upload } from "lucide-react";
+import { t } from "@/i18n";
 
 /**
  * Plugin installation sections, extracted from the plugins page so each
@@ -60,17 +61,17 @@ export function ArchiveInstallSection({
       className="mt-4 space-y-4"
     >
       <div className="rounded-xl border border-navy-100 bg-navy-50/50 p-3.5 text-xs text-navy-900">
-        Upload any compiled <strong>Platform</strong> (<code className="font-mono font-semibold">dist/plugin.js</code> or Rust binary) or{" "}
-        <strong>Compliance</strong> bundle built with{" "}
+        {t("pluginInstall.archiveIntro")} <strong>{t("pluginInstall.platformLabel")}</strong> (<code className="font-mono font-semibold">dist/plugin.js</code> {t("pluginInstall.archiveBinaryAlternative")}{" "}
+        <strong>{t("pluginInstall.complianceLabel")}</strong> {t("pluginInstall.builtWith")}{" "}
         <code className="font-mono font-semibold">@sampati/sdk</code> /{" "}
-        <code className="font-mono font-semibold">sampati-sdk</code> containing{" "}
+        <code className="font-mono font-semibold">sampati-sdk</code> {t("pluginInstall.containingManifest")}{" "}
         <code className="font-mono">manifest.yaml</code>.
       </div>
 
       <div>
         <label htmlFor="plugin-archive" className="block text-xs font-bold text-navy-800">
-          Select plugin bundle (<code className="font-mono">.tar.gz</code>,{" "}
-          <code className="font-mono">.tgz</code>, or <code className="font-mono">.zip</code>, max 50 MB)
+          {t("pluginInstall.selectBundlePrefix")}<code className="font-mono">.tar.gz</code>,{" "}
+          <code className="font-mono">.tgz</code>{t("pluginInstall.extensionAlternative")} <code className="font-mono">.zip</code>{t("pluginInstall.selectBundleSuffix")}
         </label>
         <input
           ref={archiveInputRef}
@@ -84,9 +85,8 @@ export function ArchiveInstallSection({
       </div>
 
       <TrustAcknowledgement checked={archiveTrustAck} onChange={onTrustAckChange}>
-        I understand uploaded subprocess plugins run with the{" "}
-        <strong>same OS user privileges as the Sampati backend</strong> (no OS-level
-        sandbox) and should only be installed from trusted, reviewed sources.
+        {t("pluginInstall.archiveTrustPrefix")}{" "}
+        <strong>{t("pluginInstall.osPrivilegesEmphasis")}</strong> {t("pluginInstall.archiveTrustSuffix")}
       </TrustAcknowledgement>
 
       <div className="flex justify-end gap-2">
@@ -95,7 +95,7 @@ export function ArchiveInstallSection({
           onClick={onCancel}
           className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
         >
-          Cancel
+          {t("settings.cancel")}
         </button>
         <button
           type="submit"
@@ -103,7 +103,7 @@ export function ArchiveInstallSection({
           className="inline-flex items-center gap-1.5 rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-700 disabled:opacity-60"
         >
           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-          {busy ? "Validating & Installing..." : "Install Plugin Package"}
+          {busy ? t("pluginInstall.validatingInstalling") : t("pluginInstall.installPackage")}
         </button>
       </div>
     </form>
@@ -141,12 +141,12 @@ export function YamlInstallSection({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-slate-600">
-          Load files or paste <code className="font-mono">manifest.yaml</code> and{" "}
-          <code className="font-mono">controls.yaml</code> for your declarative YAML compliance pack.
+          {t("pluginInstall.yamlIntro")} <code className="font-mono">manifest.yaml</code> {t("pluginInstall.and")}{" "}
+          <code className="font-mono">controls.yaml</code> {t("pluginInstall.yamlIntroSuffix")}
         </span>
         <div className="flex flex-wrap gap-2">
           <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-navy-700 hover:bg-slate-50 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-navy-600">
-            Load manifest.yaml
+            {t("pluginInstall.loadManifest")}
             <input
               type="file"
               accept=".yaml,.yml"
@@ -158,7 +158,7 @@ export function YamlInstallSection({
             />
           </label>
           <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-navy-700 hover:bg-slate-50 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-navy-600">
-            Load controls.yaml
+            {t("pluginInstall.loadControls")}
             <input
               type="file"
               accept=".yaml,.yml"
@@ -203,9 +203,7 @@ export function YamlInstallSection({
       </div>
 
       <TrustAcknowledgement checked={yamlTrustAck} onChange={onTrustAckChange}>
-        I understand uploaded compliance packs execute rule/subprocess definitions with
-        the <strong>same OS user privileges as the Sampati backend</strong> (no OS-level
-        sandbox) and are reviewed by me before installation.
+        {t("pluginInstall.yamlTrustPrefix")} <strong>{t("pluginInstall.osPrivilegesEmphasis")}</strong> {t("pluginInstall.yamlTrustSuffix")}
       </TrustAcknowledgement>
 
       <div className="flex justify-end gap-2">
@@ -214,7 +212,7 @@ export function YamlInstallSection({
           onClick={onCancel}
           className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
         >
-          Cancel
+          {t("settings.cancel")}
         </button>
         <button
           type="submit"
@@ -222,7 +220,7 @@ export function YamlInstallSection({
           className="inline-flex items-center gap-1.5 rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-700 disabled:opacity-60"
         >
           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-          {busy ? "Validating..." : "Install YAML Pack"}
+          {busy ? t("pluginInstall.validating") : t("pluginInstall.installYaml")}
         </button>
       </div>
     </form>
