@@ -797,7 +797,7 @@
     "missingChecksumLabel": "Missing checksum",
     "missingChecksumCriteria": "Registry entry is missing valid 64-character artifact_sha256 or manifest_sha256 digests.",
     "updatedLabel": "Updated {day}",
-    "updatedCriteria": "Last published timestamp recorded in registry: {timestamp}.",
+    "updatedCriteria": "Last published timestamp recorded in registry: {timestamp}."
   },
   "copyChip": {
     "copiedLabel": "Copied {value}",
