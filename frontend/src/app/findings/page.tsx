@@ -38,7 +38,7 @@ function FindingsWorkbenchInner() {
       setFindings(rows);
       setUsers(userList);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load findings");
+      setError(err instanceof Error ? err.message : t("findings.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -69,7 +69,7 @@ function FindingsWorkbenchInner() {
             </h1>
             <span
               aria-live="polite"
-              aria-label={`${findings.length} findings`}
+              aria-label={t("findings.countLabel").replace("{count}", () => String(findings.length))}
               className="tabular-nums rounded-full bg-navy-100 px-2.5 py-0.5 text-xs font-bold text-navy-800"
             >
               {findings.length}
@@ -90,12 +90,12 @@ function FindingsWorkbenchInner() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("findings.searchPlaceholder")}
-            aria-label="Search findings"
+            aria-label={t("findings.searchLabel")}
             className="w-full rounded-xl border border-slate-300 bg-slate-50/50 py-2 pl-9 pr-3 text-sm transition focus:border-navy-500 focus:bg-white"
           />
         </div>
         <select
-          aria-label="Filter by status"
+          aria-label={t("findings.statusFilterLabel")}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-navy-800"
@@ -107,19 +107,19 @@ function FindingsWorkbenchInner() {
           <option value="unknown">{t("status.unknown")}</option>
         </select>
         <select
-          aria-label="Filter by severity"
+          aria-label={t("findings.severityFilterLabel")}
           value={severityFilter}
           onChange={(e) => setSeverityFilter(e.target.value)}
           className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-navy-800"
         >
           <option value="">{t("findings.allSeverities")}</option>
-          <option value="critical">Critical</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
+          <option value="critical">{t("findings.severity.critical")}</option>
+          <option value="high">{t("findings.severity.high")}</option>
+          <option value="medium">{t("findings.severity.medium")}</option>
+          <option value="low">{t("findings.severity.low")}</option>
         </select>
         <select
-          aria-label="Filter by framework"
+          aria-label={t("findings.frameworkFilterLabel")}
           value={frameworkFilter}
           onChange={(e) => setFrameworkFilter(e.target.value)}
           className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-navy-800"
@@ -138,7 +138,7 @@ function FindingsWorkbenchInner() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Reset
+            {t("findings.resetFilters")}
           </button>
         )}
       </div>
@@ -198,7 +198,7 @@ function FindingsWorkbenchInner() {
                     <SeverityBadge severity={f.severity} />
                   </div>
                   <span className="text-[11px] text-slate-500">
-                    {f.owner_user_id ? userById.get(f.owner_user_id) || "Assigned" : "Unassigned"}
+                    {f.owner_user_id ? userById.get(f.owner_user_id) || t("findings.assigned") : t("commonControls.unassigned")}
                   </span>
                 </div>
               </button>
@@ -209,17 +209,17 @@ function FindingsWorkbenchInner() {
           <div className="mt-5 hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <caption className="sr-only">Compliance findings</caption>
+                <caption className="sr-only">{t("findings.tableCaption")}</caption>
                 <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-navy-700">
                   <tr>
-                    <th scope="col" className="px-4 py-3.5">Control</th>
-                    <th scope="col" className="px-4 py-3.5">Resource</th>
-                    <th scope="col" className="px-4 py-3.5">Status</th>
-                    <th scope="col" className="px-4 py-3.5">Severity</th>
-                    <th scope="col" className="px-4 py-3.5">Owner</th>
-                    <th scope="col" className="px-4 py-3.5">Last seen</th>
+                    <th scope="col" className="px-4 py-3.5">{t("findings.control")}</th>
+                    <th scope="col" className="px-4 py-3.5">{t("findings.resource")}</th>
+                    <th scope="col" className="px-4 py-3.5">{t("findings.status")}</th>
+                    <th scope="col" className="px-4 py-3.5">{t("findings.severityLabel")}</th>
+                    <th scope="col" className="px-4 py-3.5">{t("commonControls.owner")}</th>
+                    <th scope="col" className="px-4 py-3.5">{t("findings.lastSeen")}</th>
                     <th scope="col" className="w-8 px-2 py-3.5">
-                      <span className="sr-only">Details</span>
+                      <span className="sr-only">{t("findings.details")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -237,7 +237,14 @@ function FindingsWorkbenchInner() {
                             e.stopPropagation();
                             setSelectedId(f.id);
                           }}
-                          aria-label={`View details for ${f.control_id} ${f.control_title} on ${f.resource_id}`}
+                          aria-label={t("findings.viewDetailsLabel").replace(/\{(controlId|title|resource)\}/g, (_, name: string) => {
+                            const values: Record<string, string> = {
+                              controlId: String(f.control_id),
+                              title: String(f.control_title),
+                              resource: String(f.resource_id),
+                            };
+                            return values[name];
+                          })}
                           className="block w-full rounded text-left"
                         >
                           <div className="font-mono text-xs font-bold text-navy-700">
@@ -262,10 +269,10 @@ function FindingsWorkbenchInner() {
                       <td className="px-4 py-3.5 text-xs font-medium text-slate-700">
                         {f.owner_user_id ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-navy-50 px-2.5 py-0.5 text-navy-800">
-                            {userById.get(f.owner_user_id) || "Assigned"}
+                            {userById.get(f.owner_user_id) || t("findings.assigned")}
                           </span>
                         ) : (
-                          <span className="text-slate-600">Unassigned</span>
+                          <span className="text-slate-600">{t("commonControls.unassigned")}</span>
                         )}
                       </td>
                       <td className="tabular-nums px-4 py-3.5 text-xs text-slate-500">

@@ -18,7 +18,7 @@ import { api, downloadExportRecord, exportAndDownload } from "@/lib/api-client";
 import type { ExportFormat, ExportRecord, FrameworkSummary } from "@/lib/openapi.types";
 
 function formatScopeLabel(scope: Record<string, unknown>): string {
-  const fw = typeof scope?.framework === "string" && scope.framework.trim() ? scope.framework.trim() : "All frameworks";
+  const fw = typeof scope?.framework === "string" && scope.framework.trim() ? scope.framework.trim() : t("findings.allFrameworks");
   const st = typeof scope?.status === "string" && scope.status.trim() ? scope.status.trim() : null;
   return st ? `${fw} · ${st}` : fw;
 }
@@ -53,7 +53,7 @@ export default function ExportsPage() {
       setExportsList(expRows);
       setFrameworks(fwRows);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load exports");
+      setError(err instanceof Error ? err.message : t("exports.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -76,10 +76,18 @@ export default function ExportsPage() {
         status: statusFilter || undefined,
       });
       setSuccessMessage(
-        `Downloaded ${filename} (${record.row_count} ${record.row_count === 1 ? "row" : "rows"} · SHA-256: ${record.checksum.slice(0, 12)}...)`
+        t("exports.downloadNotice").replace(/\{(filename|count|rows|checksum)\}/g, (_, name: string) => {
+          const values: Record<string, string> = {
+            filename: String(filename),
+            count: String(record.row_count),
+            rows: String(record.row_count === 1 ? t("exports.row") : t("exports.rows")),
+            checksum: String(record.checksum.slice(0, 12)),
+          };
+          return values[name];
+        })
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Export failed");
+      setError(err instanceof Error ? err.message : t("exports.exportFailed"));
     } finally {
       try {
         const expRows = await api.listExports();
@@ -100,9 +108,15 @@ export default function ExportsPage() {
     setSuccessMessage(null);
     try {
       const filename = await downloadExportRecord(exp);
-      setSuccessMessage(`Downloaded ${filename} (SHA-256: ${exp.checksum.slice(0, 12)}...)`);
+      setSuccessMessage(t("exports.downloadedFileNotice").replace(/\{(filename|checksum)\}/g, (_, name: string) => {
+        const values: Record<string, string> = {
+          filename: String(filename),
+          checksum: String(exp.checksum.slice(0, 12)),
+        };
+        return values[name];
+      }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Download failed");
+      setError(err instanceof Error ? err.message : t("exports.downloadFailed"));
     } finally {
       downloadInFlightRef.current = null;
       setDownloadingId(null);
@@ -142,7 +156,7 @@ export default function ExportsPage() {
               htmlFor="export-framework"
               className="block text-xs font-semibold text-navy-800"
             >
-              Export framework scope
+              {t("exports.frameworkScopeLabel")}
             </label>
             <select
               id="export-framework"
@@ -151,10 +165,10 @@ export default function ExportsPage() {
               onChange={(e) => setFrameworkFilter(e.target.value)}
               className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-navy-800 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-2 disabled:opacity-60"
             >
-              <option value="">All frameworks</option>
+              <option value="">{t("findings.allFrameworks")}</option>
               {frameworks.map((fw) => (
                 <option key={`${fw.framework}-${fw.framework_version}`} value={fw.framework}>
-                  {fw.framework} (v{fw.framework_version} · {fw.control_count} controls)
+                  {fw.framework} (v{fw.framework_version} · {fw.control_count} {t("exports.controlsSuffix")}
                 </option>
               ))}
             </select>
@@ -162,7 +176,7 @@ export default function ExportsPage() {
 
           <div className="lg:col-span-2">
             <label htmlFor="export-status" className="block text-xs font-semibold text-navy-800">
-              Export status scope
+              {t("exports.statusScopeLabel")}
             </label>
             <select
               id="export-status"
@@ -171,11 +185,11 @@ export default function ExportsPage() {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-navy-800 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-2 disabled:opacity-60"
             >
-              <option value="">All statuses</option>
-              <option value="pass">Pass only</option>
-              <option value="fail">Fail only</option>
-              <option value="partial">Partial only</option>
-              <option value="unknown">Unknown only</option>
+              <option value="">{t("findings.allStatuses")}</option>
+              <option value="pass">{t("exports.passOnly")}</option>
+              <option value="fail">{t("exports.failOnly")}</option>
+              <option value="partial">{t("exports.partialOnly")}</option>
+              <option value="unknown">{t("exports.unknownOnly")}</option>
             </select>
           </div>
 
@@ -192,7 +206,7 @@ export default function ExportsPage() {
               ) : (
                 <FileText className="h-4 w-4 text-saffron-300" aria-hidden="true" />
               )}
-              {activeFormat === "pdf" ? "Generating PDF..." : t("exports.generatePdf")}
+              {activeFormat === "pdf" ? t("exports.generatingPdf") : t("exports.generatePdf")}
             </button>
 
             <button
@@ -207,7 +221,7 @@ export default function ExportsPage() {
               ) : (
                 <FileSpreadsheet className="h-4 w-4 text-emerald-600" aria-hidden="true" />
               )}
-              {activeFormat === "csv" ? "Generating CSV..." : t("exports.generateCsv")}
+              {activeFormat === "csv" ? t("exports.generatingCsv") : t("exports.generateCsv")}
             </button>
 
             <button
@@ -222,7 +236,7 @@ export default function ExportsPage() {
               ) : (
                 <FileJson className="h-4 w-4 text-slate-600" aria-hidden="true" />
               )}
-              {activeFormat === "json" ? "Generating JSON..." : t("exports.generateJson")}
+              {activeFormat === "json" ? t("exports.generatingJson") : t("exports.generateJson")}
             </button>
           </div>
         </div>
@@ -259,13 +273,13 @@ export default function ExportsPage() {
             aria-live="polite"
             className="mt-3 h-32 animate-pulse rounded-2xl bg-white shadow-card"
           >
-            <span className="sr-only">Loading export history...</span>
+            <span className="sr-only">{t("exports.loadingHistory")}</span>
           </div>
         ) : exportsList.length === 0 ? (
           <div className="mt-3 flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-card">
             <ShieldCheck className="h-8 w-8 text-slate-400" aria-hidden="true" />
             <p className="mt-2 text-sm text-slate-600">
-              No exports generated yet. Generate an audit-ready PDF, CSV, or JSON snapshot above.
+              {t("exports.noExports")}
             </p>
           </div>
         ) : (
@@ -290,7 +304,7 @@ export default function ExportsPage() {
                         </span>
                       </div>
                       <span className="tabular-nums text-xs font-semibold text-slate-600">
-                        {exp.row_count} rows
+                        {exp.row_count} {t("exports.rows")}
                       </span>
                     </div>
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -304,7 +318,13 @@ export default function ExportsPage() {
                         disabled={isDownloading}
                         aria-busy={isDownloading}
                         onClick={() => handleDownload(exp)}
-                        aria-label={`Download ${exp.format.toUpperCase()} export ${exp.id.slice(0, 8)}`}
+                        aria-label={t("exports.downloadLabel").replace(/\{(format|id)\}/g, (_, name: string) => {
+                          const values: Record<string, string> = {
+                            format: String(exp.format.toUpperCase()),
+                            id: String(exp.id.slice(0, 8)),
+                          };
+                          return values[name];
+                        })}
                         className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-navy-50 px-3 py-1.5 text-xs font-semibold text-navy-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-2 disabled:opacity-60"
                       >
                         {isDownloading ? (
@@ -322,16 +342,16 @@ export default function ExportsPage() {
 
             <div className="mt-3 hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card md:block">
               <table className="w-full text-left text-sm">
-                <caption className="sr-only">Generated compliance exports</caption>
+                <caption className="sr-only">{t("exports.tableCaption")}</caption>
                 <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-navy-700">
                   <tr>
-                    <th scope="col" className="px-4 py-3.5">Format</th>
-                    <th scope="col" className="px-4 py-3.5">Scope</th>
-                    <th scope="col" className="px-4 py-3.5">Rows</th>
-                    <th scope="col" className="px-4 py-3.5">SHA-256 Checksum</th>
-                    <th scope="col" className="px-4 py-3.5">Created by</th>
-                    <th scope="col" className="px-4 py-3.5">Created at</th>
-                    <th scope="col" className="px-4 py-3.5 text-right">Action</th>
+                    <th scope="col" className="px-4 py-3.5">{t("exports.formatLabel")}</th>
+                    <th scope="col" className="px-4 py-3.5">{t("exports.scopeLabel")}</th>
+                    <th scope="col" className="px-4 py-3.5">{t("exports.rowsLabel")}</th>
+                    <th scope="col" className="px-4 py-3.5">{t("exports.checksumLabel")}</th>
+                    <th scope="col" className="px-4 py-3.5">{t("exports.createdBy")}</th>
+                    <th scope="col" className="px-4 py-3.5">{t("exports.createdAt")}</th>
+                    <th scope="col" className="px-4 py-3.5 text-right">{t("exports.actionLabel")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -367,7 +387,13 @@ export default function ExportsPage() {
                             disabled={isDownloading}
                             aria-busy={isDownloading}
                             onClick={() => handleDownload(exp)}
-                            aria-label={`Download ${exp.format.toUpperCase()} export ${exp.id.slice(0, 8)}`}
+                            aria-label={t("exports.downloadLabel").replace(/\{(format|id)\}/g, (_, name: string) => {
+                              const values: Record<string, string> = {
+                                format: String(exp.format.toUpperCase()),
+                                id: String(exp.id.slice(0, 8)),
+                              };
+                              return values[name];
+                            })}
                             className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-semibold text-navy-700 transition hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-2 disabled:opacity-60"
                           >
                             {isDownloading ? (

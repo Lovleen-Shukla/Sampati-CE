@@ -69,7 +69,7 @@ export default function OverviewPage() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load overview");
+      setError(err instanceof Error ? err.message : t("overview.loadFailed"));
     }
   };
 
@@ -85,7 +85,7 @@ export default function OverviewPage() {
       await load();
       setTrendRefresh((n) => n + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Evaluation failed");
+      setError(err instanceof Error ? err.message : t("overview.evaluationFailed"));
     } finally {
       setRunning(false);
     }
@@ -101,10 +101,24 @@ export default function OverviewPage() {
     try {
       const { record, filename } = await exportAndDownload({ format, framework });
       setExportNotice(
-        `Downloaded ${filename} (${record.row_count} ${record.row_count === 1 ? "row" : "rows"} · SHA-256: ${record.checksum.slice(0, 12)}...)`
+        t("exports.downloadNotice").replace(/\{(filename|count|rows|checksum)\}/g, (_, name: string) => {
+          const values: Record<string, string> = {
+            filename: String(filename),
+            count: String(record.row_count),
+            rows: String(record.row_count === 1 ? t("exports.row") : t("exports.rows")),
+            checksum: String(record.checksum.slice(0, 12)),
+          };
+          return values[name];
+        })
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Failed to export ${framework} ${format.toUpperCase()}`);
+      setError(err instanceof Error ? err.message : t("overview.exportFailed").replace(/\{(framework|format)\}/g, (_, name: string) => {
+        const values: Record<string, string> = {
+          framework: String(framework),
+          format: String(format.toUpperCase()),
+        };
+        return values[name];
+      }));
     } finally {
       exportInFlightRef.current = false;
       setExportingKey(null);
@@ -186,10 +200,10 @@ export default function OverviewPage() {
               </div>
               <div>
                 <h2 className="text-sm font-bold tracking-tight text-white">
-                  First-Run Setup Checklist · Step 2 of 2
+                  {t("overview.setupChecklist")}
                 </h2>
                 <p className="text-xs text-navy-200">
-                  Install your Compliance &amp; Platform plugins from the UI — persisted across restarts until manually removed.
+                  {t("overview.setupInstructions")}
                 </p>
               </div>
             </div>
@@ -197,7 +211,7 @@ export default function OverviewPage() {
               href="/plugins#marketplace"
               className="inline-flex items-center gap-1.5 rounded-xl bg-saffron-400 px-3.5 py-2 text-xs font-bold text-navy-950 shadow-sm transition hover:bg-saffron-300"
             >
-              Open Marketplace
+              {t("overview.openMarketplace")}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -205,29 +219,29 @@ export default function OverviewPage() {
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <SetupStep
               done={true}
-              step="Step 1"
-              title="Workspace & Admin Ready"
-              desc={`${data.organization_name} initialized`}
+              step={t("overview.setupStepOne")}
+              title={t("overview.workspaceReady")}
+              desc={t("overview.organizationInitialized").replace("{organization}", () => String(data.organization_name))}
             />
             <SetupStep
               done={hasCompliance}
-              step="Step 2"
-              title="Install Compliance Pack"
+              step={t("overview.setupStepTwo")}
+              title={t("overview.installCompliancePack")}
               desc={
                 hasCompliance
-                  ? `${data.total_controls} control(s) active`
-                  : "Install from the Marketplace"
+                  ? t("overview.activeControls").replace("{count}", () => String(data.total_controls))
+                  : t("overview.installFromMarketplace")
               }
               href="/plugins?tab=compliance#marketplace"
             />
             <SetupStep
               done={hasPlatform}
-              step="Step 3"
-              title="Install & Connect Platform"
+              step={t("overview.setupStepThree")}
+              title={t("overview.connectPlatform")}
               desc={
                 hasPlatform
-                  ? `${data.plugin_counts.installed_platform || data.plugin_counts.total} platform plugin(s) installed`
-                  : "Install from the Marketplace & connect"
+                  ? t("overview.installedPlatforms").replace("{count}", () => String(data.plugin_counts.installed_platform || data.plugin_counts.total))
+                  : t("overview.installAndConnect")
               }
               href="/plugins?tab=platform#marketplace"
             />
@@ -237,7 +251,7 @@ export default function OverviewPage() {
 
       {!data && !error && (
         <div role="status" aria-live="polite" className="mt-6 grid gap-5 lg:grid-cols-12">
-          <span className="sr-only">Loading compliance overview...</span>
+          <span className="sr-only">{t("overview.loading")}</span>
           <div className="h-44 animate-pulse rounded-2xl bg-white lg:col-span-5" />
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:col-span-7">
             {Array.from({ length: 8 }).map((_, i) => (
@@ -277,28 +291,28 @@ export default function OverviewPage() {
                     {ccPosture.score.toFixed(0)}%
                   </span>
                   <span className="ml-2 text-xs font-semibold text-slate-600">
-                    {ccPosture.pass} of {ccPosture.total} common controls passing
+                    {ccPosture.pass} {t("trend.of")} {ccPosture.total} {t("overview.commonControlsPassing")}
                   </span>
                 </div>
                 <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs font-medium">
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                    <dt className="text-emerald-700">Pass</dt>
+                    <dt className="text-emerald-700">{t("status.pass")}</dt>
                     <dd className="tabular-nums font-bold text-navy-900">{ccPosture.pass}</dd>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
-                    <dt className="text-rose-700">Fail</dt>
+                    <dt className="text-rose-700">{t("status.fail")}</dt>
                     <dd className="tabular-nums font-bold text-navy-900">{ccPosture.fail}</dd>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
-                    <dt className="text-amber-700">Partial</dt>
+                    <dt className="text-amber-700">{t("status.partial")}</dt>
                     <dd className="tabular-nums font-bold text-navy-900">{ccPosture.partial}</dd>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
-                    <dt className="text-slate-600">Unknown</dt>
+                    <dt className="text-slate-600">{t("status.unknown")}</dt>
                     <dd className="tabular-nums font-bold text-navy-900">{ccPosture.unknown}</dd>
                   </div>
                 </dl>
@@ -323,56 +337,56 @@ export default function OverviewPage() {
 
             <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 lg:col-span-7">
               <MetricCard
-                label="Controls"
+                label={t("overview.controls")}
                 value={data.total_controls}
                 tone="navy"
                 icon={<Layers className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/controls"
               />
               <MetricCard
-                label="Passing"
+                label={t("overview.passing")}
                 value={data.status_counts.pass || 0}
                 tone="emerald"
                 icon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/findings?status=pass"
               />
               <MetricCard
-                label="Failing"
+                label={t("overview.failing")}
                 value={data.status_counts.fail || 0}
                 tone="red"
                 icon={<ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/findings?status=fail"
               />
               <MetricCard
-                label="Unknown"
+                label={t("status.unknown")}
                 value={data.status_counts.unknown || 0}
                 tone="slate"
                 icon={<HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/findings?status=unknown"
               />
               <MetricCard
-                label="Partial"
+                label={t("status.partial")}
                 value={data.status_counts.partial || 0}
                 tone="amber"
                 icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/findings?status=partial"
               />
               <MetricCard
-                label="Platforms"
+                label={t("overview.platforms")}
                 value={data.plugin_counts.total || 0}
                 tone="navy"
                 icon={<PlugZap className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/plugins"
               />
               <MetricCard
-                label="Healthy"
+                label={t("overview.healthy")}
                 value={data.plugin_counts.healthy || 0}
                 tone="emerald"
                 icon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/plugins"
               />
               <MetricCard
-                label="Degraded"
+                label={t("overview.degraded")}
                 value={
                   (data.plugin_counts.degraded || 0) +
                   (data.plugin_counts.partial || 0) +
@@ -400,14 +414,14 @@ export default function OverviewPage() {
                     {t("overview.frameworks")}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Control pass ratio across synced compliance packs
+                    {t("overview.frameworkProgressNote")}
                   </p>
                 </div>
                 <Link
                   href="/findings"
                   className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700 transition hover:bg-navy-100"
                 >
-                  View findings
+                  {t("overview.viewFindings")}
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
@@ -416,7 +430,7 @@ export default function OverviewPage() {
                 <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-500">
                   {t("overview.noFrameworks")}{" "}
                   <Link href="/plugins?tab=compliance#marketplace" className="font-semibold text-navy-700 underline">
-                    Install compliance plugin →
+                    {t("overview.installCompliancePlugin")}
                   </Link>
                 </div>
               ) : (
@@ -441,41 +455,51 @@ export default function OverviewPage() {
                             </span>
                           </div>
                           <span className="tabular-nums whitespace-nowrap text-sm font-bold text-navy-800">
-                            {fw.posture_score.toFixed(1)}% ({fw.pass_count}/{fw.control_count} passing)
+                            {fw.posture_score.toFixed(1)}% ({fw.pass_count}/{fw.control_count} {t("overview.passingSuffix")}
                           </span>
                         </div>
 
                         <div
                           role="img"
-                          aria-label={`${fw.framework} control breakdown: ${fw.pass_count} pass, ${fw.fail_count} fail, ${fw.partial_count} partial, ${fw.unknown_count} unknown out of ${fw.control_count} controls`}
+                          aria-label={t("overview.frameworkBreakdown").replace(/\{(framework|pass|fail|partial|unknown|total)\}/g, (_, name: string) => {
+                            const values: Record<string, string> = {
+                              framework: String(fw.framework),
+                              pass: String(fw.pass_count),
+                              fail: String(fw.fail_count),
+                              partial: String(fw.partial_count),
+                              unknown: String(fw.unknown_count),
+                              total: String(fw.control_count),
+                            };
+                            return values[name];
+                          })}
                           className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200"
                         >
                           {pPct > 0 && (
                             <div
                               className="h-full bg-emerald-500 transition-all"
                               style={{ width: `${pPct}%` }}
-                              title={`Pass: ${fw.pass_count}`}
+                              title={t("overview.passCount").replace("{count}", () => String(fw.pass_count))}
                             />
                           )}
                           {fPct > 0 && (
                             <div
                               className="h-full bg-rose-500 transition-all"
                               style={{ width: `${fPct}%` }}
-                              title={`Fail: ${fw.fail_count}`}
+                              title={t("overview.failCount").replace("{count}", () => String(fw.fail_count))}
                             />
                           )}
                           {parPct > 0 && (
                             <div
                               className="h-full bg-amber-400 transition-all"
                               style={{ width: `${parPct}%` }}
-                              title={`Partial: ${fw.partial_count}`}
+                              title={t("overview.partialCount").replace("{count}", () => String(fw.partial_count))}
                             />
                           )}
                           {uPct > 0 && (
                             <div
                               className="h-full bg-slate-400 transition-all"
                               style={{ width: `${uPct}%` }}
-                              title={`Unknown: ${fw.unknown_count}`}
+                              title={t("overview.unknownCount").replace("{count}", () => String(fw.unknown_count))}
                             />
                           )}
                         </div>
@@ -484,19 +508,19 @@ export default function OverviewPage() {
                           <div className="flex flex-wrap gap-3">
                             <span className="inline-flex items-center gap-1.5 text-emerald-700">
                               <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                              Pass: <strong className="tabular-nums">{fw.pass_count}</strong>
+                              {t("overview.passLabel")} <strong className="tabular-nums">{fw.pass_count}</strong>
                             </span>
                             <span className="inline-flex items-center gap-1.5 text-rose-700">
                               <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
-                              Fail: <strong className="tabular-nums">{fw.fail_count}</strong>
+                              {t("overview.failLabel")} <strong className="tabular-nums">{fw.fail_count}</strong>
                             </span>
                             <span className="inline-flex items-center gap-1.5 text-amber-700">
                               <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
-                              Partial: <strong className="tabular-nums">{fw.partial_count}</strong>
+                              {t("overview.partialLabel")} <strong className="tabular-nums">{fw.partial_count}</strong>
                             </span>
                             <span className="inline-flex items-center gap-1.5 text-slate-600">
                               <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
-                              Unknown: <strong className="tabular-nums">{fw.unknown_count}</strong>
+                              {t("overview.unknownLabel")} <strong className="tabular-nums">{fw.unknown_count}</strong>
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5">
@@ -504,7 +528,7 @@ export default function OverviewPage() {
                               type="button"
                               disabled={exportingKey !== null}
                               aria-busy={exportingKey === `${fw.framework}:pdf`}
-                              aria-label={`Export ${fw.framework} audit report as PDF`}
+                              aria-label={t("overview.exportPdfLabel").replace("{framework}", () => String(fw.framework))}
                               onClick={() => handleFrameworkExport(fw.framework, "pdf")}
                               className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2 py-1 text-[11px] font-semibold text-navy-700 transition hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-1 disabled:opacity-60"
                             >
@@ -519,7 +543,7 @@ export default function OverviewPage() {
                               type="button"
                               disabled={exportingKey !== null}
                               aria-busy={exportingKey === `${fw.framework}:csv`}
-                              aria-label={`Export ${fw.framework} audit report as CSV`}
+                              aria-label={t("overview.exportCsvLabel").replace("{framework}", () => String(fw.framework))}
                               onClick={() => handleFrameworkExport(fw.framework, "csv")}
                               className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2 py-1 text-[11px] font-semibold text-navy-700 transition hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-1 disabled:opacity-60"
                             >
@@ -541,19 +565,19 @@ export default function OverviewPage() {
 
             <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-5">
               <h2 className="text-base font-bold tracking-tight text-navy-900">
-                Findings severity breakdown
+                {t("overview.severityHeading")}
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Distribution across {data.total_findings} evaluated resource check(s)
+                {t("overview.severityDistributionPrefix")} {data.total_findings} {t("overview.severityDistributionSuffix")}
               </p>
 
               <div className="mt-4 space-y-3">
                 {(
                   [
-                    { key: "critical", label: "Critical", bar: "bg-rose-700", pill: "text-rose-800 bg-rose-50" },
-                    { key: "high", label: "High", bar: "bg-saffron-500", pill: "text-saffron-700 bg-saffron-50" },
-                    { key: "medium", label: "Medium", bar: "bg-navy-500", pill: "text-navy-700 bg-navy-50" },
-                    { key: "low", label: "Low", bar: "bg-slate-400", pill: "text-slate-700 bg-slate-100" },
+                    { key: "critical", label: t("findings.severity.critical"), bar: "bg-rose-700", pill: "text-rose-800 bg-rose-50" },
+                    { key: "high", label: t("findings.severity.high"), bar: "bg-saffron-500", pill: "text-saffron-700 bg-saffron-50" },
+                    { key: "medium", label: t("findings.severity.medium"), bar: "bg-navy-500", pill: "text-navy-700 bg-navy-50" },
+                    { key: "low", label: t("findings.severity.low"), bar: "bg-slate-400", pill: "text-slate-700 bg-slate-100" },
                   ] as const
                 ).map((item) => {
                   const count = data.severity_counts[item.key] || 0;
@@ -588,19 +612,19 @@ export default function OverviewPage() {
                   {t("overview.recentActivity")}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Append-only SQLite trigger-protected security trail
+                  {t("overview.auditTrailNote")}
                 </p>
               </div>
               <Link
                 href="/settings"
                 className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700 transition hover:bg-navy-100"
               >
-                Full audit log
+                {t("overview.fullAuditLog")}
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
             {data.recent_audit_events.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-500">No audit events recorded yet.</p>
+              <p className="mt-3 text-xs text-slate-500">{t("overview.noAuditEvents")}</p>
             ) : (
               <ul className="mt-3 divide-y divide-slate-100">
                 {data.recent_audit_events.map((ev) => (
@@ -612,7 +636,7 @@ export default function OverviewPage() {
                       <code className="rounded-md border border-navy-200/70 bg-navy-50 px-2 py-0.5 font-mono font-semibold text-navy-700">
                         {ev.action}
                       </code>
-                      <span className="text-slate-500">by</span>
+                      <span className="text-slate-500">{t("reviewQueue.resolvedBy")}</span>
                       <span className="font-medium text-navy-900">{ev.actor}</span>
                     </div>
                     <span className="tabular-nums text-slate-500">

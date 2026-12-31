@@ -1,6 +1,7 @@
 "use client";
 
 import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { t } from "@/i18n";
 
 export function PostureRing({
   score,
@@ -28,12 +29,12 @@ export function PostureRing({
       ? "bg-saffron-50 text-saffron-700 border-saffron-200"
       : "bg-rose-50 text-rose-700 border-rose-200";
   const badgeText = isHealthy
-    ? "Strong Posture"
+    ? t("postureRing.strong")
     : isWarning
-      ? "Moderate Risk"
+      ? t("postureRing.moderate")
       : totalControls === 0
-        ? "Awaiting Controls"
-        : "Attention Required";
+        ? t("postureRing.awaitingControls")
+        : t("postureRing.attentionRequired");
 
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
@@ -79,7 +80,7 @@ export function PostureRing({
             {clamped.toFixed(0)}%
           </span>
           <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">
-            pass
+            {t("postureRing.pass")}
           </span>
         </div>
       </div>
@@ -100,15 +101,15 @@ export function PostureRing({
         </div>
 
         <p className="text-xs leading-relaxed text-slate-600">
-          Computed deterministically as share of controls with all checks passing.
+          {t("postureRing.explanation")}
         </p>
 
         {typeof passingControls === "number" && typeof totalControls === "number" && (
           <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-800">
             <span className="tabular-nums font-bold">{passingControls}</span>
-            <span className="text-slate-500">of</span>
+            <span className="text-slate-500">{t("trend.of")}</span>
             <span className="tabular-nums font-bold">{totalControls}</span>
-            <span className="text-slate-600">controls passing</span>
+            <span className="text-slate-600">{t("trend.controlsPassing")}</span>
           </div>
         )}
       </div>
