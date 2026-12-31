@@ -142,6 +142,12 @@ pub fn build_router_with_extension_routes(state: AppState, extra_routes: Router)
 
     workspace_routes(state.clone())
         .merge(demo_routes)
+        // Content-Length body gate for every CE route class; extension
+        // routes merged afterwards keep their own limits.
+        .layer(from_fn_with_state(
+            state.clone(),
+            middleware::body_limit_middleware,
+        ))
         .merge(extra_routes)
         // Requests that ask for the demo workspace are answered by its own router and state.
         .layer(from_fn_with_state(demo, demo::workspace_dispatch))

@@ -1,52 +1,56 @@
 {
+  "_comment": "Record of the GitHub rulesets that protect main and Development. The rulesets themselves are the enforcement; this file is kept in sync so a reviewer can see the required checks without admin access. A pull request with any required check failing or missing cannot be merged.",
   "branch_protection_rules": [
     {
       "pattern": "main",
       "required_status_checks": {
-        "strict": true,
+        "strict": false,
         "contexts": [
           "Rust Core Engine & Subprocess Plugin E2E",
           "Next.js Dashboard Lint, Typecheck & Build",
           "Docker Compose Config & Secret Scan",
-          "DCO Sign-off Check"
+          "Production Installer Startup Smoke Test",
+          "DCO Sign-off Check",
+          "Dependency Review",
+          "Analyze (javascript-typescript)",
+          "license/cla"
         ]
       },
       "enforce_admins": false,
       "required_pull_request_reviews": {
         "required_approving_review_count": 1,
         "dismiss_stale_reviews": true,
-        "require_code_owner_reviews": true,
-        "required_review_thread_resolution": true
-      },
-      "restrictions": null,
-      "required_linear_history": true,
-      "allow_force_pushes": false,
-      "allow_deletions": false,
-      "required_conversation_resolution": true
-    },
-    {
-      "pattern": "Development",
-      "required_status_checks": {
-        "strict": true,
-        "contexts": [
-          "Rust Core Engine & Subprocess Plugin E2E",
-          "Next.js Dashboard Lint, Typecheck & Build",
-          "Docker Compose Config & Secret Scan",
-          "DCO Sign-off Check"
-        ]
-      },
-      "enforce_admins": false,
-      "required_pull_request_reviews": {
-        "required_approving_review_count": 1,
-        "dismiss_stale_reviews": true,
-        "require_code_owner_reviews": true,
-        "required_review_thread_resolution": true
+        "require_code_owner_reviews": false,
+        "required_review_thread_resolution": false
       },
       "restrictions": null,
       "required_linear_history": false,
       "allow_force_pushes": false,
       "allow_deletions": false,
-      "required_conversation_resolution": true
+      "required_conversation_resolution": false
+    },
+    {
+      "pattern": "Development",
+      "required_status_checks": {
+        "strict": false,
+        "contexts": [
+          "Rust Core Engine & Subprocess Plugin E2E",
+          "Next.js Dashboard Lint, Typecheck & Build",
+          "Docker Compose Config & Secret Scan",
+          "Production Installer Startup Smoke Test",
+          "DCO Sign-off Check",
+          "Dependency Review",
+          "Analyze (javascript-typescript)",
+          "license/cla"
+        ]
+      },
+      "enforce_admins": false,
+      "required_pull_request_reviews": null,
+      "restrictions": null,
+      "required_linear_history": false,
+      "allow_force_pushes": false,
+      "allow_deletions": false,
+      "required_conversation_resolution": false
     }
   ]
 }

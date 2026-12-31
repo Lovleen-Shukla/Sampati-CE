@@ -11,8 +11,10 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::api::AppState;
 use crate::api::auth::extract_bearer_or_cookie;
+use crate::api::{
+    ARCHIVE_BODY_LIMIT_BYTES, AppState, JSON_BODY_LIMIT_BYTES, UPLOAD_BODY_SLACK_BYTES,
+};
 
 fn extract_origin_from_headers(headers: &axum::http::HeaderMap) -> Option<String> {
     if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
@@ -283,4 +285,42 @@ pub async fn security_and_cors_middleware(
     }
 
     response
+}
+
+/// Per-route-class request body limit, enforced from `Content-Length`
+/// before routing so it also covers handlers that never read a body
+/// (demo start/reset, sync, collect). Chunked bodies without a length are
+/// still bounded by the `DefaultBodyLimit` layers on each route class for
+/// every handler that extracts a body.
+pub async fn body_limit_middleware(
+    State(state): State<AppState>,
+    request: Request<Body>,
+    next: Next,
+) -> Response {
+    let limit = match request.uri().path() {
+        "/v1/plugins/install" => ARCHIVE_BODY_LIMIT_BYTES,
+        "/v1/plugins/install-yaml" | "/v1/evidence/manual/upload" => {
+            state.settings.max_upload_bytes + UPLOAD_BODY_SLACK_BYTES
+        }
+        _ => JSON_BODY_LIMIT_BYTES,
+    };
+    let declared = request
+        .headers()
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<usize>().ok());
+    if let Some(len) = declared
+        && len > limit
+    {
+        return (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            axum::Json(json!({
+                "detail": format!(
+                    "Request body of {len} bytes exceeds the {limit} byte limit for this route"
+                )
+            })),
+        )
+            .into_response();
+    }
+    next.run(request).await
 }

@@ -69,18 +69,32 @@ if grep -Eq '(^| )pull( |$)|(^| )up( |$)' "$DOCKER_STUB_LOG"; then
 fi
 printf 'ok: dry run prints pinned version, writes config, pulls nothing\n'
 
-# 5. Both compose files require SAMPATI_API_KEY_DIGEST_SECRET and define frontend healthcheck.
+# 5. Both compose files pass secrets (direct or *_FILE), harden containers,
+#    and health-check the frontend on its dedicated /healthz endpoint. The
+#    core itself refuses to start in production without required secrets.
 for cf in docker-compose.yml compose.prod.yml; do
   # shellcheck disable=SC2016
-  grep -q 'SAMPATI_API_KEY_DIGEST_SECRET: \${SAMPATI_API_KEY_DIGEST_SECRET:?' "$repo_root/$cf" \
-    || fail "$cf must pass and require SAMPATI_API_KEY_DIGEST_SECRET"
+  grep -q 'SAMPATI_API_KEY_DIGEST_SECRET: ${SAMPATI_API_KEY_DIGEST_SECRET:-}' "$repo_root/$cf" \
+    || fail "$cf must pass SAMPATI_API_KEY_DIGEST_SECRET into the container"
   # shellcheck disable=SC2016
+  grep -q 'SAMPATI_API_KEY_DIGEST_SECRET_FILE: ${SAMPATI_API_KEY_DIGEST_SECRET_FILE:-}' "$repo_root/$cf" \
+    || fail "$cf must pass SAMPATI_API_KEY_DIGEST_SECRET_FILE into the container"
+  # shellcheck disable=SC2016
+  grep -q 'SAMPATI_ENCRYPTION_KEYS_FILE: ${SAMPATI_ENCRYPTION_KEYS_FILE:-}' "$repo_root/$cf" \
+    || fail "$cf must pass SAMPATI_ENCRYPTION_KEYS_FILE into the container"
+    # shellcheck disable=SC2016
   grep -q 'SAMPATI_BOOTSTRAP_TOKEN: ${SAMPATI_BOOTSTRAP_TOKEN:-}' "$repo_root/$cf" \
     || fail "$cf must pass SAMPATI_BOOTSTRAP_TOKEN into the container"
-  grep -q "fetch('http://127.0.0.1:3000/login')" "$repo_root/$cf" \
-    || fail "$cf must define a frontend /login healthcheck"
+  grep -q "fetch('http://127.0.0.1:3000/healthz')" "$repo_root/$cf" \
+    || fail "$cf must define a frontend /healthz healthcheck"
+  grep -q 'read_only: true' "$repo_root/$cf" \
+    || fail "$cf must run containers with a read-only root filesystem"
+  grep -q 'no-new-privileges:true' "$repo_root/$cf" \
+    || fail "$cf must set no-new-privileges"
+  grep -q 'cap_drop:' "$repo_root/$cf" \
+    || fail "$cf must drop container capabilities"
 done
-printf 'ok: both compose files require SAMPATI_API_KEY_DIGEST_SECRET and frontend healthcheck\n'
+printf 'ok: both compose files pass secrets and secret files, harden containers, frontend /healthz healthcheck\n'
 
 # 6. Keeping an existing .env preserves existing digest secret, and fills it if missing.
 existing_jwt="$(printf 'j%.0s' $(seq 1 40))"

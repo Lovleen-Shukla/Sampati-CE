@@ -13,7 +13,7 @@ use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
 use crate::core::security::Role;
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct UpdateAiConfigRequest {
     pub provider: String,
     #[serde(default)]
@@ -23,6 +23,18 @@ pub struct UpdateAiConfigRequest {
     pub api_key: Option<String>,
     #[serde(default = "default_true")]
     pub enabled: bool,
+}
+
+impl std::fmt::Debug for UpdateAiConfigRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("UpdateAiConfigRequest")
+            .field("provider", &self.provider)
+            .field("model", &self.model)
+            .field("base_url", &self.base_url)
+            .field("api_key_present", &self.api_key.is_some())
+            .field("enabled", &self.enabled)
+            .finish()
+    }
 }
 
 fn default_true() -> bool {

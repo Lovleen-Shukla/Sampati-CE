@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+# Every action is pinned to an immutable commit SHA (version in the trailing
+# comment); Dependabot's github-actions ecosystem proposes deliberate bumps.
 name: DCO Check
 
 on:
@@ -24,9 +26,9 @@ permissions:
 jobs:
   dco:
     name: DCO Sign-off Check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
