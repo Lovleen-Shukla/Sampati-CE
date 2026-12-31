@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Plugin auto-mapping: exact IDs map directly, strong text matches become
 //! suggested `related` mappings awaiting confirmation (never auto-pass),
-///! weak or
+//! weak or
 //! ambiguous matches wait in the review queue with no mapping, unique
 //! controls join the catalogue with their source plugin, and a second
 //! plugin reuses them instead of duplicating.
