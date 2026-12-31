@@ -1,7 +1,7 @@
 # Final row-level mappings for the it-act-spdi pack: framework requirement -> common control.
 #
 # Generated from a keyword-clustering first pass; final
-# (`review_status: final` on every mapping). Mapping types are deliberately
+# Mapping types are deliberately
 # conservative: high-confidence manual requirements are `equivalent` (a
 # common-control pass inherits), automated or medium-confidence manual
 # requirements are `superset` (common-control pass alone is only partial
@@ -12,13 +12,11 @@ schema_version: 1.0.0
 pack: it-act-spdi
 framework: IT-SPDI
 framework_version: 2011 (sunset check)
-review_status: final
 mappings:
 - control_id: SPDI-01
   common_control_id: DAT-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Sensitive personal data categories
@@ -29,7 +27,6 @@ mappings:
   common_control_id: GOV-04
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Privacy policy published on
@@ -40,13 +37,11 @@ mappings:
   common_control_id: GOV-04
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: SPDI-04
   common_control_id: DAT-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Written consent before collecting
@@ -57,19 +52,16 @@ mappings:
   common_control_id: DAT-07
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: SPDI-10
   common_control_id: PRI-03
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: SPDI-11
   common_control_id: PRI-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Grievance Officer designated
@@ -80,13 +72,11 @@ mappings:
   common_control_id: PRI-04
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: SPDI-17
   common_control_id: GOV-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Reasonable security practices
@@ -97,13 +87,11 @@ mappings:
   common_control_id: GOV-03
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: SPDI-21
   common_control_id: GOV-02
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Section 43A compensation exposure
@@ -114,7 +102,6 @@ mappings:
   common_control_id: DAT-10
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: DPDP transition and SPDI sunset
@@ -125,7 +112,6 @@ mappings:
   common_control_id: GOV-04
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Privacy policy changes communicated
@@ -136,13 +122,11 @@ mappings:
   common_control_id: DAT-10
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: SPDI-30
   common_control_id: PRI-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Grievance Officer contact
@@ -153,13 +137,11 @@ mappings:
   common_control_id: DAT-13
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: SPDI-33
   common_control_id: GOV-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Reasonable security practices
@@ -170,7 +152,6 @@ mappings:
   common_control_id: GOV-02
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Body-corporate negligence
@@ -181,7 +162,6 @@ mappings:
   common_control_id: GOV-02
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Accrued liability and savings
@@ -192,7 +172,6 @@ mappings:
   common_control_id: PRI-04
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Collection only for lawful/necessary purpose
@@ -201,7 +180,6 @@ mappings:
   common_control_id: PRI-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Provider informed at direct collection
@@ -210,13 +188,11 @@ mappings:
   common_control_id: DAT-06
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: SPDI-09
   common_control_id: PRI-06
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Review/correction of provided information
@@ -225,7 +201,6 @@ mappings:
   common_control_id: PRI-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Grievances resolved within one month
@@ -234,7 +209,6 @@ mappings:
   common_control_id: PRI-32
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Government agency disclosures verified/recorded
@@ -243,7 +217,6 @@ mappings:
   common_control_id: DAT-12
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Transfer only to equally protective recipient
@@ -252,7 +225,6 @@ mappings:
   common_control_id: DAT-12
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Transfer necessity or consent established
@@ -261,7 +233,6 @@ mappings:
   common_control_id: GOV-13
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: ISO 27001/approved code audited annually where relied on
@@ -270,7 +241,6 @@ mappings:
   common_control_id: PRI-51
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Wrongful disclosure in breach
@@ -281,7 +251,6 @@ mappings:
   common_control_id: SEC-08
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Security audit after significant upgrade/change
@@ -290,7 +259,6 @@ mappings:
   common_control_id: PRI-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Consent by letter/fax/email/equivalent record
@@ -299,7 +267,6 @@ mappings:
   common_control_id: PRI-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Collection information at point of collection
@@ -308,7 +275,6 @@ mappings:
   common_control_id: PRI-06
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Review/correction verifies authenticity
@@ -317,7 +283,6 @@ mappings:
   common_control_id: PRI-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Withdrawal consequences communicated before collection
@@ -326,7 +291,6 @@ mappings:
   common_control_id: PRI-32
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Government disclosure limited to mandated purpose, verified
@@ -335,7 +299,6 @@ mappings:
   common_control_id: GOV-13
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Annual audit by government-approved agency where code relied on
@@ -344,7 +307,6 @@ mappings:
   common_control_id: PRI-51
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Section 72A wrongful-disclosure
@@ -355,7 +317,6 @@ mappings:
   common_control_id: GOV-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'SPDI sunset pinpoint: s.43A omission 13 May 2027'
@@ -364,7 +325,6 @@ mappings:
   common_control_id: PRI-49
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Public-domain information

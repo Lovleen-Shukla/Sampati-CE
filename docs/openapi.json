@@ -248,12 +248,6 @@
           "mappings": {
             "type": "integer"
           },
-          "mappings_by_review_status": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": "object"
-          },
           "mappings_by_type": {
             "additionalProperties": {
               "type": "integer"
@@ -274,8 +268,7 @@
           "coverage_percent",
           "common_controls",
           "mappings",
-          "mappings_by_type",
-          "mappings_by_review_status"
+          "mappings_by_type"
         ],
         "type": "object"
       },
@@ -505,18 +498,6 @@
           "review_interval_days": {
             "type": "integer"
           },
-          "review_status": {
-            "enum": [
-              "final"
-            ],
-            "type": "string"
-          },
-          "review_status_counts": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": "object"
-          },
           "status": {
             "enum": [
               "pass",
@@ -552,8 +533,6 @@
           "framework_count",
           "frameworks",
           "mapping_type_counts",
-          "review_status_counts",
-          "review_status",
           "evidence_freshness",
           "manual_evidence",
           "mapped_controls"
@@ -1367,12 +1346,6 @@
           "pack": {
             "type": "string"
           },
-          "review_status": {
-            "enum": [
-              "final"
-            ],
-            "type": "string"
-          },
           "severity": {
             "type": [
               "string",
@@ -1411,7 +1384,6 @@
           "severity",
           "mapping_type",
           "confidence",
-          "review_status",
           "source",
           "delta",
           "finding_status",
@@ -1634,9 +1606,6 @@
           "plugin_id": {
             "type": "string"
           },
-          "review_status": {
-            "type": "string"
-          },
           "scope": {
             "oneOf": [
               {
@@ -1654,7 +1623,6 @@
           "framework",
           "framework_version",
           "control_count",
-          "review_status",
           "scope"
         ],
         "type": "object"

@@ -61,7 +61,6 @@ fn bundled_library_covers_the_eight_packs_with_final_mappings() {
         assert!(!control.test_rule.is_empty(), "{}", control.id);
         for mapping in &control.mappings {
             *by_type.entry(mapping.mapping_type.as_str()).or_insert(0) += 1;
-            assert_eq!(mapping.review_status, "final");
             assert!(matches!(
                 mapping.confidence.as_str(),
                 "high" | "medium" | "low"
@@ -113,7 +112,6 @@ fn legacy_aliases_resolve_and_bundle_validates_against_schemas() {
         "common_control_id": "IAM-07",
         "mapping_type": "superset",
         "confidence": "high",
-        "review_status": "final"
     });
     assert!(validate_control_mapping(&bad).is_err());
 }
@@ -441,10 +439,6 @@ async fn one_common_control_upload_passes_multiple_frameworks() {
             details["derived_from_common_controls"][0]["common_control_id"],
             "PRI-02"
         );
-        assert_eq!(
-            details["derived_from_common_controls"][0]["review_status"],
-            "final"
-        );
     }
 
     // Now the superset requirement's own evidence arrives and passes.
@@ -557,7 +551,6 @@ async fn common_control_api_list_detail_posture_and_overview() {
     assert_eq!(pri02["status"], "unknown");
     assert_eq!(pri02["mapped_control_count"], 10);
     assert_eq!(pri02["covers_count"], 10);
-    assert_eq!(pri02["review_status"], "final");
     assert_eq!(pri02["mapped_controls"].as_array().unwrap().len(), 10);
 
     let detail = app
@@ -579,7 +572,7 @@ async fn common_control_api_list_detail_posture_and_overview() {
             .as_array()
             .unwrap()
             .iter()
-            .all(|m| m["review_status"] == "final" && m["title"].is_string())
+            .all(|m| m["title"].is_string())
     );
 
     // Legacy ids resolve to the current definition.

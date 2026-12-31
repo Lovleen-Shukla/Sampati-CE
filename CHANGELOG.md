@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
-- **Mappings are final:** common-control definitions surface as `active` and mappings as `review_status: final` across the API and dashboard, with auto-satisfaction applying wherever a mapping exists (`equivalent`/`subset` inherit, `superset` needs its delta, `related` stays informational). Pending-review labelling is removed everywhere; legacy `draft` values in shipped data files are normalised on load and sync. Unconfirmed machine suggestions still wait for an admin decision in the review queue.
+- **Mappings are final:** common-control definitions surface as `active` and mappings are final across the API and dashboard, with auto-satisfaction applying wherever a mapping exists (`equivalent`/`subset` inherit, `superset` needs its delta, `related` stays informational). Pending-review labelling is removed everywhere; legacy `draft` values in shipped data files are normalised on load and sync. Unconfirmed machine suggestions still wait for an admin decision in the review queue.
 
 ### Added
 - **Citation architecture:** framework metadata for the eight bundled packs (standard version, official source, licence class, review state) is seeded and served at `GET /v1/frameworks/metadata`; clause citations are factual IDs only and verbatim text is rejected in code for proprietary frameworks (customers read ISO/AICPA/PCI clauses in their own licensed copy). CE exposes exactly eight frameworks' crosswalk; EE unlocks 60+, and evidence keyed to common controls satisfies newly unlocked clauses with zero migration. Controls page and docs now separate mapping accuracy from verbatim regulatory text. See `docs/common-controls.md`.

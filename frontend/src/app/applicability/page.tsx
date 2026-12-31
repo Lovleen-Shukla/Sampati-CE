@@ -18,7 +18,6 @@ import { api } from "@/lib/api-client";
 import {
   EMPTY_ANSWERS,
   countByVerdict,
-  humanize,
   isComplete,
   parseSavedAnswers,
   rankPacks,
@@ -139,11 +138,7 @@ function PackCard({ assessment }: { assessment: Assessment }) {
       )}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <span>
-          {pack.scope
-            ? `${t("applicability.reviewStatus")} ${pack.review_status ? humanize(pack.review_status) : t("applicability.reviewStatusUnknown")}`
-            : ""}
-        </span>
+        <span />
         <Link
           href="/controls"
           className="inline-flex items-center gap-1 font-semibold text-navy-700 underline-offset-2 hover:underline"

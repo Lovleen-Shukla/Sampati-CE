@@ -8,8 +8,7 @@
     "control_id",
     "common_control_id",
     "mapping_type",
-    "confidence",
-    "review_status"
+    "confidence"
   ],
   "properties": {
     "pack": {
@@ -132,14 +131,6 @@
         "high",
         "medium",
         "low"
-      ]
-    },
-    "review_status": {
-      "enum": [
-        "final",
-        "draft",
-        "reviewed",
-        "expert_reviewed"
       ]
     },
     "source": {

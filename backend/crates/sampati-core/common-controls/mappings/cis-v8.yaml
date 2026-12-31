@@ -1,7 +1,7 @@
 # Final row-level mappings for the cis-v8 pack: framework requirement -> common control.
 #
 # Generated from a keyword-clustering first pass; final
-# (`review_status: final` on every mapping). Mapping types are deliberately
+# Mapping types are deliberately
 # conservative: high-confidence manual requirements are `equivalent` (a
 # common-control pass inherits), automated or medium-confidence manual
 # requirements are `superset` (common-control pass alone is only partial
@@ -12,13 +12,11 @@ schema_version: 1.0.0
 pack: cis-v8
 framework: CIS Controls
 framework_version: '8.1'
-review_status: final
 mappings:
 - control_id: CIS-1.1
   common_control_id: AST-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Detailed enterprise asset
@@ -29,7 +27,6 @@ mappings:
   common_control_id: AST-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: DHCP logging updates asset
@@ -40,7 +37,6 @@ mappings:
   common_control_id: END-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Anti-malware deployed and
@@ -51,7 +47,6 @@ mappings:
   common_control_id: END-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Anti-malware signatures auto-updated.
@@ -62,7 +57,6 @@ mappings:
   common_control_id: END-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Anti-malware centrally managed.
@@ -73,7 +67,6 @@ mappings:
   common_control_id: END-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Behaviour-based anti-malware
@@ -84,7 +77,6 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Data recovery process established.
@@ -95,7 +87,6 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Recovery data protected. Passing
@@ -105,7 +96,6 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Isolated recovery data copy
@@ -116,7 +106,6 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Data recovery tested. Passing
@@ -126,19 +115,16 @@ mappings:
   common_control_id: AST-10
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-12.4
   common_control_id: AST-10
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-13.2
   common_control_id: NET-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Host intrusion detection deployed.
@@ -149,7 +135,6 @@ mappings:
   common_control_id: NET-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Network intrusion detection
@@ -160,7 +145,6 @@ mappings:
   common_control_id: IAM-17
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Access control managed for
@@ -171,7 +155,6 @@ mappings:
   common_control_id: NET-04
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Network traffic flow logs
@@ -182,7 +165,6 @@ mappings:
   common_control_id: NET-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Host intrusion prevention
@@ -193,7 +175,6 @@ mappings:
   common_control_id: NET-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Network intrusion prevention
@@ -204,7 +185,6 @@ mappings:
   common_control_id: IAM-17
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Port-level access control
@@ -215,25 +195,21 @@ mappings:
   common_control_id: DAT-10
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-14.7
   common_control_id: APP-22
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-14.9
   common_control_id: PPL-01
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-15.1
   common_control_id: AST-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Service provider inventory
@@ -244,31 +220,26 @@ mappings:
   common_control_id: APP-02
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-16.10
   common_control_id: APP-02
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-16.14
   common_control_id: APP-03
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-16.3
   common_control_id: INC-08
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-16.5
   common_control_id: APP-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Trusted third-party components
@@ -279,7 +250,6 @@ mappings:
   common_control_id: INC-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Incident handling personnel
@@ -290,7 +260,6 @@ mappings:
   common_control_id: INC-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Incident reporting contacts
@@ -301,7 +270,6 @@ mappings:
   common_control_id: INC-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Incident reporting process
@@ -312,31 +280,26 @@ mappings:
   common_control_id: INC-01
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-17.5
   common_control_id: GOV-02
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-17.6
   common_control_id: INC-03
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-17.7
   common_control_id: INC-01
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-18.3
   common_control_id: END-05
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Penetration test findings
@@ -347,13 +310,11 @@ mappings:
   common_control_id: GOV-06
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-2.1
   common_control_id: AST-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Software inventory maintained.
@@ -364,7 +325,6 @@ mappings:
   common_control_id: AST-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Automated software inventory
@@ -375,7 +335,6 @@ mappings:
   common_control_id: AST-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Allowlist of authorised software
@@ -386,7 +345,6 @@ mappings:
   common_control_id: DAT-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Sensitive data encrypted in
@@ -397,7 +355,6 @@ mappings:
   common_control_id: DAT-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Sensitive data encrypted at
@@ -408,7 +365,6 @@ mappings:
   common_control_id: END-16
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Data loss prevention solution
@@ -419,7 +375,6 @@ mappings:
   common_control_id: DAT-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Sensitive data access logged.
@@ -430,7 +385,6 @@ mappings:
   common_control_id: AST-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Data inventory maintained.
@@ -441,7 +395,6 @@ mappings:
   common_control_id: IAM-17
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Data access control lists
@@ -452,7 +405,6 @@ mappings:
   common_control_id: DAT-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Data retention enforced. Passing
@@ -462,13 +414,11 @@ mappings:
   common_control_id: AST-04
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-3.9
   common_control_id: END-08
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Data encrypted on removable
@@ -479,7 +429,6 @@ mappings:
   common_control_id: AST-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Secure configuration process
@@ -490,7 +439,6 @@ mappings:
   common_control_id: AST-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Account inventory maintained.
@@ -501,7 +449,6 @@ mappings:
   common_control_id: IAM-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Account management centralised.
@@ -512,25 +459,21 @@ mappings:
   common_control_id: IAM-07
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-6.4
   common_control_id: IAM-07
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-6.5
   common_control_id: IAM-07
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: CIS-6.7
   common_control_id: IAM-17
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Access control centralised.
@@ -541,7 +484,6 @@ mappings:
   common_control_id: IAM-17
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Role-based access control
@@ -552,7 +494,6 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Vulnerability management process
@@ -563,7 +504,6 @@ mappings:
   common_control_id: LOG-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Audit log management process
@@ -574,7 +514,6 @@ mappings:
   common_control_id: LOG-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Audit logs retained. Passing
@@ -584,7 +523,6 @@ mappings:
   common_control_id: LOG-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Audit log reviews conducted.
@@ -595,7 +533,6 @@ mappings:
   common_control_id: LOG-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Audit logs collected. Passing
@@ -605,7 +542,6 @@ mappings:
   common_control_id: LOG-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Detailed audit logs collected.
@@ -616,7 +552,6 @@ mappings:
   common_control_id: LOG-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: DNS query audit logs collected.
@@ -627,7 +562,6 @@ mappings:
   common_control_id: LOG-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: URL request audit logs collected.
@@ -638,7 +572,6 @@ mappings:
   common_control_id: LOG-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Command-line audit logs collected.
@@ -649,7 +582,6 @@ mappings:
   common_control_id: NET-06
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: DNS filtering used. Passing
@@ -659,7 +591,6 @@ mappings:
   common_control_id: AST-09
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unauthorised assets removed/quarantined/excepted, weekly review
@@ -668,7 +599,6 @@ mappings:
   common_control_id: AST-09
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Active discovery tooling specifically
@@ -677,7 +607,6 @@ mappings:
   common_control_id: AST-09
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Passive discovery tooling specifically
@@ -686,7 +615,6 @@ mappings:
   common_control_id: END-13
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Only supported software authorised, monthly review
@@ -695,7 +623,6 @@ mappings:
   common_control_id: AST-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unauthorised software removed/excepted, monthly review
@@ -704,7 +631,6 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Allowlist applies to software libraries loading into processes
@@ -713,7 +639,6 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Allowlist applies to scripts
@@ -722,7 +647,6 @@ mappings:
   common_control_id: DAT-23
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Data management process established.
@@ -733,7 +657,6 @@ mappings:
   common_control_id: DAT-14
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Secure disposal proportionate to data sensitivity
@@ -742,7 +665,6 @@ mappings:
   common_control_id: END-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Encryption of sensitive data on end-user devices
@@ -751,7 +673,6 @@ mappings:
   common_control_id: AST-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Data flows incl. service-provider flows, yearly review
@@ -760,7 +681,6 @@ mappings:
   common_control_id: NET-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Segmentation of data processing/storage by sensitivity
@@ -769,7 +689,6 @@ mappings:
   common_control_id: NET-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Secure configuration process for network infrastructure
@@ -778,7 +697,6 @@ mappings:
   common_control_id: IAM-13
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Automatic session locking after inactivity
@@ -787,7 +705,6 @@ mappings:
   common_control_id: END-11
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Host firewall specifically on servers
@@ -796,13 +713,11 @@ mappings:
   common_control_id: END-11
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: CIS-4.6
   common_control_id: NET-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Secure protocols/methods for managing assets and software
@@ -811,7 +726,6 @@ mappings:
   common_control_id: IAM-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Default accounts/credentials disabled or changed
@@ -820,7 +734,6 @@ mappings:
   common_control_id: NET-11
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unnecessary services uninstalled/disabled
@@ -829,7 +742,6 @@ mappings:
   common_control_id: NET-06
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Trusted DNS servers configured on assets
@@ -838,7 +750,6 @@ mappings:
   common_control_id: IAM-13
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Automatic lockout on portable devices
@@ -847,7 +758,6 @@ mappings:
   common_control_id: END-09
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Remote wipe on portable devices
@@ -856,7 +766,6 @@ mappings:
   common_control_id: END-09
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Enterprise/personal workspace separation on mobile devices
@@ -865,7 +774,6 @@ mappings:
   common_control_id: IAM-09
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unique passwords per asset/account
@@ -874,7 +782,6 @@ mappings:
   common_control_id: IAM-12
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Dormant threshold 45 days
@@ -883,13 +790,11 @@ mappings:
   common_control_id: IAM-21
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: CIS-5.5
   common_control_id: IAM-11
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Service-account inventory, yearly review
@@ -898,7 +803,6 @@ mappings:
   common_control_id: IAM-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Authorised access-granting process generally
@@ -907,7 +811,6 @@ mappings:
   common_control_id: IAM-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Access-revoking process incl. termination
@@ -916,7 +819,6 @@ mappings:
   common_control_id: IAM-25
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Authentication and authorisation
@@ -927,7 +829,6 @@ mappings:
   common_control_id: RSK-08
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Remediation process with risk-based timelines
@@ -936,7 +837,6 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Automated OS patching, monthly or more
@@ -945,7 +845,6 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Automated application patching, monthly or more
@@ -954,7 +853,6 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Internal scans at least quarterly
@@ -963,7 +861,6 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: External-facing asset scans at least monthly
@@ -972,7 +869,6 @@ mappings:
   common_control_id: RSK-08
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Remediation cycle monthly or more frequent
@@ -981,7 +877,6 @@ mappings:
   common_control_id: LOG-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Adequate log storage capacity for retention period
@@ -990,7 +885,6 @@ mappings:
   common_control_id: LOG-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Standardised detailed log fields/format
@@ -999,13 +893,11 @@ mappings:
   common_control_id: LOG-02
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: CIS-8.12
   common_control_id: LOG-09
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Collection of service-provider logs
@@ -1014,7 +906,6 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Only supported browsers/email clients
@@ -1023,7 +914,6 @@ mappings:
   common_control_id: NET-08
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: URL filtering of unapproved/malicious sites
@@ -1032,7 +922,6 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Only approved browser/email extensions
@@ -1041,7 +930,6 @@ mappings:
   common_control_id: NET-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: DMARC specifically
@@ -1050,7 +938,6 @@ mappings:
   common_control_id: NET-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Blocking unnecessary file types at email gateway
@@ -1059,7 +946,6 @@ mappings:
   common_control_id: END-26
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Mail server anti-exploitation
@@ -1070,7 +956,6 @@ mappings:
   common_control_id: END-08
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Autorun/autoplay disabled for removable media
@@ -1079,7 +964,6 @@ mappings:
   common_control_id: END-08
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Autorun/autoplay disabled for removable media
@@ -1088,7 +972,6 @@ mappings:
   common_control_id: END-26
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Anti-exploitation features
@@ -1099,7 +982,6 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Automated backups on defined schedule
@@ -1108,7 +990,6 @@ mappings:
   common_control_id: NET-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Network infrastructure software/firmware kept up to date
@@ -1117,7 +998,6 @@ mappings:
   common_control_id: NET-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Secure protocols for network infrastructure management
@@ -1126,7 +1006,6 @@ mappings:
   common_control_id: IAM-15
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Centralised network AAA
@@ -1135,7 +1014,6 @@ mappings:
   common_control_id: NET-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Secure network management protocols
@@ -1144,7 +1022,6 @@ mappings:
   common_control_id: IAM-14
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: VPN plus MFA for remote devices
@@ -1153,13 +1030,11 @@ mappings:
   common_control_id: END-19
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: CIS-13.1
   common_control_id: LOG-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Centralised security-event alerting/correlation
@@ -1168,7 +1043,6 @@ mappings:
   common_control_id: NET-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Traffic filtering between segments
@@ -1177,7 +1051,6 @@ mappings:
   common_control_id: NET-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Application-layer filtering
@@ -1186,7 +1059,6 @@ mappings:
   common_control_id: LOG-05
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Alerting thresholds tuned monthly or more
@@ -1195,7 +1067,6 @@ mappings:
   common_control_id: PPL-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Formal awareness programme, annual update
@@ -1204,7 +1075,6 @@ mappings:
   common_control_id: PPL-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Social-engineering recognition topic
@@ -1213,7 +1083,6 @@ mappings:
   common_control_id: PPL-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Authentication best-practices topic
@@ -1222,7 +1091,6 @@ mappings:
   common_control_id: PPL-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unintentional data-exposure topic
@@ -1231,7 +1099,6 @@ mappings:
   common_control_id: PPL-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Incident recognition/reporting topic
@@ -1240,7 +1107,6 @@ mappings:
   common_control_id: PPL-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Insecure-network dangers topic
@@ -1249,7 +1115,6 @@ mappings:
   common_control_id: VEN-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Service-provider management policy, yearly review
@@ -1258,7 +1123,6 @@ mappings:
   common_control_id: VEN-13
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Classification by data sensitivity/criticality
@@ -1267,7 +1131,6 @@ mappings:
   common_control_id: VEN-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Assessment against security requirements
@@ -1276,13 +1139,11 @@ mappings:
   common_control_id: VEN-05
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: CIS-15.7
   common_control_id: VEN-08
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Secure decommissioning at contract end
@@ -1291,13 +1152,11 @@ mappings:
   common_control_id: APP-01
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: CIS-16.2
   common_control_id: APP-20
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Software vulnerability intake/addressing process
@@ -1306,7 +1165,6 @@ mappings:
   common_control_id: APP-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Third-party component inventory, monthly review
@@ -1315,7 +1173,6 @@ mappings:
   common_control_id: RSK-08
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Application vulnerability severity rating system
@@ -1324,7 +1181,6 @@ mappings:
   common_control_id: AST-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Hardening templates for application infrastructure
@@ -1333,13 +1189,11 @@ mappings:
   common_control_id: APP-13
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: CIS-16.9
   common_control_id: PPL-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Developer application-security/secure-coding training
@@ -1348,13 +1202,11 @@ mappings:
   common_control_id: APP-21
   mapping_type: related
   confidence: medium
-  review_status: final
   source: semantic-mapping-round2
 - control_id: CIS-16.12
   common_control_id: APP-05
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Code-level security checks
@@ -1363,7 +1215,6 @@ mappings:
   common_control_id: END-05
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Application penetration testing at least yearly
@@ -1372,13 +1223,11 @@ mappings:
   common_control_id: INC-08
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: CIS-17.9
   common_control_id: INC-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Incident thresholds established/maintained
@@ -1387,7 +1236,6 @@ mappings:
   common_control_id: END-05
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Formal penetration-testing programme
@@ -1396,7 +1244,6 @@ mappings:
   common_control_id: END-05
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: External tests at least yearly
@@ -1405,7 +1252,6 @@ mappings:
   common_control_id: END-05
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Internal tests at least yearly

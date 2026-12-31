@@ -3079,7 +3079,6 @@ export interface components {
             framework_version: string;
             name: string;
             plugin_id: string;
-            review_status: string;
             scope: components["schemas"]["PackScope"] | null;
         };
         PackApplicabilityList: {

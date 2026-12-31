@@ -85,7 +85,7 @@ reconcile.
 ## Mapping confidence and status
 
 Every mapping carries a confidence (`high` / `medium` / `low`) and a
-`review_status` of `final`; every definition is `status: active`.
+Every definition is `status: active`.
 Mappings are final and derivation applies wherever a mapping exists:
 `equivalent`/`subset` auto-satisfy from the common control, `superset`
 also needs its delta, and `related` stays informational. The layer is
@@ -97,10 +97,10 @@ values on load and sync, so they never surface in the API or dashboard.
 
 - `GET /v1/common-controls?category=&status=&framework=&q=` — list with
   per-control status, mapped counts, frameworks, mapping-type and
-  review-status counts, plus overall posture and coverage.
+  counts, plus overall posture and coverage.
 - `GET /v1/common-controls/{id}` — one control (legacy `CC-01` style ids
   resolve too) with its mapped requirements: mapping type, confidence,
-  review status, delta and current finding status per requirement.
+  delta and current finding status per requirement.
 - `GET /v1/common-controls/posture` — overall common-control posture,
   per-framework coverage and posture, and total coverage.
 - `GET /v1/overview` also carries a `common_control_posture` headline summary,
@@ -125,7 +125,7 @@ Matching rules, in order:
 
 1. **Exact ID** asserted by the author (or the incoming control_id is a
    catalogue ID; legacy `CC-01`…`CC-28` aliases resolve): mapped as
-   `equivalent`, `review_status: final`. If that ID is not in the
+   `equivalent`. If that ID is not in the
    catalogue yet, the control is added under it first, with the plugin
    recorded as its source.
 2. **Strong text match** (identical normalised titles, or a high score
@@ -133,7 +133,7 @@ Matching rules, in order:
    mapping plus a review-queue entry. `related` never auto-passes, so a
    machine guess cannot produce a false pass; only an admin approving
    the queue entry upgrades it to `equivalent`
-   (`review_status: final`).
+   (final).
 3. **Weak or ambiguous match**: review queue only, no mapping row, and
    no catalogue addition (a near-duplicate would poison future
    matching). The requirement keeps direct evaluation.

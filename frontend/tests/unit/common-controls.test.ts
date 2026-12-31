@@ -9,7 +9,6 @@ import {
   normalizeCommonControlDetail,
   normalizeCommonControlList,
   overviewCommonControlPosture,
-  reviewStatusLabel,
   rowMappingKey,
 } from "../../src/lib/common-controls.ts";
 
@@ -26,7 +25,6 @@ describe("common control list normalization", () => {
           frameworks_count: 6,
           evidence_freshness: "fresh",
           owner: "admin",
-          review_status: "final",
         },
       ],
     });
@@ -34,10 +32,6 @@ describe("common control list normalization", () => {
     assert.equal(controls[0].coversCount, 14);
     assert.equal(controls[0].frameworksCount, 6);
     assert.equal(controls[0].evidenceFreshness, "fresh");
-    assert.equal(controls[0].reviewStatus, "final");
-    assert.equal(reviewStatusLabel(controls[0].reviewStatus), "Final mapping");
-    // Legacy pending-review labels from an older server normalise to final.
-    assert.equal(reviewStatusLabel("draft"), "Final mapping");
   });
 
   it("accepts a bare array and alternate spellings, unknowns stay unknown", () => {
@@ -50,8 +44,6 @@ describe("common control list normalization", () => {
     assert.equal(controls[0].status, "unknown");
     assert.equal(controls[0].coversCount, null);
     assert.equal(controls[0].owner, null);
-    assert.equal(controls[0].reviewStatus, null);
-    assert.equal(reviewStatusLabel(controls[0].reviewStatus), "Review status not stated");
   });
 
   it("returns empty for absent or malformed payloads", () => {
@@ -92,7 +84,6 @@ describe("common control detail normalization", () => {
             title: "Report incidents",
             mapping_type: "superset",
             confidence: "high",
-            review_status: "final",
             delta: { description: "Report within 6 hours" },
           },
           {
@@ -101,7 +92,6 @@ describe("common control detail normalization", () => {
             control_id: "ISO27001-A.5.24",
             mapping_type: "equivalent",
             confidence: "medium",
-            review_status: "final",
           },
         ],
       },
@@ -110,14 +100,12 @@ describe("common control detail normalization", () => {
     assert.ok(detail);
     assert.equal(detail.coversCount, 2);
     assert.equal(detail.frameworksCount, 2);
-    assert.equal(detail.mappedRows[0].reviewStatus, "final");
     const groups = groupMappedRowsByFramework(detail.mappedRows);
     assert.deepEqual(
       groups.map((g) => g.framework),
       ["cert-in", "iso27001"]
     );
     assert.equal(groups[0].rows[0].delta, "Report within 6 hours");
-    assert.equal(groups[1].rows[0].reviewStatus, "final");
   });
 
   it("accepts grouped-by-framework mappings", () => {

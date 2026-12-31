@@ -707,8 +707,6 @@ pub struct ControlMappingDefinition {
     pub delta: Option<MappingDelta>,
     /// `high`, `medium` or `low` mapping confidence, shown to the user.
     pub confidence: String,
-    /// `final` for shipped mappings (legacy labels are normalised on load).
-    pub review_status: String,
     #[serde(default)]
     pub source: String,
 }

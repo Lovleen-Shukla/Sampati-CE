@@ -162,7 +162,6 @@ export interface PackApplicability {
   framework: string;
   framework_version: string;
   control_count: number;
-  review_status: string;
   scope: PackScope | null;
 }
 

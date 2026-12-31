@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Common-control API: the user's task list is common controls, framework
 //! requirements are the drill-down. Every response carries mapping type,
-//! confidence and the final review status.
+//! confidence.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -47,9 +47,6 @@ pub struct CommonControlSummary {
     pub framework_count: usize,
     pub frameworks: Vec<String>,
     pub mapping_type_counts: BTreeMap<String, usize>,
-    pub review_status_counts: BTreeMap<String, usize>,
-    /// `final` for shipped mappings.
-    pub review_status: String,
     pub evidence_freshness: Option<serde_json::Value>,
     pub manual_evidence: Option<ManualEvidenceSpec>,
     pub mapped_controls: Vec<MappedControl>,
@@ -97,7 +94,6 @@ pub struct MappedControl {
     pub severity: Option<String>,
     pub mapping_type: String,
     pub confidence: String,
-    pub review_status: String,
     pub source: String,
     pub delta: Option<MappingDelta>,
     pub finding_status: Option<String>,
@@ -307,7 +303,6 @@ fn mapped_controls_of(state: &LayerState, cc: &CommonControl) -> Vec<MappedContr
                 severity: installed.map(|c| c.severity.clone()),
                 mapping_type: mapping.mapping_type.as_str().to_string(),
                 confidence: mapping.confidence.clone(),
-                review_status: mapping.review_status.clone(),
                 source: mapping.source.clone(),
                 delta: mapping.delta.clone(),
                 status: finding_status.clone(),
@@ -322,13 +317,9 @@ fn summarize(state: &LayerState, cc: &CommonControl) -> CommonControlSummary {
     frameworks.sort();
     frameworks.dedup();
     let mut mapping_type_counts: BTreeMap<String, usize> = BTreeMap::new();
-    let mut review_status_counts: BTreeMap<String, usize> = BTreeMap::new();
     for mapping in &cc.mappings {
         *mapping_type_counts
             .entry(mapping.mapping_type.as_str().to_string())
-            .or_insert(0) += 1;
-        *review_status_counts
-            .entry(mapping.review_status.clone())
             .or_insert(0) += 1;
     }
     let (status, reason, evidence_ids, last_seen) =
@@ -359,8 +350,6 @@ fn summarize(state: &LayerState, cc: &CommonControl) -> CommonControlSummary {
         framework_count: frameworks.len(),
         frameworks,
         mapping_type_counts,
-        review_status: "final".to_string(),
-        review_status_counts,
         evidence_freshness: last_seen
             .as_ref()
             .map(|seen| serde_json::json!({ "last_evidence_at": seen })),
@@ -406,16 +395,12 @@ fn coverage_of(state: &LayerState) -> CoverageCounts {
             .count()
     };
     let mut mappings_by_type: BTreeMap<String, usize> = BTreeMap::new();
-    let mut mappings_by_review_status: BTreeMap<String, usize> = BTreeMap::new();
     let mut mappings = 0;
     for cc in &state.controls {
         for mapping in &cc.mappings {
             mappings += 1;
             *mappings_by_type
                 .entry(mapping.mapping_type.as_str().to_string())
-                .or_insert(0) += 1;
-            *mappings_by_review_status
-                .entry(mapping.review_status.clone())
                 .or_insert(0) += 1;
         }
     }
@@ -431,7 +416,6 @@ fn coverage_of(state: &LayerState) -> CoverageCounts {
             .count(),
         mappings,
         mappings_by_type,
-        mappings_by_review_status,
     }
 }
 
