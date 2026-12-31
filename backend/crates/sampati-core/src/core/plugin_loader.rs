@@ -9,7 +9,7 @@ use std::time::Duration;
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 use uuid::Uuid;
 
@@ -168,29 +168,68 @@ impl SubprocessPluginExecutor {
             drop(stdin);
         }
 
-        let output = tokio::time::timeout(self.timeout, child.wait_with_output())
-            .await
-            .map_err(|_| {
-                format!(
-                    "Plugin subprocess timed out after {}s",
-                    self.timeout.as_secs()
-                )
-            })?
-            .map_err(|e| {
-                format!(
-                    "Plugin subprocess wait error: {}",
-                    redact_string(&e.to_string(), &secret_refs)
-                )
-            })?;
+        // Bounded output: a plugin must not exhaust host memory by
+        // printing without limit. Reads stop at the cap and the process
+        // is killed by kill_on_drop when the future is dropped.
+        const MAX_PLUGIN_STDOUT_BYTES: u64 = 16 * 1024 * 1024;
+        const MAX_PLUGIN_STDERR_BYTES: u64 = 256 * 1024;
+        let mut stdout_pipe = child.stdout.take();
+        let mut stderr_pipe = child.stderr.take();
+        let read_capped = async move {
+            let read_stdout = async {
+                let mut buf = Vec::new();
+                if let Some(pipe) = stdout_pipe.as_mut() {
+                    let _ = pipe
+                        .take(MAX_PLUGIN_STDOUT_BYTES + 1)
+                        .read_to_end(&mut buf)
+                        .await;
+                }
+                buf
+            };
+            let read_stderr = async {
+                let mut buf = Vec::new();
+                if let Some(pipe) = stderr_pipe.as_mut() {
+                    let _ = pipe
+                        .take(MAX_PLUGIN_STDERR_BYTES + 1)
+                        .read_to_end(&mut buf)
+                        .await;
+                }
+                buf
+            };
+            tokio::join!(read_stdout, read_stderr)
+        };
+        let (status, stdout_bytes, stderr_bytes) = tokio::time::timeout(self.timeout, async {
+            let (out, err) = read_capped.await;
+            let status = child.wait().await;
+            (status, out, err)
+        })
+        .await
+        .map_err(|_| {
+            format!(
+                "Plugin subprocess timed out after {}s",
+                self.timeout.as_secs()
+            )
+        })?;
+        let status = status.map_err(|e| {
+            format!(
+                "Plugin subprocess wait error: {}",
+                redact_string(&e.to_string(), &secret_refs)
+            )
+        })?;
+        if stdout_bytes.len() as u64 > MAX_PLUGIN_STDOUT_BYTES {
+            return Err(format!(
+                "Plugin produced more than {} MB of output and was stopped",
+                MAX_PLUGIN_STDOUT_BYTES / (1024 * 1024)
+            ));
+        }
 
-        let stdout_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        let stderr_str =
-            redact_string(String::from_utf8_lossy(&output.stderr).trim(), &secret_refs);
+        let stdout_str = String::from_utf8_lossy(&stdout_bytes).trim().to_string();
+        let stderr_str = redact_string(String::from_utf8_lossy(&stderr_bytes).trim(), &secret_refs);
 
-        if !output.status.success() && stdout_str.is_empty() {
+        if !status.success() && stdout_str.is_empty() {
             return Err(format!(
                 "Plugin exited with status {}{}",
-                output.status,
+                status,
                 if stderr_str.is_empty() {
                     String::new()
                 } else {

@@ -211,11 +211,13 @@ async fn fresh_dashboard_is_neutral_and_headline_follows_focus() {
     assert_eq!(overview["headline_state"], "evaluated");
     assert!(overview["headline_evaluated_controls"].as_u64().unwrap() > 0);
 
-    // Connected+configured instance counts; error and disabled do not.
+    // Only a credential-tested (healthy/partial) instance counts as
+    // connected (#147); merely configured, error and disabled do not.
     {
         let conn = state.db.lock();
         for (id, status, enabled) in [
-            ("inst-ok", "configured", 1),
+            ("inst-ok", "healthy", 1),
+            ("inst-untested", "configured", 1),
             ("inst-error", "error", 1),
             ("inst-off", "healthy", 0),
         ] {

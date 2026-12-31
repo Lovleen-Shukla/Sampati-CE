@@ -7,8 +7,9 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::contracts::{
-    CheckResult, CollectContext, ControlDefinition, EvaluationStatus, EvidenceRecord,
-    HealthCheckResult, MapValue, MappingType, RuleEngine, RuleSpec, Severity,
+    CheckResult, CollectContext, CollectionStatus, ControlDefinition, EvaluationStatus,
+    EvidenceRecord, HealthCheckResult, MapValue, MappingType, RuleEngine, RuleSpec, Severity,
+    redact_secrets_value,
 };
 use crate::core::audit::append_audit_event;
 use crate::core::common_controls::{
@@ -20,6 +21,8 @@ use crate::core::crypto::{KeyRing, decrypt_instance_secrets};
 use crate::core::extensions::AppExtensionHooks;
 use crate::core::marketplace::is_version_revoked;
 use crate::core::normalizer::normalize_evidence_record;
+use crate::core::plugin_installer::verify_plugin_integrity;
+use crate::core::plugin_lifecycle::{redact_connector_error, validate_evidence_batch};
 use crate::core::plugin_loader::{LoadedCompliancePlugin, PluginExecutor, PluginRegistry};
 use crate::core::posture::record_posture_snapshot_filtered;
 use crate::core::rule_evaluator::evaluate_control;
@@ -126,6 +129,56 @@ fn ensure_not_revoked(conn: &Connection, instance: &PluginInstanceRow) -> Result
     Ok(())
 }
 
+/// Tests connector credentials against the plugin's health check without
+/// persisting anything. Creation, configuration edits and secret rotation
+/// run this first: "connected" must mean the credentials were actually
+/// tested, and a failed test saves nothing.
+pub async fn test_connector_credentials(
+    registry: &PluginRegistry,
+    executor: &dyn PluginExecutor,
+    plugin_id: &str,
+    config: &serde_json::Map<String, Value>,
+    secrets: &HashMap<String, String>,
+) -> Result<HealthCheckResult, String> {
+    let plugin = registry.platform_plugins.get(plugin_id).ok_or_else(|| {
+        format!("Platform plugin '{plugin_id}' is not currently loaded in registry")
+    })?;
+    let known_secret_strings: Vec<String> = secrets.values().cloned().collect();
+    let known_secret_refs: Vec<&str> = known_secret_strings.iter().map(String::as_str).collect();
+    let ctx = CollectContext {
+        instance_id: "credential-test".to_string(),
+        org_id: String::new(),
+        entity_id: String::new(),
+        config: config.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        secrets: secrets.clone(),
+    };
+    let result = match executor.health_check(plugin, &ctx).await {
+        Ok(res) => res,
+        Err(err) => HealthCheckResult {
+            ok: false,
+            message: err,
+            details: MapValue::new(),
+        },
+    };
+    Ok(HealthCheckResult {
+        ok: result.ok,
+        message: redact_connector_error(&result.message, &known_secret_refs),
+        details: match redact_secrets_value(
+            &Value::Object(
+                result
+                    .details
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect(),
+            ),
+            &known_secret_refs,
+        ) {
+            Value::Object(map) => map.into_iter().collect(),
+            _ => MapValue::new(),
+        },
+    })
+}
+
 pub async fn test_instance_connection(
     db: &Database,
     scope: &TenantScope,
@@ -166,7 +219,13 @@ pub async fn test_instance_connection(
                 instance.plugin_id
             )
         })?;
+    {
+        let conn = db.lock();
+        verify_plugin_integrity(&conn, &instance.plugin_id, &plugin.plugin_dir)?;
+    }
 
+    let known_secret_strings: Vec<String> = secrets.values().cloned().collect();
+    let known_secret_refs: Vec<&str> = known_secret_strings.iter().map(String::as_str).collect();
     let ctx = CollectContext {
         instance_id: instance.id.clone(),
         org_id: scope.org_id.clone(),
@@ -175,12 +234,29 @@ pub async fn test_instance_connection(
         secrets,
     };
 
-    let result = match executor.health_check(plugin, &ctx).await {
+    let raw_result = match executor.health_check(plugin, &ctx).await {
         Ok(res) => res,
         Err(err) => HealthCheckResult {
             ok: false,
             message: err,
             details: MapValue::new(),
+        },
+    };
+    let result = HealthCheckResult {
+        ok: raw_result.ok,
+        message: redact_connector_error(&raw_result.message, &known_secret_refs),
+        details: match redact_secrets_value(
+            &Value::Object(
+                raw_result
+                    .details
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect(),
+            ),
+            &known_secret_refs,
+        ) {
+            Value::Object(map) => map.into_iter().collect(),
+            _ => MapValue::new(),
         },
     };
 
@@ -316,6 +392,11 @@ pub async fn collect_for_instance(
             )
         })?;
 
+    {
+        let conn = db.lock();
+        verify_plugin_integrity(&conn, &instance.plugin_id, &plugin.plugin_dir)?;
+    }
+
     let known_secret_strings: Vec<String> = secrets.values().cloned().collect();
     let known_secret_refs: Vec<&str> = known_secret_strings.iter().map(String::as_str).collect();
 
@@ -332,11 +413,28 @@ pub async fn collect_for_instance(
 
     let (status_str, records_stored, errors) = match batch_res {
         Ok(batch) => {
+            // Declared evidence types only, sane timestamps, size limits,
+            // secret-redacted errors. Invalid records are dropped and
+            // reported, never stored.
+            let batch_status = batch.status.clone();
+            let validated =
+                validate_evidence_batch(&plugin.manifest, batch, Utc::now(), &known_secret_refs);
             let conn = db.lock();
-            let st = match batch.status {
-                crate::contracts::CollectionStatus::Complete => "healthy",
-                crate::contracts::CollectionStatus::Partial => "partial",
-                crate::contracts::CollectionStatus::Error => "error",
+            let st = if validated.dropped > 0 && validated.records.is_empty() {
+                "error"
+            } else if validated.dropped > 0 {
+                "partial"
+            } else {
+                match batch_status {
+                    CollectionStatus::Complete => "healthy",
+                    CollectionStatus::Partial => "partial",
+                    CollectionStatus::Error => "error",
+                }
+            };
+            let batch = crate::contracts::EvidenceBatch {
+                status: batch_status,
+                records: validated.records,
+                errors: validated.errors,
             };
             conn.execute_batch("BEGIN IMMEDIATE")
                 .map_err(|e| e.to_string())?;
@@ -388,6 +486,7 @@ pub async fn collect_for_instance(
             (st.to_string(), stored, batch.errors)
         }
         Err(err) => {
+            let err = redact_connector_error(&err, &known_secret_refs);
             let conn = db.lock();
             conn.execute(
                 "UPDATE plugin_instances SET status = 'error', last_error = ?1, updated_at = ?2 WHERE id = ?3 AND org_id = ?4 AND entity_id = ?5",

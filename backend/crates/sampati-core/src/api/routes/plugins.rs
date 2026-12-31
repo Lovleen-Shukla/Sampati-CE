@@ -14,18 +14,20 @@ use crate::api::auth::{authenticate, rate_limit_user, require_min_role};
 use crate::api::error::ApiError;
 use crate::contracts::{PluginManifest, redact_secrets_value};
 use crate::core::audit::append_audit_event;
-use crate::core::crypto::store_encrypted_secret;
+use crate::core::crypto::{decrypt_instance_secrets, store_encrypted_secret};
 use crate::core::marketplace::{
     fetch_marketplace_index, install_from_marketplace, marketplace_cache_path,
     sync_revoked_versions,
 };
 use crate::core::pipeline::{
-    collect_for_instance, load_plugin_instance_row, test_instance_connection,
+    collect_for_instance, load_plugin_instance_row, test_connector_credentials,
+    test_instance_connection,
 };
 use crate::core::plugin_installer::{
     install_plugin_archive, install_yaml_compliance_pack, set_plugin_enabled,
     sync_installed_plugins_table, uninstall_plugin,
 };
+use crate::core::plugin_lifecycle::{is_secret_field, validate_instance_config};
 use crate::core::plugin_loader::{discover_plugins, reconcile_compliance_plugins};
 use crate::core::security::Role;
 use crate::db::{PluginInstanceRow, now_iso};
@@ -152,6 +154,10 @@ pub struct InstallYamlPluginRequest {
     pub controls_yaml: String,
     #[serde(default)]
     pub laws: Vec<LawFileInput>,
+    /// Set after the admin reviews permission/configuration changes an
+    /// update would apply (see UPDATE_CHANGES_REQUIRE_ACK errors).
+    #[serde(default)]
+    pub acknowledge_changes: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -172,6 +178,8 @@ pub struct InstallMarketplacePluginRequest {
     pub version: Option<String>,
     #[serde(default)]
     pub allow_unverified: bool,
+    #[serde(default)]
+    pub acknowledge_changes: bool,
 }
 
 pub async fn marketplace_index(
@@ -222,6 +230,7 @@ pub async fn marketplace_install(
         req.plugin_id.trim(),
         req.version.as_deref(),
         req.allow_unverified,
+        req.acknowledge_changes,
         &user.email,
         &user.org_id,
         &user.entity_id,
@@ -433,6 +442,7 @@ pub async fn install_archive(
 
     let mut filename = String::new();
     let mut archive_bytes: Option<Vec<u8>> = None;
+    let mut acknowledge_changes = false;
 
     while let Some(field) = multipart
         .next_field()
@@ -445,6 +455,9 @@ pub async fn install_archive(
                 ApiError::new(e.status(), format!("Failed reading plugin archive: {e}"))
             })?;
             archive_bytes = Some(data.to_vec());
+        } else if field.name() == Some("acknowledge_changes") {
+            let text = field.text().await.unwrap_or_default();
+            acknowledge_changes = matches!(text.trim(), "true" | "1" | "yes");
         }
     }
 
@@ -461,6 +474,7 @@ pub async fn install_archive(
             &user.email,
             Some(&user.org_id),
             Some(&user.entity_id),
+            acknowledge_changes,
         )
         .map_err(ApiError::bad_request)?
     };
@@ -495,6 +509,7 @@ pub async fn install_yaml(
             &user.email,
             Some(&user.org_id),
             Some(&user.entity_id),
+            req.acknowledge_changes,
         )
         .map_err(ApiError::bad_request)?
     };
@@ -514,7 +529,7 @@ pub async fn toggle_installed_plugin(
     rate_limit_user(&state, &user, "plugin-action", 60, 60)?;
     let reg = crate::sync_util::read_recovering(&state.registry).clone();
 
-    let summary = {
+    let (summary, paused_instances) = {
         let conn = state.db.lock();
         set_plugin_enabled(
             &state.settings.plugins_dir,
@@ -535,6 +550,7 @@ pub async fn toggle_installed_plugin(
         "synced_controls": summary.synced_controls,
         "pruned_controls": summary.pruned_controls,
         "pruned_findings": summary.pruned_findings,
+        "paused_instances": paused_instances,
     })))
 }
 
@@ -548,7 +564,7 @@ pub async fn uninstall_installed_plugin(
     rate_limit_user(&state, &user, "plugin-action", 60, 60)?;
     let current_reg = crate::sync_util::read_recovering(&state.registry).clone();
 
-    let (next_reg, summary) = {
+    let outcome = {
         let conn = state.db.lock();
         uninstall_plugin(
             &state.settings.plugins_dir,
@@ -561,13 +577,15 @@ pub async fn uninstall_installed_plugin(
         )
         .map_err(ApiError::bad_request)?
     };
-    *crate::sync_util::write_recovering(&state.registry) = next_reg;
+    *crate::sync_util::write_recovering(&state.registry) = outcome.registry;
 
     Ok(Json(json!({
         "uninstalled": plugin_id,
-        "pruned_controls": summary.pruned_controls,
-        "pruned_findings": summary.pruned_findings,
-        "pruned_chunks": summary.pruned_chunks,
+        "pruned_controls": outcome.summary.pruned_controls,
+        "pruned_findings": outcome.summary.pruned_findings,
+        "pruned_chunks": outcome.summary.pruned_chunks,
+        "deleted_instances": outcome.deleted_instances,
+        "deleted_secrets": outcome.deleted_secrets,
     })))
 }
 
@@ -588,10 +606,15 @@ pub async fn sync(
     let org_id = user.org_id.clone();
     let entity_id = user.entity_id.clone();
     let actor = user.email.clone();
-    let (new_registry, summary) = tokio::task::spawn_blocking(move || {
+    let (new_registry, summary, integrity_mismatches) = tokio::task::spawn_blocking(move || {
         let new_registry = discover_plugins(&plugins_dir);
         let conn = db.lock();
-        sync_installed_plugins_table(&plugins_dir, &conn, &new_registry)?;
+        let records = sync_installed_plugins_table(&plugins_dir, &conn, &new_registry)?;
+        let integrity_mismatches: Vec<String> = records
+            .iter()
+            .filter(|r| r.integrity_status == "mismatch")
+            .map(|r| r.plugin_id.clone())
+            .collect();
         let s = reconcile_compliance_plugins(&conn, &new_registry)?;
         append_audit_event(
             &conn,
@@ -607,7 +630,7 @@ pub async fn sync(
                 "pruned_chunks": s.pruned_chunks,
             }),
         )?;
-        Ok::<_, String>((new_registry, s))
+        Ok::<_, String>((new_registry, s, integrity_mismatches))
     })
     .await
     .map_err(|e| ApiError::internal(format!("Plugin sync task failed: {e}")))?
@@ -629,6 +652,7 @@ pub async fn sync(
         "platform_plugins": platform_ids,
         "compliance_plugins": compliance_ids,
         "load_errors": load_errors,
+        "integrity_mismatches": integrity_mismatches,
     })))
 }
 
@@ -681,9 +705,14 @@ pub async fn create_instance(
     rate_limit_user(&state, &user, "plugin-action", 60, 60)?;
     let scope = user.scope();
 
-    let manifest = {
+    if req.display_name.trim().is_empty() {
+        return Err(ApiError::bad_request("display_name is required"));
+    }
+
+    let (manifest, registry) = {
         let reg = crate::sync_util::read_recovering(&state.registry);
-        reg.platform_plugins
+        let manifest = reg
+            .platform_plugins
             .get(&req.plugin_id)
             .map(|p| p.manifest.clone())
             .ok_or_else(|| {
@@ -691,62 +720,69 @@ pub async fn create_instance(
                     "Platform plugin '{}' is not available in catalog",
                     req.plugin_id
                 ))
-            })?
+            })?;
+        (manifest, reg.clone())
     };
 
-    let mut sanitized_config = Map::new();
-    for field in &manifest.config_schema {
-        if field.secret {
-            if field.required
-                && req
-                    .secrets
-                    .get(&field.name)
-                    .is_none_or(|s| s.trim().is_empty())
-            {
-                return Err(ApiError::bad_request(format!(
-                    "Missing required secret field '{}'",
-                    field.name
-                )));
-            }
-            continue;
-        }
-        if let Some(val) = req.config.get(&field.name) {
-            sanitized_config.insert(field.name.clone(), val.clone());
-        } else if let Some(ref def) = field.default {
-            sanitized_config.insert(field.name.clone(), def.clone());
-        } else if field.required {
+    // Strict validation: unknown fields, secret fields in plain config,
+    // undeclared secrets, wrong types and missing required values are
+    // rejected instead of silently dropped or stored.
+    let secrets: HashMap<String, String> = req
+        .secrets
+        .iter()
+        .filter(|(_, v)| !v.trim().is_empty())
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    let sanitized_config = validate_instance_config(&manifest, &req.config, &secrets)
+        .map_err(ApiError::bad_request)?;
+
+    {
+        let conn = state.db.lock();
+        let disabled: Option<i64> = conn
+            .query_row(
+                "SELECT enabled FROM installed_plugins WHERE plugin_id = ?1",
+                params![&manifest.id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| {
+                ApiError::internal(format!("Failed checking plugin enabled state: {e}"))
+            })?;
+        if disabled == Some(0) {
             return Err(ApiError::bad_request(format!(
-                "Missing required configuration field '{}'",
-                field.name
+                "Plugin '{}' is currently disabled in catalog; enable it before creating connections",
+                manifest.id
             )));
         }
     }
 
-    let id = Uuid::new_v4().to_string();
-    let now = now_iso();
-
-    let conn = state.db.lock();
-    let disabled: Option<i64> = conn
-        .query_row(
-            "SELECT enabled FROM installed_plugins WHERE plugin_id = ?1",
-            params![&manifest.id],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(|e| ApiError::internal(format!("Failed checking plugin enabled state: {e}")))?;
-    if disabled == Some(0) {
+    // Credentials are tested before anything is saved: a failed test
+    // stores no instance and no secret, and "connected" only ever means
+    // the health check actually passed.
+    let health = test_connector_credentials(
+        &registry,
+        state.executor.as_ref(),
+        &manifest.id,
+        &sanitized_config,
+        &secrets,
+    )
+    .await
+    .map_err(ApiError::bad_request)?;
+    if !health.ok {
         return Err(ApiError::bad_request(format!(
-            "Plugin '{}' is currently disabled in catalog; enable it before creating connections",
-            manifest.id
+            "Connector credentials test failed; nothing was saved. {}",
+            health.message
         )));
     }
+
+    let id = Uuid::new_v4().to_string();
+    let now = now_iso();
+    let conn = state.db.lock();
     let mut secret_refs = HashMap::new();
-    for (k, v) in &req.secrets {
-        if !v.trim().is_empty() {
-            let (sid, _) = store_encrypted_secret(&conn, &scope, &state.keyring, v)
-                .map_err(ApiError::internal)?;
-            secret_refs.insert(k.clone(), sid);
-        }
+    for (k, v) in &secrets {
+        let (sid, _) =
+            store_encrypted_secret(&conn, &scope, &state.keyring, v).map_err(ApiError::internal)?;
+        secret_refs.insert(k.clone(), sid);
     }
 
     let cfg_json = serde_json::to_string(&Value::Object(sanitized_config))
@@ -759,7 +795,7 @@ pub async fn create_instance(
 
     conn.execute(
         "INSERT INTO plugin_instances (id, org_id, entity_id, plugin_id, plugin_version, display_name, config, secret_refs, schedule_cron, status, last_error, last_health_check_at, last_collected_at, enabled, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'configured', NULL, NULL, NULL, 1, ?10, ?10)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'healthy', NULL, ?10, NULL, 1, ?10, ?10)",
         params![
             &id,
             &scope.org_id,
@@ -782,7 +818,7 @@ pub async fn create_instance(
         &user.email,
         "plugin.instance.create",
         &id,
-        json!({"plugin_id": manifest.id, "display_name": req.display_name.trim()}),
+        json!({"plugin_id": manifest.id, "display_name": req.display_name.trim(), "credentials_tested": true}),
     )
     .map_err(ApiError::internal)?;
 
@@ -801,22 +837,9 @@ pub async fn update_instance(
     rate_limit_user(&state, &user, "plugin-action", 60, 60)?;
     let scope = user.scope();
 
-    let conn = state.db.lock();
-    let existing = load_plugin_instance_row(&conn, &scope, &id).map_err(ApiError::not_found)?;
-
-    let secret_field_names: Vec<String> = {
-        let reg = crate::sync_util::read_recovering(&state.registry);
-        reg.platform_plugins
-            .get(&existing.plugin_id)
-            .map(|p| {
-                p.manifest
-                    .config_schema
-                    .iter()
-                    .filter(|f| f.secret)
-                    .map(|f| f.name.clone())
-                    .collect()
-            })
-            .unwrap_or_default()
+    let existing = {
+        let conn = state.db.lock();
+        load_plugin_instance_row(&conn, &scope, &id).map_err(ApiError::not_found)?
     };
 
     let next_name = req
@@ -826,30 +849,83 @@ pub async fn update_instance(
         .filter(|s| !s.is_empty())
         .unwrap_or(&existing.display_name)
         .to_string();
+    if req.display_name.is_some() && next_name.is_empty() {
+        return Err(ApiError::bad_request("display_name must not be empty"));
+    }
 
-    let next_config = if let Some(mut cfg_map) = req.config {
-        for s_name in &secret_field_names {
-            cfg_map.remove(s_name);
+    // A configuration change is strictly validated and the credentials
+    // are re-tested with the existing secrets before anything is saved.
+    let mut tested_at: Option<String> = None;
+    let next_config = if let Some(cfg_map) = req.config {
+        let (manifest, registry) = {
+            let reg = crate::sync_util::read_recovering(&state.registry);
+            let manifest = reg
+                .platform_plugins
+                .get(&existing.plugin_id)
+                .map(|p| p.manifest.clone())
+                .ok_or_else(|| {
+                    ApiError::bad_request(format!(
+                        "Platform plugin '{}' is not available in catalog; configuration cannot be validated",
+                        existing.plugin_id
+                    ))
+                })?;
+            (manifest, reg.clone())
+        };
+        let secrets = {
+            let conn = state.db.lock();
+            decrypt_instance_secrets(&conn, &scope, &existing.secret_refs, &state.keyring)
+                .map_err(ApiError::internal)?
+        };
+        let sanitized = validate_instance_config(&manifest, &cfg_map, &secrets)
+            .map_err(ApiError::bad_request)?;
+        let existing_config_map = match &existing.config {
+            Value::Object(map) => map.clone(),
+            _ => Map::new(),
+        };
+        if sanitized != existing_config_map {
+            let health = test_connector_credentials(
+                &registry,
+                state.executor.as_ref(),
+                &existing.plugin_id,
+                &sanitized,
+                &secrets,
+            )
+            .await
+            .map_err(ApiError::bad_request)?;
+            if !health.ok {
+                return Err(ApiError::bad_request(format!(
+                    "Connector credentials test failed with the new configuration; nothing was saved. {}",
+                    health.message
+                )));
+            }
+            tested_at = Some(now_iso());
         }
-        serde_json::to_string(&Value::Object(cfg_map)).unwrap_or_else(|_| "{}".to_string())
+        serde_json::to_string(&Value::Object(sanitized)).unwrap_or_else(|_| "{}".to_string())
     } else {
         serde_json::to_string(&existing.config).unwrap_or_else(|_| "{}".to_string())
     };
 
     let next_cron = match req.schedule_cron {
         Some(opt) => validate_schedule_cron(opt.as_deref())?,
-        None => existing.schedule_cron,
+        None => existing.schedule_cron.clone(),
     };
     let next_enabled = req.enabled.unwrap_or(existing.enabled);
     let now = now_iso();
 
+    let conn = state.db.lock();
     conn.execute(
-        "UPDATE plugin_instances SET display_name = ?1, config = ?2, schedule_cron = ?3, enabled = ?4, updated_at = ?5 WHERE id = ?6 AND org_id = ?7 AND entity_id = ?8",
+        "UPDATE plugin_instances SET display_name = ?1, config = ?2, schedule_cron = ?3, enabled = ?4,
+                status = CASE WHEN ?5 IS NOT NULL THEN 'healthy' ELSE status END,
+                last_error = CASE WHEN ?5 IS NOT NULL THEN NULL ELSE last_error END,
+                last_health_check_at = COALESCE(?5, last_health_check_at),
+                updated_at = ?6
+         WHERE id = ?7 AND org_id = ?8 AND entity_id = ?9",
         params![
             &next_name,
             &next_config,
             &next_cron,
             if next_enabled { 1i64 } else { 0i64 },
+            &tested_at,
             &now,
             &id,
             &scope.org_id,
@@ -865,7 +941,7 @@ pub async fn update_instance(
         &user.email,
         "plugin.instance.update",
         &id,
-        json!({"enabled": next_enabled}),
+        json!({"enabled": next_enabled, "credentials_tested": tested_at.is_some()}),
     )
     .map_err(ApiError::internal)?;
 
@@ -927,25 +1003,90 @@ pub async fn rotate_secret(
     }
     let scope = user.scope();
 
+    let existing = {
+        let conn = state.db.lock();
+        load_plugin_instance_row(&conn, &scope, &id).map_err(ApiError::not_found)?
+    };
+
+    let (manifest, registry) = {
+        let reg = crate::sync_util::read_recovering(&state.registry);
+        let manifest = reg
+            .platform_plugins
+            .get(&existing.plugin_id)
+            .map(|p| p.manifest.clone())
+            .ok_or_else(|| {
+                ApiError::bad_request(format!(
+                    "Platform plugin '{}' is not available in catalog; secret cannot be validated",
+                    existing.plugin_id
+                ))
+            })?;
+        (manifest, reg.clone())
+    };
+    let field = manifest
+        .config_schema
+        .iter()
+        .find(|f| f.name == req.field_name)
+        .ok_or_else(|| {
+            ApiError::bad_request(format!(
+                "Unknown secret field '{}' for plugin '{}'",
+                req.field_name, existing.plugin_id
+            ))
+        })?;
+    if !is_secret_field(field) {
+        return Err(ApiError::bad_request(format!(
+            "Field '{}' is not declared as a secret in plugin '{}'",
+            req.field_name, existing.plugin_id
+        )));
+    }
+
+    // The new secret is tested before it replaces the old one: a bad
+    // rotation keeps the working credential.
+    let mut secrets = {
+        let conn = state.db.lock();
+        decrypt_instance_secrets(&conn, &scope, &existing.secret_refs, &state.keyring)
+            .map_err(ApiError::internal)?
+    };
+    secrets.insert(req.field_name.clone(), req.new_value.clone());
+    let config_map = match &existing.config {
+        Value::Object(map) => map.clone(),
+        _ => Map::new(),
+    };
+    let sanitized = validate_instance_config(&manifest, &config_map, &secrets)
+        .map_err(ApiError::bad_request)?;
+    let health = test_connector_credentials(
+        &registry,
+        state.executor.as_ref(),
+        &existing.plugin_id,
+        &sanitized,
+        &secrets,
+    )
+    .await
+    .map_err(ApiError::bad_request)?;
+    if !health.ok {
+        return Err(ApiError::bad_request(format!(
+            "Connector credentials test failed with the new secret; the previous secret was kept. {}",
+            health.message
+        )));
+    }
+
     let conn = state.db.lock();
     let mut existing = load_plugin_instance_row(&conn, &scope, &id).map_err(ApiError::not_found)?;
-
-    if let Some(old_sid) = existing.secret_refs.get(&req.field_name) {
+    let (new_sid, _) = store_encrypted_secret(&conn, &scope, &state.keyring, &req.new_value)
+        .map_err(ApiError::internal)?;
+    if let Some(old_sid) = existing.secret_refs.insert(req.field_name.clone(), new_sid) {
         let _ = conn.execute(
             "DELETE FROM encrypted_secrets WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
             params![old_sid, &scope.org_id, &scope.entity_id],
         );
     }
-
-    let (new_sid, _) = store_encrypted_secret(&conn, &scope, &state.keyring, &req.new_value)
-        .map_err(ApiError::internal)?;
-    existing.secret_refs.insert(req.field_name.clone(), new_sid);
     let refs_json =
         serde_json::to_string(&existing.secret_refs).unwrap_or_else(|_| "{}".to_string());
     let now = now_iso();
 
     conn.execute(
-        "UPDATE plugin_instances SET secret_refs = ?1, updated_at = ?2 WHERE id = ?3 AND org_id = ?4 AND entity_id = ?5",
+        "UPDATE plugin_instances SET secret_refs = ?1, status = 'healthy', last_error = NULL,
+                last_health_check_at = ?2, updated_at = ?2
+         WHERE id = ?3 AND org_id = ?4 AND entity_id = ?5",
         params![&refs_json, &now, &id, &scope.org_id, &scope.entity_id],
     )
     .map_err(|e| ApiError::internal(format!("Failed updating secret refs: {e}")))?;
@@ -957,7 +1098,7 @@ pub async fn rotate_secret(
         &user.email,
         "plugin.instance.rotate_secret",
         &id,
-        json!({"field_name": req.field_name}),
+        json!({"field_name": req.field_name, "credentials_tested": true}),
     )
     .map_err(ApiError::internal)?;
 

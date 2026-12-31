@@ -422,7 +422,7 @@ pub async fn overview(
 
     *plugin_counts.get_mut("total").unwrap() = p_rows.len();
     for (st, enabled) in p_rows {
-        if enabled != 0 && matches!(st.as_str(), "configured" | "healthy" | "partial") {
+        if enabled != 0 && matches!(st.as_str(), "healthy" | "partial") {
             *plugin_counts.get_mut("connected_platform").unwrap() += 1;
         }
         *plugin_counts.entry(st).or_insert(0) += 1;

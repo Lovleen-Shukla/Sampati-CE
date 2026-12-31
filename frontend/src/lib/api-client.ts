@@ -400,9 +400,10 @@ export const api = {
       load_errors: Array<Record<string, string>>;
       installed?: InstalledPluginRecord[];
     }>("/v1/plugins/catalog"),
-  installPluginArchive: (file: File) => {
+  installPluginArchive: (file: File, acknowledgeChanges = false) => {
     const fd = new FormData();
     fd.append("file", file);
+    if (acknowledgeChanges) fd.append("acknowledge_changes", "true");
     return request<{ installed: InstalledPluginRecord }>("/v1/plugins/install", {
       method: "POST",
       body: fd,
@@ -412,6 +413,7 @@ export const api = {
     manifest_yaml: string;
     controls_yaml: string;
     laws?: Array<{ filename: string; content: string }>;
+    acknowledge_changes?: boolean;
   }) =>
     request<{ installed: InstalledPluginRecord }>("/v1/plugins/install-yaml", {
       method: "POST",
@@ -423,29 +425,45 @@ export const api = {
       enabled: boolean;
       synced_controls: number;
       pruned_controls: number;
+      pruned_findings: number;
+      paused_instances: number;
     }>(`/v1/plugins/catalog/${encodeURIComponent(pluginId)}`, {
       method: "PATCH",
       body: JSON.stringify({ enabled }),
     }),
   uninstallPlugin: (pluginId: string) =>
-    request<{ uninstalled: string; pruned_controls: number; pruned_chunks: number }>(
+    request<{
+      uninstalled: string;
+      pruned_controls: number;
+      pruned_findings: number;
+      pruned_chunks: number;
+      deleted_instances: number;
+      deleted_secrets: number;
+    }>(
       `/v1/plugins/catalog/${encodeURIComponent(pluginId)}`,
       { method: "DELETE" }
     ),
   marketplaceIndex: () => request<MarketplaceFetchResponse>("/v1/marketplace"),
-  installMarketplacePlugin: (plugin_id: string, version?: string, allow_unverified = false) =>
+  installMarketplacePlugin: (
+    plugin_id: string,
+    version?: string,
+    allow_unverified = false,
+    acknowledge_changes = false
+  ) =>
     request<{ installed: InstalledPluginRecord }>("/v1/marketplace/install", {
       method: "POST",
-      body: JSON.stringify({ plugin_id, version, allow_unverified }),
+      body: JSON.stringify({ plugin_id, version, allow_unverified, acknowledge_changes }),
     }),
   syncPlugins: () =>
     request<{
       synced_controls: number;
       pruned_controls: number;
+      pruned_findings: number;
       pruned_chunks: number;
       platform_plugins: string[];
       compliance_plugins: string[];
       load_errors: Array<Record<string, string>>;
+      integrity_mismatches: string[];
     }>("/v1/plugins/sync", { method: "POST" }),
   pluginInstances: () => request<PluginInstance[]>("/v1/plugins/instances"),
   createPluginInstance: (body: {

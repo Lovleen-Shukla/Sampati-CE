@@ -5,6 +5,11 @@ import { Lock } from "lucide-react";
 import { t } from "@/i18n";
 import type { ConfigField, PluginManifest } from "@/lib/openapi.types";
 
+/** Secret when either declaration says so (`secret: true` or `type: "secret"`). */
+export function isSecretConfigField(field: ConfigField): boolean {
+  return Boolean(field.secret) || field.type === "secret";
+}
+
 interface SchemaConfigFormProps {
   manifest: PluginManifest;
   mode?: "create" | "edit";
@@ -38,9 +43,9 @@ export function SchemaConfigForm({
   const [values, setValues] = useState<Record<string, unknown>>(() => {
     const initial: Record<string, unknown> = {};
     for (const f of manifest.config_schema) {
-      if (!f.secret && initialConfig && initialConfig[f.name] !== undefined) {
+      if (!isSecretConfigField(f) && initialConfig && initialConfig[f.name] !== undefined) {
         initial[f.name] = initialConfig[f.name];
-      } else if (!f.secret && f.default !== null && f.default !== undefined) {
+      } else if (!isSecretConfigField(f) && f.default !== null && f.default !== undefined) {
         initial[f.name] = f.default;
       } else if (f.type === "boolean") {
         initial[f.name] = false;
@@ -64,7 +69,7 @@ export function SchemaConfigForm({
 
     for (const f of manifest.config_schema) {
       const raw = values[f.name];
-      if (f.secret) {
+      if (isSecretConfigField(f)) {
         if (mode === "edit") {
           continue;
         }
@@ -124,7 +129,7 @@ export function SchemaConfigForm({
       </div>
 
       {manifest.config_schema
-        .filter((f) => !(mode === "edit" && f.secret))
+        .filter((f) => !(mode === "edit" && isSecretConfigField(f)))
         .map((field) => {
           const inputId = `cfg-${field.name}`;
           const labelId = `${inputId}-label`;
@@ -146,7 +151,7 @@ export function SchemaConfigForm({
               htmlFor={inputId}
               className="flex items-center gap-1.5 text-xs font-bold text-primary"
             >
-              {field.secret && <Lock className="h-3.5 w-3.5 text-accent-strong" aria-hidden="true" />}
+              {isSecretConfigField(field) && <Lock className="h-3.5 w-3.5 text-accent-strong" aria-hidden="true" />}
               <span>{field.label}</span>
               {field.required && (
                 <span className="text-danger-strong" aria-hidden="true">
@@ -208,7 +213,7 @@ export function SchemaConfigForm({
             <input
               id={inputId}
               type={
-                field.secret
+                isSecretConfigField(field)
                   ? "password"
                   : field.type === "integer"
                     ? "number"
@@ -220,7 +225,7 @@ export function SchemaConfigForm({
               aria-describedby={descId}
               min={field.min_value ?? undefined}
               max={field.max_value ?? undefined}
-              placeholder={field.placeholder ?? (field.secret ? t("schemaConfig.encryptedPlaceholder") : "")}
+              placeholder={field.placeholder ?? (isSecretConfigField(field) ? t("schemaConfig.encryptedPlaceholder") : "")}
               value={String(values[field.name] ?? "")}
               onChange={(e) => handleFieldChange(field, e.target.value)}
               className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary focus:bg-card"

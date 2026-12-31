@@ -17,6 +17,7 @@ pub mod notifications;
 pub mod pdf_report;
 pub mod pipeline;
 pub mod plugin_installer;
+pub mod plugin_lifecycle;
 pub mod plugin_loader;
 pub mod policies;
 pub mod posture;

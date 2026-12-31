@@ -12,6 +12,10 @@ use zip::ZipArchive;
 
 use crate::contracts::{PluginType, RuleEngine, RuntimeKind};
 use crate::core::audit::append_audit_event;
+use crate::core::plugin_lifecycle::{
+    PluginUpdateChanges, check_manifest_compatibility, compare_versions, diff_manifests,
+    is_downgrade, manifest_sha256_hex, plugin_tree_sha256_hex,
+};
 use crate::core::plugin_loader::{
     PluginRegistry, SyncSummary, discover_plugins, reconcile_compliance_plugins,
 };
@@ -31,6 +35,10 @@ pub struct PluginProvenance {
     pub artifact_sha256: Option<String>,
     #[serde(default)]
     pub manifest_sha256: Option<String>,
+    /// Whole-tree hash of the installed plugin directory, recorded at
+    /// install and re-verified on sync and before collection.
+    #[serde(default)]
+    pub tree_sha256: Option<String>,
     #[serde(default)]
     pub verified_by: Option<String>,
     #[serde(default)]
@@ -51,6 +59,14 @@ pub struct InstalledPluginRecord {
     pub updated_at: DateTime<Utc>,
     pub control_count: usize,
     pub removable: bool,
+    /// `verified`, `baselined` (hash recorded on first sync) or
+    /// `mismatch` (files changed since install; plugin disabled).
+    #[serde(default)]
+    pub integrity_status: String,
+    /// Permission/configuration changes applied by this update, when the
+    /// install was an update that changed them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update_changes: Option<PluginUpdateChanges>,
     #[serde(flatten, default)]
     pub provenance: PluginProvenance,
 }
@@ -333,27 +349,38 @@ fn upsert_installed_plugin_row(
     actor: &str,
     control_count: usize,
     provenance: &PluginProvenance,
+    existing: Option<&ExistingInstallRow>,
+    update_changes: Option<PluginUpdateChanges>,
 ) -> Result<InstalledPluginRecord, String> {
     let now = now_iso();
+    // An update keeps the previous enabled state: a disabled plugin stays
+    // disabled across updates until an admin explicitly re-enables it.
+    let enabled = existing.map(|row| row.enabled).unwrap_or(true);
+    let installed_by = existing
+        .map(|row| row.installed_by.clone())
+        .unwrap_or_else(|| actor.to_string());
+    let installed_at = existing
+        .map(|row| row.installed_at.clone())
+        .unwrap_or_else(|| now.clone());
     conn.execute(
         "INSERT INTO installed_plugins (
             plugin_id, plugin_type, dir_name, source, enabled, version, name, installed_by, installed_at, updated_at,
-            repository_url, commit_sha, artifact_sha256, manifest_sha256, verified_by, verified_at
+            repository_url, commit_sha, artifact_sha256, manifest_sha256, tree_sha256, verified_by, verified_at
          )
-         VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6, ?7, ?8, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
          ON CONFLICT(plugin_id) DO UPDATE SET
            plugin_type = excluded.plugin_type,
            dir_name = excluded.dir_name,
            source = excluded.source,
-           enabled = 1,
+           enabled = excluded.enabled,
            version = excluded.version,
            name = excluded.name,
-           installed_by = excluded.installed_by,
            updated_at = excluded.updated_at,
            repository_url = excluded.repository_url,
            commit_sha = excluded.commit_sha,
            artifact_sha256 = excluded.artifact_sha256,
            manifest_sha256 = excluded.manifest_sha256,
+           tree_sha256 = excluded.tree_sha256,
            verified_by = excluded.verified_by,
            verified_at = excluded.verified_at",
         params![
@@ -361,14 +388,17 @@ fn upsert_installed_plugin_row(
             plugin_type,
             dir_name,
             source,
+            if enabled { 1i64 } else { 0i64 },
             version,
             name,
-            actor,
+            &installed_by,
+            &installed_at,
             &now,
             &provenance.repository_url,
             &provenance.commit_sha,
             &provenance.artifact_sha256,
             &provenance.manifest_sha256,
+            &provenance.tree_sha256,
             &provenance.verified_by,
             &provenance.verified_at,
         ],
@@ -380,29 +410,110 @@ fn upsert_installed_plugin_row(
         plugin_type: plugin_type.to_string(),
         dir_name: dir_name.to_string(),
         source: source.to_string(),
-        enabled: true,
+        enabled,
         version: version.to_string(),
         name: name.to_string(),
-        installed_by: actor.to_string(),
-        installed_at: parse_dt(&now),
+        installed_by,
+        installed_at: parse_dt(&installed_at),
         updated_at: parse_dt(&now),
         control_count,
         removable: true,
+        integrity_status: "verified".to_string(),
+        update_changes,
         provenance: provenance.clone(),
     })
 }
 
-fn manifest_sha256_hex(plugin_dir: &Path) -> Result<String, String> {
-    let manifest_path = if plugin_dir.join("manifest.yaml").is_file() {
-        plugin_dir.join("manifest.yaml")
-    } else if plugin_dir.join("manifest.yml").is_file() {
-        plugin_dir.join("manifest.yml")
-    } else {
-        return Err("Missing manifest.yaml in staged plugin directory".to_string());
-    };
-    let bytes = std::fs::read(&manifest_path)
-        .map_err(|e| format!("Failed reading staged manifest for SHA-256 verification: {e}"))?;
-    Ok(hex::encode(Sha256::digest(&bytes)))
+#[derive(Debug, Clone)]
+struct ExistingInstallRow {
+    version: String,
+    enabled: bool,
+    installed_by: String,
+    installed_at: String,
+    dir_name: String,
+    source: String,
+    provenance: PluginProvenance,
+}
+
+fn load_existing_install_row(
+    conn: &Connection,
+    plugin_id: &str,
+) -> Result<Option<ExistingInstallRow>, String> {
+    conn.query_row(
+        "SELECT version, enabled, installed_by, installed_at, dir_name, source,
+                repository_url, commit_sha, artifact_sha256, manifest_sha256, tree_sha256,
+                verified_by, verified_at
+         FROM installed_plugins WHERE plugin_id = ?1",
+        params![plugin_id],
+        |r| {
+            Ok(ExistingInstallRow {
+                version: r.get(0)?,
+                enabled: r.get::<_, i64>(1)? != 0,
+                installed_by: r.get(2)?,
+                installed_at: r.get(3)?,
+                dir_name: r.get(4)?,
+                source: r.get(5)?,
+                provenance: PluginProvenance {
+                    repository_url: r.get(6)?,
+                    commit_sha: r.get(7)?,
+                    artifact_sha256: r.get(8)?,
+                    manifest_sha256: r.get(9)?,
+                    tree_sha256: r.get(10)?,
+                    verified_by: r.get(11)?,
+                    verified_at: r.get(12)?,
+                },
+            })
+        },
+    )
+    .optional()
+    .map_err(|e| format!("Failed querying installed plugin '{plugin_id}': {e}"))
+}
+
+/// Restores the pre-install database row after a failed update so the
+/// database never describes files that were rolled back.
+fn restore_install_row(
+    conn: &Connection,
+    plugin_id: &str,
+    plugin_type: &str,
+    name: &str,
+    existing: Option<&ExistingInstallRow>,
+) {
+    match existing {
+        Some(row) => {
+            let _ = conn.execute(
+                "UPDATE installed_plugins SET plugin_type = ?1, dir_name = ?2, source = ?3,
+                        enabled = ?4, version = ?5, name = ?6, installed_by = ?7,
+                        installed_at = ?8, repository_url = ?9, commit_sha = ?10,
+                        artifact_sha256 = ?11, manifest_sha256 = ?12, tree_sha256 = ?13,
+                        verified_by = ?14, verified_at = ?15
+                 WHERE plugin_id = ?16",
+                params![
+                    plugin_type,
+                    &row.dir_name,
+                    &row.source,
+                    if row.enabled { 1i64 } else { 0i64 },
+                    &row.version,
+                    name,
+                    &row.installed_by,
+                    &row.installed_at,
+                    &row.provenance.repository_url,
+                    &row.provenance.commit_sha,
+                    &row.provenance.artifact_sha256,
+                    &row.provenance.manifest_sha256,
+                    &row.provenance.tree_sha256,
+                    &row.provenance.verified_by,
+                    &row.provenance.verified_at,
+                    plugin_id,
+                ],
+            );
+        }
+        None => {
+            let _ = conn.execute(
+                "DELETE FROM installed_plugins WHERE plugin_id = ?1",
+                params![plugin_id],
+            );
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -411,6 +522,7 @@ struct StageInstallConstraints<'a> {
     expected_plugin_id: Option<&'a str>,
     expected_version: Option<&'a str>,
     expected_manifest_sha256: Option<&'a str>,
+    acknowledge_changes: bool,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -430,33 +542,28 @@ fn commit_staged_plugin(
     let candidate_dir = validate_container.path().join("candidate");
     copy_dir_recursive(staged_root, &candidate_dir)?;
 
-    if let Some(expected_manifest_hash) = constraints.expected_manifest_sha256 {
-        let actual_manifest_hash = manifest_sha256_hex(&candidate_dir)?;
-        if !actual_manifest_hash.eq_ignore_ascii_case(expected_manifest_hash) {
-            return Err(format!(
-                "Manifest integrity mismatch (expected {expected_manifest_hash}, got {actual_manifest_hash})"
-            ));
-        }
+    let candidate_manifest_hash = manifest_sha256_hex(&candidate_dir)?;
+    if let Some(expected_manifest_hash) = constraints.expected_manifest_sha256
+        && !candidate_manifest_hash.eq_ignore_ascii_case(expected_manifest_hash)
+    {
+        return Err(format!(
+            "Manifest integrity mismatch (expected {expected_manifest_hash}, got {candidate_manifest_hash})"
+        ));
     }
+    let candidate_tree_hash = plugin_tree_sha256_hex(&candidate_dir)?;
 
     let staged_registry = discover_plugins(validate_container.path());
     if let Some(err) = staged_registry.load_errors.get("candidate") {
         return Err(format!("Plugin package validation failed: {err}"));
     }
 
-    let (plugin_id, plugin_type, version, name, control_count) = if let Some(p) =
+    let (manifest, plugin_type, control_count) = if let Some(p) =
         staged_registry.platform_plugins.values().next()
     {
         if constraints.require_pure_yaml {
             return Err("YAML installer accepts compliance plugins only; use Archive Upload for platform plugins".to_string());
         }
-        (
-            p.manifest.id.clone(),
-            "platform".to_string(),
-            p.manifest.version.clone(),
-            p.manifest.name.clone(),
-            0usize,
-        )
+        (p.manifest.clone(), "platform".to_string(), 0usize)
     } else if let Some(c) = staged_registry.compliance_plugins.values().next() {
         if constraints.require_pure_yaml
             && (c.manifest.runtime == Some(RuntimeKind::Node)
@@ -471,15 +578,16 @@ fn commit_staged_plugin(
             );
         }
         (
-            c.manifest.id.clone(),
+            c.manifest.clone(),
             "compliance".to_string(),
-            c.manifest.version.clone(),
-            c.manifest.name.clone(),
             c.controls.len(),
         )
     } else {
         return Err("No valid platform or compliance plugin found in package".to_string());
     };
+    let plugin_id = manifest.id.clone();
+    let version = manifest.version.clone();
+    let name = manifest.name.clone();
 
     if let Some(expected_id) = constraints.expected_plugin_id
         && plugin_id != expected_id
@@ -496,59 +604,182 @@ fn commit_staged_plugin(
         ));
     }
 
+    // SDK/schema compatibility is checked before anything on disk moves.
+    check_manifest_compatibility(&manifest)?;
+
     std::fs::create_dir_all(plugins_dir)
         .map_err(|e| format!("Failed creating plugins directory: {e}"))?;
 
+    let existing_row = load_existing_install_row(conn, &plugin_id)?;
+    let current_registry = discover_plugins(plugins_dir);
+    let old_manifest = current_registry
+        .platform_plugins
+        .get(&plugin_id)
+        .map(|p| p.manifest.clone())
+        .or_else(|| {
+            current_registry
+                .compliance_plugins
+                .get(&plugin_id)
+                .map(|c| c.manifest.clone())
+        });
+    let existing_version = existing_row
+        .as_ref()
+        .map(|row| row.version.clone())
+        .or_else(|| old_manifest.as_ref().map(|m| m.version.clone()));
+
+    let mut update_changes = None;
+    if let Some(installed_version) = &existing_version {
+        if is_downgrade(installed_version, &version) {
+            return Err(format!(
+                "Refusing to downgrade plugin '{plugin_id}' from {installed_version} to {version}. Downgrades are blocked; uninstall first if you really need the older version."
+            ));
+        }
+        let changes = old_manifest
+            .as_ref()
+            .map(|old| diff_manifests(old, &manifest))
+            .unwrap_or_default();
+        let unorderable = installed_version != &version
+            && compare_versions(&version, installed_version).is_none();
+        if (!changes.is_empty() || unorderable) && !constraints.acknowledge_changes {
+            let mut summary = changes.summary_lines();
+            if unorderable {
+                summary.push(format!(
+                    "Version change {installed_version} -> {version} cannot be ordered automatically"
+                ));
+            }
+            let payload = serde_json::json!({
+                "plugin_id": plugin_id,
+                "from_version": installed_version,
+                "to_version": version,
+                "changes": changes,
+                "summary": summary,
+            });
+            return Err(format!("UPDATE_CHANGES_REQUIRE_ACK:{payload}"));
+        }
+        if !changes.is_empty() {
+            update_changes = Some(changes);
+        }
+    }
+
     let dir_name = sanitize_plugin_dir_name(&plugin_id)?;
     let target_dir = plugins_dir.join(&dir_name);
-    if target_dir.exists() {
-        std::fs::remove_dir_all(&target_dir)
-            .map_err(|e| format!("Failed replacing existing plugin folder: {e}"))?;
+    // Staging and backup live inside the plugins directory (same
+    // filesystem, so renames are atomic) and start with a dot so plugin
+    // discovery skips them.
+    let staging_dir = plugins_dir.join(format!(".staging-{dir_name}-{}", uuid::Uuid::new_v4()));
+    let backup_dir = plugins_dir.join(format!(".backup-{dir_name}-{}", uuid::Uuid::new_v4()));
+
+    let swap_result = (|| -> Result<(), String> {
+        copy_dir_recursive(&candidate_dir, &staging_dir)?;
+        // The copy itself is verified before it can become the install.
+        if plugin_tree_sha256_hex(&staging_dir)? != candidate_tree_hash {
+            return Err("Staged plugin copy failed integrity verification".to_string());
+        }
+        if target_dir.exists() {
+            std::fs::rename(&target_dir, &backup_dir)
+                .map_err(|e| format!("Failed moving previous plugin version aside: {e}"))?;
+        }
+        if let Err(err) = std::fs::rename(&staging_dir, &target_dir) {
+            if backup_dir.exists() {
+                let _ = std::fs::rename(&backup_dir, &target_dir);
+            }
+            return Err(format!("Failed activating staged plugin: {err}"));
+        }
+        Ok(())
+    })();
+    if let Err(err) = swap_result {
+        let _ = std::fs::remove_dir_all(&staging_dir);
+        return Err(err);
     }
-    copy_dir_recursive(&candidate_dir, &target_dir)?;
 
-    let rec = upsert_installed_plugin_row(
-        conn,
-        &plugin_id,
-        &plugin_type,
-        &dir_name,
-        source,
-        &version,
-        &name,
-        actor,
-        control_count,
-        provenance,
-    )?;
+    let mut final_provenance = provenance.clone();
+    final_provenance.manifest_sha256 = Some(candidate_manifest_hash);
+    final_provenance.tree_sha256 = Some(candidate_tree_hash);
 
-    let registry = discover_plugins(plugins_dir);
-    reconcile_compliance_plugins(conn, &registry)?;
-
-    if let Some(oid) = org_id {
-        append_audit_event(
+    let db_result = (|| -> Result<(PluginRegistry, InstalledPluginRecord), String> {
+        let rec = upsert_installed_plugin_row(
             conn,
-            oid,
-            entity_id,
-            actor,
-            if source == "marketplace_unverified" {
-                "plugin.marketplace.install_unverified"
-            } else if source == "marketplace" {
-                "plugin.marketplace.install"
-            } else {
-                "plugin.install"
-            },
             &plugin_id,
-            serde_json::json!({
-                "plugin_type": plugin_type,
-                "source": source,
-                "version": version,
-                "control_count": control_count,
-                "commit_sha": provenance.commit_sha,
-                "artifact_sha256": provenance.artifact_sha256,
-            }),
+            &plugin_type,
+            &dir_name,
+            source,
+            &version,
+            &name,
+            actor,
+            control_count,
+            &final_provenance,
+            existing_row.as_ref(),
+            update_changes.clone(),
         )?;
-    }
+        let registry = discover_plugins(plugins_dir);
+        if registry.load_errors.contains_key(&dir_name) {
+            return Err(format!(
+                "Installed plugin failed to load after activation: {}",
+                registry.load_errors[&dir_name]
+            ));
+        }
+        reconcile_compliance_plugins(conn, &registry)?;
+        if let Some(oid) = org_id {
+            append_audit_event(
+                conn,
+                oid,
+                entity_id,
+                actor,
+                if source == "marketplace_unverified" {
+                    "plugin.marketplace.install_unverified"
+                } else if source == "marketplace" {
+                    "plugin.marketplace.install"
+                } else {
+                    "plugin.install"
+                },
+                &plugin_id,
+                serde_json::json!({
+                    "plugin_type": plugin_type,
+                    "source": source,
+                    "version": version,
+                    "previous_version": existing_version,
+                    "enabled": rec.enabled,
+                    "control_count": control_count,
+                    "commit_sha": final_provenance.commit_sha,
+                    "artifact_sha256": final_provenance.artifact_sha256,
+                    "manifest_sha256": final_provenance.manifest_sha256,
+                    "tree_sha256": final_provenance.tree_sha256,
+                }),
+            )?;
+        }
+        Ok((registry, rec))
+    })();
 
-    Ok((registry, rec))
+    match db_result {
+        Ok((registry, rec)) => {
+            let _ = std::fs::remove_dir_all(&backup_dir);
+            Ok((registry, rec))
+        }
+        Err(err) => {
+            // Roll the whole update back: previous files, previous row,
+            // previous controls. A failed update never leaves a
+            // half-installed plugin behind.
+            let _ = std::fs::remove_dir_all(&target_dir);
+            if backup_dir.exists() {
+                let _ = std::fs::rename(&backup_dir, &target_dir);
+            }
+            restore_install_row(
+                conn,
+                &plugin_id,
+                &plugin_type,
+                old_manifest
+                    .as_ref()
+                    .map(|m| m.name.as_str())
+                    .unwrap_or(&name),
+                existing_row.as_ref(),
+            );
+            let restored_registry = discover_plugins(plugins_dir);
+            let _ = reconcile_compliance_plugins(conn, &restored_registry);
+            Err(format!(
+                "Plugin install/update failed and the previous version was restored: {err}"
+            ))
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -565,6 +796,7 @@ pub fn install_plugin_archive_from_source(
     expected_plugin_id: Option<&str>,
     expected_version: Option<&str>,
     expected_manifest_sha256: Option<&str>,
+    acknowledge_changes: bool,
 ) -> Result<(PluginRegistry, InstalledPluginRecord), String> {
     if bytes.is_empty() {
         return Err("Plugin archive is empty".to_string());
@@ -590,6 +822,10 @@ pub fn install_plugin_archive_from_source(
     }
 
     let plugin_root = find_plugin_root(extract_dir.path())?;
+    let mut provenance = provenance.clone();
+    if provenance.artifact_sha256.is_none() {
+        provenance.artifact_sha256 = Some(hex::encode(Sha256::digest(bytes)));
+    }
     commit_staged_plugin(
         &plugin_root,
         plugins_dir,
@@ -598,12 +834,13 @@ pub fn install_plugin_archive_from_source(
         actor,
         org_id,
         entity_id,
-        provenance,
+        &provenance,
         StageInstallConstraints {
             require_pure_yaml: false,
             expected_plugin_id,
             expected_version,
             expected_manifest_sha256,
+            acknowledge_changes,
         },
     )
 }
@@ -617,6 +854,7 @@ pub fn install_plugin_archive(
     actor: &str,
     org_id: Option<&str>,
     entity_id: Option<&str>,
+    acknowledge_changes: bool,
 ) -> Result<(PluginRegistry, InstalledPluginRecord), String> {
     install_plugin_archive_from_source(
         plugins_dir,
@@ -631,6 +869,7 @@ pub fn install_plugin_archive(
         None,
         None,
         None,
+        acknowledge_changes,
     )
 }
 
@@ -644,6 +883,7 @@ pub fn install_yaml_compliance_pack(
     actor: &str,
     org_id: Option<&str>,
     entity_id: Option<&str>,
+    acknowledge_changes: bool,
 ) -> Result<(PluginRegistry, InstalledPluginRecord), String> {
     if manifest_yaml.trim().is_empty() || controls_yaml.trim().is_empty() {
         return Err("Both manifest.yaml and controls.yaml are required".to_string());
@@ -696,6 +936,7 @@ pub fn install_yaml_compliance_pack(
         &PluginProvenance::default(),
         StageInstallConstraints {
             require_pure_yaml: true,
+            acknowledge_changes,
             ..Default::default()
         },
     )
@@ -707,7 +948,42 @@ struct ExistingInstalledMeta {
     enabled: bool,
     installed_by: String,
     installed_at: String,
+    version: String,
     provenance: PluginProvenance,
+}
+
+/// Integrity verdict for one discovered plugin against its recorded
+/// hashes: `verified`, `baselined` (no hash recorded yet, or a bundled
+/// filesystem pack whose version changed with the app — the current files
+/// become the new baseline), or `mismatch` (same version, different files:
+/// tampering, the plugin is disabled).
+fn integrity_verdict(
+    meta: Option<&ExistingInstalledMeta>,
+    version: &str,
+    manifest_hash: &str,
+    tree_hash: &str,
+) -> &'static str {
+    let Some(meta) = meta else {
+        return "baselined";
+    };
+    let recorded_manifest = meta.provenance.manifest_sha256.as_deref();
+    let recorded_tree = meta.provenance.tree_sha256.as_deref();
+    if recorded_manifest.is_none() && recorded_tree.is_none() {
+        return "baselined";
+    }
+    let manifest_ok = recorded_manifest.is_none_or(|h| h.eq_ignore_ascii_case(manifest_hash));
+    let tree_ok = recorded_tree.is_none_or(|h| h.eq_ignore_ascii_case(tree_hash));
+    if manifest_ok && tree_ok {
+        return "verified";
+    }
+    // Bundled packs ship with the app and are replaced on upgrade when
+    // their version changes; that is a legitimate re-baseline, not
+    // tampering. Marketplace/archive installs only change through the
+    // installer, which records fresh hashes.
+    if meta.source == "filesystem" && meta.version != version {
+        return "baselined";
+    }
+    "mismatch"
 }
 
 pub fn sync_installed_plugins_table(
@@ -719,8 +995,9 @@ pub fn sync_installed_plugins_table(
     {
         let mut stmt = conn
             .prepare(
-                "SELECT plugin_id, source, enabled, installed_by, installed_at,
-                        repository_url, commit_sha, artifact_sha256, manifest_sha256, verified_by, verified_at
+                "SELECT plugin_id, source, enabled, installed_by, installed_at, version,
+                        repository_url, commit_sha, artifact_sha256, manifest_sha256, tree_sha256,
+                        verified_by, verified_at
                  FROM installed_plugins",
             )
             .map_err(|e| format!("Failed querying installed_plugins: {e}"))?;
@@ -733,13 +1010,15 @@ pub fn sync_installed_plugins_table(
                         enabled: r.get::<_, i64>(2)? != 0,
                         installed_by: r.get(3)?,
                         installed_at: r.get(4)?,
+                        version: r.get(5)?,
                         provenance: PluginProvenance {
-                            repository_url: r.get(5)?,
-                            commit_sha: r.get(6)?,
-                            artifact_sha256: r.get(7)?,
-                            manifest_sha256: r.get(8)?,
-                            verified_by: r.get(9)?,
-                            verified_at: r.get(10)?,
+                            repository_url: r.get(6)?,
+                            commit_sha: r.get(7)?,
+                            artifact_sha256: r.get(8)?,
+                            manifest_sha256: r.get(9)?,
+                            tree_sha256: r.get(10)?,
+                            verified_by: r.get(11)?,
+                            verified_at: r.get(12)?,
                         },
                     },
                 ))
@@ -756,143 +1035,135 @@ pub fn sync_installed_plugins_table(
     let mut active_ids = HashSet::new();
     let mut records = Vec::new();
 
+    // (plugin_id, plugin_type, version, name, plugin_dir, control_count)
+    let mut discovered: Vec<(String, String, String, String, PathBuf, usize)> = Vec::new();
     for p in registry.platform_plugins.values() {
-        active_ids.insert(p.manifest.id.clone());
-        let dir_name = p
-            .plugin_dir
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or(&p.manifest.id)
-            .to_string();
-        let meta = existing_meta
-            .get(&p.manifest.id)
-            .cloned()
-            .unwrap_or_else(|| ExistingInstalledMeta {
-                source: "filesystem".to_string(),
-                enabled: true,
-                installed_by: "system:discovery".to_string(),
-                installed_at: now.clone(),
-                provenance: PluginProvenance::default(),
-            });
-        let removable = canon_root.as_ref().is_some_and(|root| {
-            std::fs::canonicalize(&p.plugin_dir).is_ok_and(|c| c.starts_with(root))
-        });
-
-        conn.execute(
-            "INSERT INTO installed_plugins (
-                plugin_id, plugin_type, dir_name, source, enabled, version, name, installed_by, installed_at, updated_at,
-                repository_url, commit_sha, artifact_sha256, manifest_sha256, verified_by, verified_at
-             )
-             VALUES (?1, 'platform', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
-             ON CONFLICT(plugin_id) DO UPDATE SET
-               dir_name = excluded.dir_name,
-               version = excluded.version,
-               name = excluded.name,
-               updated_at = excluded.updated_at",
-            params![
-                &p.manifest.id,
-                &dir_name,
-                &meta.source,
-                if meta.enabled { 1i64 } else { 0i64 },
-                &p.manifest.version,
-                &p.manifest.name,
-                &meta.installed_by,
-                &meta.installed_at,
-                &now,
-                &meta.provenance.repository_url,
-                &meta.provenance.commit_sha,
-                &meta.provenance.artifact_sha256,
-                &meta.provenance.manifest_sha256,
-                &meta.provenance.verified_by,
-                &meta.provenance.verified_at,
-            ],
-        )
-        .map_err(|e| format!("Failed syncing installed platform plugin '{}': {e}", p.manifest.id))?;
-
-        records.push(InstalledPluginRecord {
-            plugin_id: p.manifest.id.clone(),
-            plugin_type: PluginType::Platform.as_str().to_string(),
-            dir_name,
-            source: meta.source,
-            enabled: meta.enabled,
-            version: p.manifest.version.clone(),
-            name: p.manifest.name.clone(),
-            installed_by: meta.installed_by,
-            installed_at: parse_dt(&meta.installed_at),
-            updated_at: parse_dt(&now),
-            control_count: 0,
-            removable,
-            provenance: meta.provenance,
-        });
+        discovered.push((
+            p.manifest.id.clone(),
+            PluginType::Platform.as_str().to_string(),
+            p.manifest.version.clone(),
+            p.manifest.name.clone(),
+            p.plugin_dir.clone(),
+            0,
+        ));
+    }
+    for c in registry.compliance_plugins.values() {
+        discovered.push((
+            c.manifest.id.clone(),
+            PluginType::Compliance.as_str().to_string(),
+            c.manifest.version.clone(),
+            c.manifest.name.clone(),
+            c.plugin_dir.clone(),
+            c.controls.len(),
+        ));
     }
 
-    for c in registry.compliance_plugins.values() {
-        active_ids.insert(c.manifest.id.clone());
-        let dir_name = c
-            .plugin_dir
+    for (plugin_id, plugin_type, version, name, plugin_dir, control_count) in discovered {
+        active_ids.insert(plugin_id.clone());
+        let dir_name = plugin_dir
             .file_name()
             .and_then(|s| s.to_str())
-            .unwrap_or(&c.manifest.id)
+            .unwrap_or(&plugin_id)
             .to_string();
-        let meta = existing_meta
-            .get(&c.manifest.id)
-            .cloned()
-            .unwrap_or_else(|| ExistingInstalledMeta {
-                source: "filesystem".to_string(),
-                enabled: true,
-                installed_by: "system:discovery".to_string(),
-                installed_at: now.clone(),
-                provenance: PluginProvenance::default(),
-            });
+        let meta =
+            existing_meta
+                .get(&plugin_id)
+                .cloned()
+                .unwrap_or_else(|| ExistingInstalledMeta {
+                    source: "filesystem".to_string(),
+                    enabled: true,
+                    installed_by: "system:discovery".to_string(),
+                    installed_at: now.clone(),
+                    version: version.clone(),
+                    provenance: PluginProvenance::default(),
+                });
         let removable = canon_root.as_ref().is_some_and(|root| {
-            std::fs::canonicalize(&c.plugin_dir).is_ok_and(|cpath| cpath.starts_with(root))
+            std::fs::canonicalize(&plugin_dir).is_ok_and(|c| c.starts_with(root))
         });
+
+        // Re-verify plugin files against the hashes recorded at install.
+        // A mismatch disables the plugin: tampered code must not keep
+        // collecting evidence or passing controls.
+        let manifest_hash = manifest_sha256_hex(&plugin_dir).unwrap_or_default();
+        let tree_hash = plugin_tree_sha256_hex(&plugin_dir).unwrap_or_default();
+        let verdict = if manifest_hash.is_empty() || tree_hash.is_empty() {
+            "mismatch"
+        } else {
+            integrity_verdict(
+                existing_meta.get(&plugin_id),
+                &version,
+                &manifest_hash,
+                &tree_hash,
+            )
+        };
+        let mut provenance = meta.provenance.clone();
+        let mut enabled = meta.enabled;
+        match verdict {
+            "baselined" => {
+                provenance.manifest_sha256 = Some(manifest_hash);
+                provenance.tree_sha256 = Some(tree_hash);
+            }
+            "mismatch" => {
+                enabled = false;
+                eprintln!(
+                    "Sampati: WARNING plugin '{plugin_id}' files do not match the hashes recorded at install; disabling it until it is reinstalled."
+                );
+            }
+            _ => {}
+        }
 
         conn.execute(
             "INSERT INTO installed_plugins (
                 plugin_id, plugin_type, dir_name, source, enabled, version, name, installed_by, installed_at, updated_at,
-                repository_url, commit_sha, artifact_sha256, manifest_sha256, verified_by, verified_at
+                repository_url, commit_sha, artifact_sha256, manifest_sha256, tree_sha256, verified_by, verified_at
              )
-             VALUES (?1, 'compliance', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
              ON CONFLICT(plugin_id) DO UPDATE SET
                dir_name = excluded.dir_name,
+               enabled = excluded.enabled,
                version = excluded.version,
                name = excluded.name,
-               updated_at = excluded.updated_at",
+               updated_at = excluded.updated_at,
+               manifest_sha256 = excluded.manifest_sha256,
+               tree_sha256 = excluded.tree_sha256",
             params![
-                &c.manifest.id,
+                &plugin_id,
+                &plugin_type,
                 &dir_name,
                 &meta.source,
-                if meta.enabled { 1i64 } else { 0i64 },
-                &c.manifest.version,
-                &c.manifest.name,
+                if enabled { 1i64 } else { 0i64 },
+                &version,
+                &name,
                 &meta.installed_by,
                 &meta.installed_at,
                 &now,
-                &meta.provenance.repository_url,
-                &meta.provenance.commit_sha,
-                &meta.provenance.artifact_sha256,
-                &meta.provenance.manifest_sha256,
-                &meta.provenance.verified_by,
-                &meta.provenance.verified_at,
+                &provenance.repository_url,
+                &provenance.commit_sha,
+                &provenance.artifact_sha256,
+                &provenance.manifest_sha256,
+                &provenance.tree_sha256,
+                &provenance.verified_by,
+                &provenance.verified_at,
             ],
         )
-        .map_err(|e| format!("Failed syncing installed compliance plugin '{}': {e}", c.manifest.id))?;
+        .map_err(|e| format!("Failed syncing installed plugin '{plugin_id}': {e}"))?;
 
         records.push(InstalledPluginRecord {
-            plugin_id: c.manifest.id.clone(),
-            plugin_type: PluginType::Compliance.as_str().to_string(),
+            plugin_id,
+            plugin_type,
             dir_name,
             source: meta.source,
-            enabled: meta.enabled,
-            version: c.manifest.version.clone(),
-            name: c.manifest.name.clone(),
+            enabled,
+            version,
+            name,
             installed_by: meta.installed_by,
             installed_at: parse_dt(&meta.installed_at),
             updated_at: parse_dt(&now),
-            control_count: c.controls.len(),
+            control_count,
             removable,
-            provenance: meta.provenance,
+            integrity_status: verdict.to_string(),
+            update_changes: None,
+            provenance,
         });
     }
 
@@ -909,6 +1180,46 @@ pub fn sync_installed_plugins_table(
     Ok(records)
 }
 
+/// Re-verifies one plugin's files against its recorded hashes right
+/// before it runs. On mismatch the plugin is disabled and an error is
+/// returned, so tampered code never executes even if sync has not run
+/// since the tampering.
+pub fn verify_plugin_integrity(
+    conn: &Connection,
+    plugin_id: &str,
+    plugin_dir: &Path,
+) -> Result<(), String> {
+    let row = load_existing_install_row(conn, plugin_id)?;
+    let Some(row) = row else {
+        return Ok(());
+    };
+    if row.provenance.manifest_sha256.is_none() && row.provenance.tree_sha256.is_none() {
+        return Ok(());
+    }
+    let manifest_hash = manifest_sha256_hex(plugin_dir).unwrap_or_default();
+    let tree_hash = plugin_tree_sha256_hex(plugin_dir).unwrap_or_default();
+    let manifest_ok = row
+        .provenance
+        .manifest_sha256
+        .as_deref()
+        .is_none_or(|h| h.eq_ignore_ascii_case(&manifest_hash));
+    let tree_ok = row
+        .provenance
+        .tree_sha256
+        .as_deref()
+        .is_none_or(|h| h.eq_ignore_ascii_case(&tree_hash));
+    if manifest_ok && tree_ok {
+        return Ok(());
+    }
+    let _ = conn.execute(
+        "UPDATE installed_plugins SET enabled = 0, updated_at = ?1 WHERE plugin_id = ?2",
+        params![now_iso(), plugin_id],
+    );
+    Err(format!(
+        "Plugin '{plugin_id}' files do not match the hashes recorded at install and it has been disabled. Reinstall it from a trusted source to run it again."
+    ))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn set_plugin_enabled(
     plugins_dir: &Path,
@@ -919,8 +1230,24 @@ pub fn set_plugin_enabled(
     actor: &str,
     org_id: &str,
     entity_id: &str,
-) -> Result<SyncSummary, String> {
+) -> Result<(SyncSummary, usize), String> {
     sync_installed_plugins_table(plugins_dir, conn, registry)?;
+    if enabled {
+        // Re-enabling must not resurrect tampered files.
+        if let Some(dir) = registry
+            .platform_plugins
+            .get(plugin_id)
+            .map(|p| p.plugin_dir.clone())
+            .or_else(|| {
+                registry
+                    .compliance_plugins
+                    .get(plugin_id)
+                    .map(|c| c.plugin_dir.clone())
+            })
+        {
+            verify_plugin_integrity(conn, plugin_id, &dir)?;
+        }
+    }
     let updated = conn
         .execute(
             "UPDATE installed_plugins SET enabled = ?1, updated_at = ?2 WHERE plugin_id = ?3",
@@ -931,12 +1258,14 @@ pub fn set_plugin_enabled(
         return Err(format!("Plugin '{plugin_id}' not found"));
     }
 
+    let mut paused_instances = 0usize;
     if !enabled {
-        conn.execute(
-            "UPDATE plugin_instances SET enabled = 0, updated_at = ?1 WHERE plugin_id = ?2",
-            params![now_iso(), plugin_id],
-        )
-        .map_err(|e| format!("Failed pausing plugin instances: {e}"))?;
+        paused_instances = conn
+            .execute(
+                "UPDATE plugin_instances SET enabled = 0, updated_at = ?1 WHERE plugin_id = ?2 AND enabled = 1",
+                params![now_iso(), plugin_id],
+            )
+            .map_err(|e| format!("Failed pausing plugin instances: {e}"))?;
     }
 
     let summary = reconcile_compliance_plugins(conn, registry)?;
@@ -947,9 +1276,16 @@ pub fn set_plugin_enabled(
         actor,
         "plugin.toggle",
         plugin_id,
-        serde_json::json!({ "enabled": enabled }),
+        serde_json::json!({ "enabled": enabled, "paused_instances": paused_instances }),
     )?;
-    Ok(summary)
+    Ok((summary, paused_instances))
+}
+
+pub struct UninstallOutcome {
+    pub registry: PluginRegistry,
+    pub summary: SyncSummary,
+    pub deleted_instances: usize,
+    pub deleted_secrets: usize,
 }
 
 pub fn uninstall_plugin(
@@ -960,7 +1296,7 @@ pub fn uninstall_plugin(
     actor: &str,
     org_id: &str,
     entity_id: &str,
-) -> Result<(PluginRegistry, SyncSummary), String> {
+) -> Result<UninstallOutcome, String> {
     let dir_on_disk = registry
         .platform_plugins
         .get(plugin_id)
@@ -998,13 +1334,17 @@ pub fn uninstall_plugin(
         .map_err(|e| format!("Failed collecting instances: {e}"))?;
     drop(inst_stmt);
 
+    let deleted_instances = instances.len();
+    let mut deleted_secrets = 0usize;
     for (iid, oid, eid, refs_json) in instances {
         let refs: HashMap<String, String> = serde_json::from_str(&refs_json).unwrap_or_default();
         for sid in refs.values() {
-            let _ = conn.execute(
-                "DELETE FROM encrypted_secrets WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
-                params![sid, &oid, &eid],
-            );
+            deleted_secrets += conn
+                .execute(
+                    "DELETE FROM encrypted_secrets WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
+                    params![sid, &oid, &eid],
+                )
+                .unwrap_or(0);
         }
         conn.execute("DELETE FROM plugin_instances WHERE id = ?1", params![iid])
             .map_err(|e| format!("Failed removing plugin instance during uninstall: {e}"))?;
@@ -1019,16 +1359,6 @@ pub fn uninstall_plugin(
     )
     .map_err(|e| format!("Failed removing installed_plugins record: {e}"))?;
 
-    // Check remaining DB record cleanup (even if empty table)
-    let _existing_row: Option<String> = conn
-        .query_row(
-            "SELECT plugin_id FROM installed_plugins WHERE plugin_id = ?1",
-            params![plugin_id],
-            |r| r.get(0),
-        )
-        .optional()
-        .unwrap_or(None);
-
     let next_registry = discover_plugins(plugins_dir);
     let summary = reconcile_compliance_plugins(conn, &next_registry)?;
 
@@ -1042,8 +1372,15 @@ pub fn uninstall_plugin(
         serde_json::json!({
             "pruned_controls": summary.pruned_controls,
             "pruned_chunks": summary.pruned_chunks,
+            "deleted_instances": deleted_instances,
+            "deleted_secrets": deleted_secrets,
         }),
     )?;
 
-    Ok((next_registry, summary))
+    Ok(UninstallOutcome {
+        registry: next_registry,
+        summary,
+        deleted_instances,
+        deleted_secrets,
+    })
 }

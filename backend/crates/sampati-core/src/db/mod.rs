@@ -401,7 +401,7 @@ impl Database {
         Ok(conn)
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 11;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 12;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -555,6 +555,31 @@ impl Database {
                 }
             }
         }
+        if current < 12 {
+            // installed_plugins.tree_sha256 (issue #147): whole-tree
+            // integrity hash recorded at install and re-verified on sync
+            // and before collection, so tampering with any plugin file
+            // is detected. Existing rows keep NULL and are baselined on
+            // first sync (trust on first use, surfaced as such). This is
+            // v12: v11 is the finding remediation workflow (issue #143),
+            // which reached Development first.
+            conn.execute_batch("BEGIN IMMEDIATE;")
+                .map_err(|e| format!("Failed starting plugin-integrity migration: {e}"))?;
+            let result = Self::migrate_installed_plugins_tree_hash(conn).and_then(|()| {
+                conn.execute_batch("PRAGMA user_version = 12;")
+                    .map_err(|e| format!("Failed updating SQLite user_version to 12: {e}"))
+            });
+            match result {
+                Ok(()) => {
+                    conn.execute_batch("COMMIT;")
+                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
+                }
+                Err(err) => {
+                    let _ = conn.execute_batch("ROLLBACK;");
+                    return Err(err);
+                }
+            }
+        }
         Ok(())
     }
 
@@ -594,6 +619,26 @@ impl Database {
                         .map_err(|e| format!("Failed adding column '{col}' to {table}: {e}"))?;
                 }
             }
+        }
+        Ok(())
+    }
+
+    fn migrate_installed_plugins_tree_hash(conn: &Connection) -> Result<(), String> {
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(installed_plugins)")
+            .map_err(|e| format!("Failed inspecting installed_plugins columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing installed_plugins columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(stmt);
+        if !existing.contains("tree_sha256") {
+            conn.execute(
+                "ALTER TABLE installed_plugins ADD COLUMN tree_sha256 TEXT",
+                [],
+            )
+            .map_err(|e| format!("Failed adding tree_sha256 to installed_plugins: {e}"))?;
         }
         Ok(())
     }

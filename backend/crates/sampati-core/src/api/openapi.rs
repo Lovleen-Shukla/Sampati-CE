@@ -263,7 +263,7 @@ fn paths_overview_and_plugins() -> Value {
         },
         "/v1/marketplace/install": {
             "post": {
-                "summary": "Verify SHA-256 + pinned commit SHA and install a Marketplace plugin persistently (admin)",
+                "summary": "Verify SHA-256 + pinned commit SHA and atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes",
                 "responses": { "201": { "description": "Installed Marketplace plugin" } }
             }
         },
@@ -311,7 +311,7 @@ fn paths_overview_and_plugins() -> Value {
         },
         "/v1/plugins/sync": {
             "post": {
-                "summary": "Discover plugins from directory and reconcile controls and law chunks (admin)",
+                "summary": "Discover plugins, re-verify installed files against recorded hashes, and reconcile controls and law chunks (admin)",
                 "responses": { "200": { "description": "Sync summary" } }
             }
         },
@@ -321,13 +321,13 @@ fn paths_overview_and_plugins() -> Value {
                 "responses": { "200": { "description": "Instances", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/PluginInstance" } } } } } }
             },
             "post": {
-                "summary": "Create platform plugin instance (admin)",
+                "summary": "Create platform plugin instance after strict config validation and a successful credential health check; a failed test saves nothing (admin)",
                 "responses": { "201": { "description": "Created instance", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInstance" } } } } }
             }
         },
         "/v1/plugins/instances/{id}": {
             "patch": {
-                "summary": "Update plugin instance (admin)",
+                "summary": "Update plugin instance; configuration changes are re-validated and credentials re-tested before saving (admin)",
                 "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
                 "responses": { "200": { "description": "Updated instance", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInstance" } } } } }
             },
@@ -339,7 +339,7 @@ fn paths_overview_and_plugins() -> Value {
         },
         "/v1/plugins/instances/{id}/rotate-secret": {
             "post": {
-                "summary": "Rotate encrypted secret field on plugin instance (admin)",
+                "summary": "Rotate encrypted secret field after testing the new secret; a failed test keeps the previous secret (admin)",
                 "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
                 "responses": { "200": { "description": "Rotated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInstance" } } } } }
             }

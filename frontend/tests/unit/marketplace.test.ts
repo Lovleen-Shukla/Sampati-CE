@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import {
   compareSemver,
   countMarketplaceUpdates,
+  parseUpdateChangesAck,
   filterMarketplaceListings,
   formatMarketplaceError,
   getMarketplaceInstallState,
@@ -141,7 +142,7 @@ describe("getMarketplaceInstallState", () => {
     assert.equal(getMarketplaceInstallState(revokedListing, {}).status, "revoked");
   });
 
-  it("blocks blind one-click marketplace overwrite for filesystem, ui_archive, and ui_yaml installs", () => {
+  it("shows update availability for filesystem, ui_archive, and ui_yaml installs too (#147)", () => {
     const listing = makeListing({ latest_verified_version: "1.2.0", versions: [makeVersion({ version: "1.2.0" })] });
     for (const [src, label] of [
       ["filesystem", "Disk"],
@@ -152,21 +153,23 @@ describe("getMarketplaceInstallState", () => {
         "platform.aws": makeInstalled({ version: "1.0.0", source: src }),
       });
       assert.equal(state.status, "update_available");
-      assert.equal(state.canUpdateFromMarketplace, false);
+      // Updates are atomic and permission/configuration changes need
+      // acknowledgement, so every source gets an actionable update.
+      assert.equal(state.canUpdateFromMarketplace, true);
       assert.equal(isMarketplaceManagedSource(src), false);
       assert.equal(installedSourceLabel(src), label);
     }
     assert.equal(isMarketplaceManagedSource("marketplace_unverified"), true);
   });
 
-  it("prevents updating disabled marketplace plugins to avoid silent re-enabling", () => {
+  it("allows updating disabled plugins because they stay disabled (#147)", () => {
     const listing = makeListing({ latest_verified_version: "1.2.0", versions: [makeVersion({ version: "1.2.0" })] });
     const disabledState = getMarketplaceInstallState(listing, {
       "platform.aws": makeInstalled({ version: "1.0.0", source: "marketplace", enabled: false }),
     });
     assert.equal(disabledState.status, "update_available");
     assert.equal(disabledState.isDisabled, true);
-    assert.equal(disabledState.canUpdateFromMarketplace, false);
+    assert.equal(disabledState.canUpdateFromMarketplace, true);
   });
 
   it("classifies listings with empty versions as unavailable (not revoked) and handles non-SemVer versions", () => {
@@ -314,7 +317,7 @@ describe("filterMarketplaceListings and countMarketplaceUpdates", () => {
     );
   });
 
-  it("counts only actionable updates and excludes disabled, local, revoked, and newer installs", () => {
+  it("counts actionable updates for every source and disabled installs, excluding revoked and newer (#147)", () => {
     const revokedListing = makeListing({
       plugin_id: "platform.revoked",
       latest_verified_version: null,
@@ -352,8 +355,8 @@ describe("filterMarketplaceListings and countMarketplaceUpdates", () => {
       "platform.disabled": makeInstalled({ plugin_id: "platform.disabled", version: "1.0.0", enabled: false }),
     };
 
-    assert.equal(countMarketplaceUpdates(all, extendedInstalled), 1);
-    assert.equal(countMarketplaceUpdates(all, extendedInstalled, "platform"), 1);
+    assert.equal(countMarketplaceUpdates(all, extendedInstalled), 3);
+    assert.equal(countMarketplaceUpdates(all, extendedInstalled, "platform"), 3);
     assert.equal(countMarketplaceUpdates(all, extendedInstalled, "compliance"), 0);
     // Updates filter matches countMarketplaceUpdates exactly
     assert.deepEqual(
@@ -362,7 +365,7 @@ describe("filterMarketplaceListings and countMarketplaceUpdates", () => {
         filter: "updates",
         query: "",
       }).map((p) => p.plugin_id),
-      ["platform.aws"]
+      ["platform.aws", "platform.disk", "platform.disabled"]
     );
   });
 });
@@ -422,5 +425,19 @@ describe("formatMarketplaceError", () => {
     );
     assert.equal(proxyErr.category, "network");
     assert.equal(proxyErr.retryable, true);
+  });
+});
+
+describe("parseUpdateChangesAck", () => {
+  it("parses the backend acknowledgement payload", () => {
+    const err = new Error(
+      'UPDATE_CHANGES_REQUIRE_ACK:{"plugin_id":"platform.aws","from_version":"1.0.0","to_version":"1.1.0","changes":{},"summary":["New permission requested: billing:read"]}'
+    );
+    const ack = parseUpdateChangesAck(err);
+    assert.equal(ack?.plugin_id, "platform.aws");
+    assert.equal(ack?.from_version, "1.0.0");
+    assert.deepEqual(ack?.summary, ["New permission requested: billing:read"]);
+    assert.equal(parseUpdateChangesAck(new Error("nope")), null);
+    assert.equal(parseUpdateChangesAck("UPDATE_CHANGES_REQUIRE_ACK:not-json"), null);
   });
 });
