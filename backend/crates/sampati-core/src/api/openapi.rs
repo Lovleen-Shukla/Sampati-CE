@@ -364,6 +364,31 @@ fn paths_overview_and_plugins() -> Value {
     })
 }
 
+fn paths_workflow() -> Value {
+    json!({
+        "/v1/applicability/answers": {
+            "get": {
+                "summary": "Applicability answers applied to the posture denominator, if any",
+                "responses": { "200": { "description": "Applied applicability answers" } }
+            },
+            "put": {
+                "summary": "Apply applicability answers to posture: frameworks judged unlikely to apply leave the overall denominator (editor)",
+                "responses": { "200": { "description": "Applied answers with per-framework verdicts and excluded frameworks" } }
+            },
+            "delete": {
+                "summary": "Stop applying applicability answers to posture (editor)",
+                "responses": { "200": { "description": "Cleared applicability answers" } }
+            }
+        },
+        "/v1/evidence/upload-limits": {
+            "get": {
+                "summary": "Manual evidence upload limits (maximum size and accepted extensions) for client-side validation",
+                "responses": { "200": { "description": "Upload limits" } }
+            }
+        }
+    })
+}
+
 fn paths_evidence_findings_ai() -> Value {
     json!({
         "/v1/evidence": {
@@ -407,7 +432,7 @@ fn paths_evidence_findings_ai() -> Value {
         "/v1/findings": {
             "get": {
                 "summary": "List filtered compliance findings (one page; filters, search and sort apply across the whole dataset before paging)",
-                "parameters": [{"name": "status", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "owner_user_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..100", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "parameters": [{"name": "status", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "control_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "remediation_status", "in": "query", "required": false, "schema": {"type": "string", "enum": ["open", "in_progress", "accepted_risk", "false_positive", "remediated"]}}, {"name": "owner_user_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..100", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
                 "responses": { "200": { "description": "One page of findings; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Finding" } } } } }, "400": { "description": "Invalid sort, order or page" } }
             }
         },
@@ -424,7 +449,7 @@ fn paths_evidence_findings_ai() -> Value {
                 "responses": { "200": { "description": "Finding detail", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FindingDetail" } } } } }
             },
             "patch": {
-                "summary": "Update finding owner or triage note (editor)",
+                "summary": "Update finding owner, triage note, due date or remediation status with reason (editor); note and decision changes are recorded in history",
                 "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
                 "responses": { "200": { "description": "Updated finding", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Finding" } } } } }
             }
@@ -607,15 +632,18 @@ fn schemas_identity_and_posture() -> Value {
         },
         "FrameworkSummary": {
             "type": "object",
-            "required": ["framework", "framework_version", "control_count", "pass_count", "fail_count", "partial_count", "unknown_count", "posture_score"],
+            "required": ["framework", "framework_version", "control_count", "catalog_control_count", "pass_count", "fail_count", "partial_count", "unknown_count", "excluded_control_count", "applicable", "posture_score"],
             "properties": {
                 "framework": { "type": "string" },
                 "framework_version": { "type": "string" },
-                "control_count": { "type": "integer" },
+                "control_count": { "type": "integer", "description": "Controls counted in the posture denominator" },
+                "catalog_control_count": { "type": "integer" },
                 "pass_count": { "type": "integer" },
                 "fail_count": { "type": "integer" },
                 "partial_count": { "type": "integer" },
                 "unknown_count": { "type": "integer" },
+                "excluded_control_count": { "type": "integer", "description": "Controls kept out of the denominator by accepted-risk or false-positive decisions" },
+                "applicable": { "type": "boolean", "description": "False when applied applicability answers exclude this framework from overall posture" },
                 "posture_score": { "type": "number" }
             }
         },
@@ -938,7 +966,10 @@ fn schemas_plugins_and_findings() -> Value {
                 "citations": { "type": "array", "items": { "type": "object" } },
                 "remediation": { "type": "string" },
                 "owner_role_hint": { "type": "string" },
-                "evidence_guidance": { "anyOf": [{ "$ref": "#/components/schemas/ControlEvidenceGuidance" }, { "type": "null" }] }
+                "evidence_guidance": { "anyOf": [{ "$ref": "#/components/schemas/ControlEvidenceGuidance" }, { "type": "null" }] },
+                "status": { "type": "string", "enum": ["pass", "fail", "partial", "unknown", "accepted_risk", "false_positive"] },
+                "findings_count": { "type": "integer" },
+                "evidence_count": { "type": "integer" }
             }
         },
         "MissingEvidence": {
@@ -1030,7 +1061,7 @@ fn schemas_plugins_and_findings() -> Value {
         },
         "Finding": {
             "type": "object",
-            "required": ["id", "org_id", "entity_id", "framework", "framework_version", "control_id", "control_title", "severity", "resource_id", "status", "reason", "remediation", "evidence_ids", "details", "triage_note", "first_seen", "last_seen"],
+            "required": ["id", "org_id", "entity_id", "framework", "framework_version", "control_id", "control_title", "severity", "resource_id", "status", "reason", "remediation", "evidence_ids", "details", "triage_note", "due_date", "remediation_status", "remediation_reason", "first_seen", "last_seen"],
             "properties": {
                 "id": { "type": "string" },
                 "org_id": { "type": "string" },
@@ -1048,6 +1079,9 @@ fn schemas_plugins_and_findings() -> Value {
                 "details": { "type": "object" },
                 "owner_user_id": { "type": ["string", "null"] },
                 "triage_note": { "type": "string" },
+                "due_date": { "type": ["string", "null"], "format": "date" },
+                "remediation_status": { "type": "string", "enum": ["open", "in_progress", "accepted_risk", "false_positive", "remediated"] },
+                "remediation_reason": { "type": "string" },
                 "first_seen": { "type": "string" },
                 "last_seen": { "type": "string" }
             }
@@ -1246,6 +1280,7 @@ pub fn generate_openapi_spec() -> Value {
     let mut paths = Map::new();
     insert_all(&mut paths, paths_health_and_auth());
     insert_all(&mut paths, paths_overview_and_plugins());
+    insert_all(&mut paths, paths_workflow());
     insert_all(&mut paths, paths_evidence_findings_ai());
     insert_all(&mut paths, paths_demo());
     let integration = integration_spec();

@@ -458,6 +458,22 @@ fn erase_inner(
             params![marker, org_id, email],
         )
         .map_err(|e| format!("Failed scrubbing export attribution: {e}"))?;
+    // Finding-history and applicability attributions carry the actor
+    // email too (issue #143); scrub them with the rest.
+    let finding_history = conn
+        .execute(
+            "UPDATE finding_history SET actor_id = ?1
+             WHERE org_id = ?2 AND actor_id = ?3",
+            params![marker, org_id, email],
+        )
+        .map_err(|e| format!("Failed scrubbing finding history attribution: {e}"))?;
+    let applicability = conn
+        .execute(
+            "UPDATE applicability_answers SET updated_by = ?1
+             WHERE org_id = ?2 AND updated_by = ?3",
+            params![marker, org_id, email],
+        )
+        .unwrap_or(0);
 
     // Recorded sessions carry client IP and user agent (issue
     // #146); erasure deletes them outright. The account is also
@@ -497,6 +513,8 @@ fn erase_inner(
             "manual_evidence_rows_scrubbed": manual,
             "export_rows_scrubbed": exports,
             "recorded_sessions_deleted": sessions_deleted,
+            "finding_history_rows_scrubbed": finding_history,
+            "applicability_rows_scrubbed": applicability,
             "evidence_contents_retained": true,
         }),
     )?;

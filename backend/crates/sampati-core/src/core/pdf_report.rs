@@ -1969,6 +1969,9 @@ mod tests {
             details: json!({}),
             owner_user_id: None,
             triage_note: String::new(),
+            due_date: None,
+            remediation_status: "open".to_string(),
+            remediation_reason: String::new(),
             first_seen: now,
             last_seen: now,
         }

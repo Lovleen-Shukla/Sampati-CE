@@ -998,6 +998,9 @@ fn test_enriched_csv_columns_and_formula_neutralization_on_new_fields() {
             "evidence_refs",
             "pass_basis",
             "is_unevaluated",
+            "due_date",
+            "remediation_status",
+            "remediation_reason",
         ]
     );
 

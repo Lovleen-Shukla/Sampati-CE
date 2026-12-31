@@ -31,6 +31,15 @@ pub struct ControlOut {
     /// Which evidence is missing for this control and what provides it
     /// (issue #123). Unevaluated controls are unknown, never failing.
     pub evidence_guidance: Option<ControlEvidenceGuidance>,
+    /// Current state of this control for the tenant: pass | fail |
+    /// partial | unknown, or accepted_risk | false_positive when every
+    /// finding carries that decision. Shown before the raw rule so the
+    /// controls page answers "where do we stand" first (issue #143).
+    pub status: String,
+    pub findings_count: usize,
+    /// Manual uploads for this control plus distinct collected
+    /// evidence linked from its findings.
+    pub evidence_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -164,6 +173,7 @@ fn manual_expiry_next_actions(
 #[derive(Debug, Deserialize)]
 pub struct ControlsQuery {
     pub framework: Option<String>,
+    pub control_id: Option<String>,
     pub severity: Option<String>,
     pub category: Option<String>,
     /// Evidence requirement (one entry of a control's `requires` list).
@@ -223,6 +233,7 @@ fn controls_filter(
     let mut args: Vec<rusqlite::types::Value> = Vec::new();
     for (column, value) in [
         ("framework", clean(&q.framework)),
+        ("control_id", clean(&q.control_id)),
         ("severity", clean(&q.severity)),
         ("category", clean(&q.category)),
     ] {
@@ -458,9 +469,11 @@ pub async fn overview(
         .flatten()
         .map(|v: String| v.trim().to_string())
         .filter(|v| !v.is_empty());
-    let headline = focus_framework
-        .as_ref()
-        .and_then(|fw| frameworks.iter().find(|f| &f.framework == fw));
+    let headline = focus_framework.as_ref().and_then(|fw| {
+        frameworks
+            .iter()
+            .find(|f| &f.framework == fw && f.applicable)
+    });
     let (
         headline_framework,
         headline_posture_score,
@@ -482,6 +495,7 @@ pub async fn overview(
             total_controls,
             frameworks
                 .iter()
+                .filter(|f| f.applicable)
                 .map(|f| f.pass_count + f.fail_count + f.partial_count)
                 .sum(),
         ),
@@ -687,6 +701,145 @@ fn decode_control_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ControlRow> {
     })
 }
 
+#[derive(Clone)]
+struct ControlWorkflowState {
+    status: String,
+    findings_count: usize,
+    evidence_count: usize,
+}
+
+impl Default for ControlWorkflowState {
+    fn default() -> Self {
+        Self {
+            status: "unknown".to_string(),
+            findings_count: 0,
+            evidence_count: 0,
+        }
+    }
+}
+
+/// Per-control workflow state for one page of controls: merged finding
+/// status (accepted-risk / false-positive decisions honoured), finding
+/// count and linked evidence count. Scoped to the page's controls so
+/// the catalogue size does not change the cost of one page.
+fn control_workflow_state(
+    conn: &rusqlite::Connection,
+    org_id: &str,
+    entity_id: &str,
+    controls: &[ControlRow],
+) -> std::collections::HashMap<(String, String), ControlWorkflowState> {
+    let mut out: std::collections::HashMap<(String, String), ControlWorkflowState> =
+        std::collections::HashMap::new();
+    if controls.is_empty() {
+        return out;
+    }
+    let rank = |status: &str| match status {
+        "fail" => 4,
+        "partial" => 3,
+        "unknown" => 2,
+        "pass" => 1,
+        _ => 0,
+    };
+    let mut decided: std::collections::HashMap<(String, String), String> =
+        std::collections::HashMap::new();
+    let mut evidence_ids: std::collections::HashMap<
+        (String, String),
+        std::collections::HashSet<String>,
+    > = std::collections::HashMap::new();
+    for control in controls {
+        let key = (control.framework.clone(), control.control_id.clone());
+        let mut stmt = match conn.prepare(
+            "SELECT status, remediation_status, evidence_ids FROM findings
+             WHERE org_id = ?1 AND entity_id = ?2 AND framework = ?3 AND control_id = ?4",
+        ) {
+            Ok(stmt) => stmt,
+            Err(_) => continue,
+        };
+        let rows: Vec<(String, String, String)> = match stmt.query_map(
+            params![org_id, entity_id, &control.framework, &control.control_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        ) {
+            Ok(mapped) => mapped.filter_map(Result::ok).collect(),
+            Err(_) => Vec::new(),
+        };
+        drop(stmt);
+        let entry = out.entry(key.clone()).or_default();
+        entry.findings_count = rows.len();
+        let mut worst: Option<&str> = None;
+        for (status, remediation_status, ev_json) in &rows {
+            if let Ok(ids) = serde_json::from_str::<Vec<String>>(ev_json) {
+                for id in ids {
+                    if !id.starts_with("manual:") {
+                        evidence_ids.entry(key.clone()).or_default().insert(id);
+                    }
+                }
+            }
+            if matches!(
+                remediation_status.as_str(),
+                "accepted_risk" | "false_positive"
+            ) {
+                // Accepted risk outranks false positive as the label
+                // when a control carries both decisions.
+                let current = decided
+                    .entry(key.clone())
+                    .or_insert_with(|| remediation_status.clone());
+                if remediation_status == "accepted_risk" {
+                    *current = remediation_status.clone();
+                }
+                continue;
+            }
+            if worst.is_none_or(|w| rank(status) > rank(w)) {
+                worst = Some(match status.as_str() {
+                    "fail" => "fail",
+                    "partial" => "partial",
+                    "pass" => "pass",
+                    _ => "unknown",
+                });
+            }
+        }
+        entry.status = match worst {
+            Some(status) => status.to_string(),
+            None => decided
+                .get(&key)
+                .cloned()
+                .unwrap_or_else(|| "unknown".to_string()),
+        };
+        entry.evidence_count = evidence_ids.get(&key).map_or(0, |ids| ids.len());
+    }
+    // Manual uploads are keyed by control_id (the table predates
+    // framework scoping), matching how evaluation links them.
+    let control_ids: Vec<&str> = controls.iter().map(|c| c.control_id.as_str()).collect();
+    let marks = vec!["?"; control_ids.len()].join(", ");
+    let mut args: Vec<rusqlite::types::Value> =
+        vec![org_id.to_string().into(), entity_id.to_string().into()];
+    args.extend(
+        control_ids
+            .iter()
+            .map(|id| rusqlite::types::Value::from(id.to_string())),
+    );
+    if let Ok(mut stmt) = conn.prepare(&format!(
+        "SELECT control_id, COUNT(*) FROM manual_evidence_uploads
+         WHERE org_id = ? AND entity_id = ? AND control_id IN ({marks})
+         GROUP BY control_id"
+    )) && let Ok(mapped) = stmt.query_map(rusqlite::params_from_iter(args.iter()), |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+    }) {
+        let manual_counts: std::collections::HashMap<String, usize> = mapped
+            .filter_map(Result::ok)
+            .map(|(id, count)| (id, count.max(0) as usize))
+            .collect();
+        for control in controls {
+            if let Some(count) = manual_counts.get(&control.control_id)
+                && let Some(entry) =
+                    out.get_mut(&(control.framework.clone(), control.control_id.clone()))
+            {
+                entry.evidence_count += count;
+            }
+        }
+    }
+    out
+}
+
 pub async fn list_controls(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -729,11 +882,21 @@ pub async fn list_controls(
     let (present, manual, _) =
         tenant_evidence_state(&conn, &user.org_id, &user.entity_id).unwrap_or_default();
     let guidance = guidance_map(&definitions, &present, &manual);
+    let workflow = control_workflow_state(&conn, &user.org_id, &user.entity_id, &rows);
     let rows = rows
         .into_iter()
-        .map(|c| ControlOut {
-            evidence_guidance: guidance.get(&c.control_id).cloned(),
-            control: c,
+        .map(|c| {
+            let state = workflow
+                .get(&(c.framework.clone(), c.control_id.clone()))
+                .cloned()
+                .unwrap_or_default();
+            ControlOut {
+                evidence_guidance: guidance.get(&c.control_id).cloned(),
+                status: state.status,
+                findings_count: state.findings_count,
+                evidence_count: state.evidence_count,
+                control: c,
+            }
         })
         .collect();
     Ok((page_headers(total, page), Json(rows)))
@@ -866,6 +1029,7 @@ pub async fn controls_summary(
     let matching = load_control_index(&conn, &where_sql, &args)?;
     let universe_query = ControlsQuery {
         framework: None,
+        control_id: None,
         severity: None,
         category: None,
         requirement: None,

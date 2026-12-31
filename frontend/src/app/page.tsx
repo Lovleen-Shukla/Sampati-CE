@@ -689,6 +689,14 @@ export default function OverviewPage() {
                             <span className="rounded bg-surface-strong px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted">
                               v{fw.framework_version}
                             </span>
+                            {fw.applicable === false && (
+                              <span
+                                className="rounded-full border border-line-strong bg-card px-2 py-0.5 text-[11px] font-semibold text-muted"
+                                title={t("overview.notApplicableNote")}
+                              >
+                                {t("overview.notApplicableBadge")}
+                              </span>
+                            )}
                           </div>
                           <span className="tabular-nums whitespace-nowrap text-sm font-bold text-primary">
                             {isUnevaluated({

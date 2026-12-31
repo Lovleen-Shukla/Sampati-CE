@@ -18,12 +18,55 @@ use crate::db::TenantScope;
 pub struct FrameworkSummary {
     pub framework: String,
     pub framework_version: String,
+    /// Controls counted in the posture denominator: catalog controls
+    /// minus those whose only findings are accepted risks or false
+    /// positives.
     pub control_count: usize,
+    /// Every catalog control in the framework, denominator or not.
+    pub catalog_control_count: usize,
     pub pass_count: usize,
     pub fail_count: usize,
     pub partial_count: usize,
     pub unknown_count: usize,
+    /// Controls kept out of the denominator by an accepted-risk or
+    /// false-positive decision on every finding they have.
+    pub excluded_control_count: usize,
+    /// False when the workspace applied applicability answers that
+    /// judge this framework unlikely to apply: it stays listed (so
+    /// filters and findings remain reachable) but contributes nothing
+    /// to the overall posture denominator.
+    pub applicable: bool,
     pub posture_score: f64,
+}
+
+/// Frameworks the workspace's applied applicability answers judge
+/// unlikely to apply. Empty when no answers were applied. Tolerates a
+/// database created before the applicability_answers table existed.
+pub fn applicability_excluded_frameworks(
+    conn: &Connection,
+    org_id: &str,
+    entity_id: &str,
+) -> Vec<String> {
+    let has_table: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'applicability_answers')",
+            [],
+            |r| r.get::<_, i64>(0),
+        )
+        .map(|v| v != 0)
+        .unwrap_or(false);
+    if !has_table {
+        return Vec::new();
+    }
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT excluded_frameworks_json FROM applicability_answers WHERE org_id = ?1 AND entity_id = ?2",
+            params![org_id, entity_id],
+            |r| r.get(0),
+        )
+        .ok();
+    raw.and_then(|v| serde_json::from_str::<Vec<String>>(&v).ok())
+        .unwrap_or_default()
 }
 
 /// One framework's posture on one UTC day.
@@ -92,10 +135,12 @@ fn merge_control_status(current: Option<&str>, next: &str) -> &'static str {
 #[derive(Default)]
 struct FrameworkTallies {
     total: usize,
+    catalog: usize,
     pass: usize,
     fail: usize,
     partial: usize,
     unknown: usize,
+    excluded: usize,
 }
 
 /// Current posture per framework for a tenant. A control with no finding, or
@@ -131,22 +176,50 @@ pub fn compute_frameworks_summary_filtered(
         .map_err(|e| format!("Failed collecting framework controls: {e}"))?;
     drop(ctrl_stmt);
 
+    let has_remediation: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('findings') WHERE name = 'remediation_status')",
+            [],
+            |r| r.get::<_, i64>(0),
+        )
+        .map(|v| v != 0)
+        .unwrap_or(false);
+    let findings_sql = if has_remediation {
+        "SELECT framework, control_id, status, remediation_status FROM findings WHERE org_id = ?1 AND entity_id = ?2"
+    } else {
+        "SELECT framework, control_id, status, 'open' FROM findings WHERE org_id = ?1 AND entity_id = ?2"
+    };
     let mut finding_stmt = conn
-        .prepare("SELECT framework, control_id, status FROM findings WHERE org_id = ?1 AND entity_id = ?2")
+        .prepare(findings_sql)
         .map_err(|e| format!("Failed querying framework findings: {e}"))?;
-    let f_rows: Vec<(String, String, String)> = finding_stmt
+    let f_rows: Vec<(String, String, String, String)> = finding_stmt
         .query_map(params![org_id, entity_id], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
         })
         .map_err(|e| format!("Failed mapping framework findings: {e}"))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| format!("Failed collecting framework findings: {e}"))?;
+    drop(finding_stmt);
 
+    // A finding the workspace accepted as a risk, or judged a false
+    // positive, no longer drags its control down. The control leaves
+    // the denominator only when every finding it has carries such a
+    // decision; one still-open failing finding keeps it failing.
     let mut control_status: HashMap<(String, String), &'static str> = HashMap::new();
-    for (fw, cid, st) in f_rows {
+    let mut decided_controls: std::collections::HashSet<(String, String)> =
+        std::collections::HashSet::new();
+    for (fw, cid, st, remediation_status) in f_rows {
+        if matches!(
+            remediation_status.as_str(),
+            "accepted_risk" | "false_positive"
+        ) {
+            decided_controls.insert((fw, cid));
+            continue;
+        }
         let prev = control_status.get(&(fw.clone(), cid.clone())).copied();
         control_status.insert((fw, cid), merge_control_status(prev, &st));
     }
+    let excluded_frameworks = applicability_excluded_frameworks(conn, org_id, entity_id);
 
     let mut by_fw: BTreeMap<(String, String), FrameworkTallies> = BTreeMap::new();
     for (fw, fw_ver, cid) in ctrl_rows {
@@ -155,11 +228,18 @@ pub fn compute_frameworks_summary_filtered(
         {
             continue;
         }
-        let st = control_status
-            .get(&(fw.clone(), cid))
-            .copied()
-            .unwrap_or("unknown");
+        let key = (fw.clone(), cid);
         let entry = by_fw.entry((fw, fw_ver)).or_default();
+        entry.catalog += 1;
+        let Some(st) = control_status.get(&key).copied() else {
+            if decided_controls.contains(&key) {
+                entry.excluded += 1;
+                continue;
+            }
+            entry.total += 1;
+            entry.unknown += 1;
+            continue;
+        };
         entry.total += 1;
         match st {
             "pass" => entry.pass += 1,
@@ -173,16 +253,22 @@ pub fn compute_frameworks_summary_filtered(
     let mut total_pass_controls = 0usize;
     let mut out = Vec::new();
     for ((fw, fw_ver), t) in by_fw {
-        total_controls += t.total;
-        total_pass_controls += t.pass;
+        let applicable = !excluded_frameworks.iter().any(|e| e == &fw);
+        if applicable {
+            total_controls += t.total;
+            total_pass_controls += t.pass;
+        }
         out.push(FrameworkSummary {
             framework: fw,
             framework_version: fw_ver,
             control_count: t.total,
+            catalog_control_count: t.catalog,
             pass_count: t.pass,
             fail_count: t.fail,
             partial_count: t.partial,
             unknown_count: t.unknown,
+            excluded_control_count: t.excluded,
+            applicable,
             posture_score: posture_score(t.pass, t.total),
         });
     }
@@ -214,7 +300,7 @@ pub fn record_posture_snapshot_filtered(
     let date = at.date_naive().format("%Y-%m-%d").to_string();
     let recorded_at = at.to_rfc3339();
 
-    for fw in &frameworks {
+    for fw in frameworks.iter().filter(|fw| fw.applicable) {
         conn.execute(
             "INSERT INTO posture_snapshots (
                 id, org_id, entity_id, snapshot_date, framework, framework_version,
@@ -267,14 +353,14 @@ pub fn record_posture_snapshot_filtered(
     for (id, framework, version) in todays {
         let still_present = frameworks
             .iter()
-            .any(|f| f.framework == framework && f.framework_version == version);
+            .any(|f| f.applicable && f.framework == framework && f.framework_version == version);
         if !still_present {
             conn.execute("DELETE FROM posture_snapshots WHERE id = ?1", params![&id])
                 .map_err(|e| format!("Failed pruning stale posture snapshot: {e}"))?;
         }
     }
 
-    Ok(frameworks.len())
+    Ok(frameworks.iter().filter(|fw| fw.applicable).count())
 }
 
 /// Snapshots between two dates, both inclusive, oldest first. `framework`
@@ -329,8 +415,16 @@ pub fn load_posture_history(
     frameworks.sort();
     frameworks.dedup();
 
+    let excluded = if wanted.is_none() {
+        applicability_excluded_frameworks(conn, &scope.org_id, &scope.entity_id)
+    } else {
+        Vec::new()
+    };
     let mut by_date: BTreeMap<String, (usize, usize)> = BTreeMap::new();
-    for p in &points {
+    for p in points
+        .iter()
+        .filter(|p| !excluded.iter().any(|e| e == &p.framework))
+    {
         let entry = by_date.entry(p.date.clone()).or_insert((0, 0));
         entry.0 += p.control_count;
         entry.1 += p.pass_count;

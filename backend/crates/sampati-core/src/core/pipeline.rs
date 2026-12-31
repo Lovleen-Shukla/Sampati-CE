@@ -622,9 +622,22 @@ fn upsert_finding_and_history(
     let details_json = serde_json::to_string(&res.details).unwrap_or_else(|_| "{}".to_string());
     let status_str = res.status.as_str().to_string();
 
-    let existing: Option<(String, String, Option<String>, String, String)> = conn
+    // Triage fields (owner, note, due date, remediation status and its
+    // reason) belong to the user, not the evaluator: re-evaluation
+    // reads them back unchanged instead of resetting an accepted risk.
+    type ExistingFinding = (
+        String,
+        String,
+        Option<String>,
+        String,
+        String,
+        Option<String>,
+        String,
+        String,
+    );
+    let existing: Option<ExistingFinding> = conn
         .query_row(
-            "SELECT id, status, owner_user_id, triage_note, first_seen FROM findings
+            "SELECT id, status, owner_user_id, triage_note, first_seen, due_date, remediation_status, remediation_reason FROM findings
              WHERE org_id = ?1 AND entity_id = ?2 AND framework = ?3 AND control_id = ?4 AND resource_id = ?5",
             params![
                 &scope.org_id,
@@ -633,13 +646,33 @@ fn upsert_finding_and_history(
                 &control.control_id,
                 &res.resource_id
             ],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                ))
+            },
         )
         .optional()
         .map_err(|e| format!("Failed querying existing finding: {e}"))?;
 
-    let (finding_id, previous_status, owner_user_id, triage_note, first_seen) = match existing {
-        Some((id, prev_status, owner, note, first)) => {
+    let (
+        finding_id,
+        previous_status,
+        owner_user_id,
+        triage_note,
+        first_seen,
+        due_date,
+        remediation_status,
+        remediation_reason,
+    ) = match existing {
+        Some((id, prev_status, owner, note, first, due, rem_status, rem_reason)) => {
             conn.execute(
                 "UPDATE findings SET
                     framework_version = ?1,
@@ -667,7 +700,16 @@ fn upsert_finding_and_history(
                 ],
             )
             .map_err(|e| format!("Failed updating finding '{id}': {e}"))?;
-            (id, Some(prev_status), owner, note, first)
+            (
+                id,
+                Some(prev_status),
+                owner,
+                note,
+                first,
+                due,
+                rem_status,
+                rem_reason,
+            )
         }
         None => {
             let id = Uuid::new_v4().to_string();
@@ -693,7 +735,16 @@ fn upsert_finding_and_history(
                 ],
             )
             .map_err(|e| format!("Failed inserting finding: {e}"))?;
-            (id, None, None, String::new(), now.clone())
+            (
+                id,
+                None,
+                None,
+                String::new(),
+                now.clone(),
+                None,
+                "open".to_string(),
+                String::new(),
+            )
         }
     };
 
@@ -742,6 +793,9 @@ fn upsert_finding_and_history(
         details: details_val,
         owner_user_id,
         triage_note,
+        due_date,
+        remediation_status,
+        remediation_reason,
         first_seen: parse_dt(&first_seen),
         last_seen: parse_dt(&now),
     })

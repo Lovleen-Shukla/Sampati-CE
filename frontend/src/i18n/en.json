@@ -67,7 +67,14 @@
     "controlSearchPlaceholder": "Search control ID or title...",
     "evidenceGuidance": "What evidence this control needs",
     "missingEvidence": "Missing",
-    "evidenceProvider": "Provided by"
+    "evidenceProvider": "Provided by",
+    "statusLabel": "Status",
+    "findingsCount": "{count} findings",
+    "findingOne": "1 finding",
+    "evidenceCount": "{count} evidence",
+    "viewFindings": "View findings",
+    "uploadEvidence": "Upload evidence",
+    "noFindingsYet": "No findings yet"
   },
   "commonControls": {
     "title": "Common Controls",
@@ -272,7 +279,9 @@
     "notYetEvaluatedNote": "Nothing is connected yet, so no control has a verdict. Connect a platform or add evidence to get your first real result — unknown is not failure.",
     "headlinePosture": "{framework} posture",
     "severityEmpty": "No failing or partial checks yet. Unknown (unevaluated) controls are not counted here.",
-    "severityHeadingNote": "Failing and partial checks by severity: {count}"
+    "severityHeadingNote": "Failing and partial checks by severity: {count}",
+    "notApplicableBadge": "Not counted in posture",
+    "notApplicableNote": "Judged unlikely to apply from the workspace applicability answers."
   },
   "trend": {
     "title": "Posture trend",
@@ -370,7 +379,15 @@
       "triggers": "Triggers:",
       "exclusions": "Exclusions to verify:",
       "sizeThreshold": "Size or classification threshold:"
-    }
+    },
+    "applyToPosture": "Apply to posture",
+    "applyHint": "Applying saves these answers for the workspace. Frameworks judged unlikely to apply stop counting toward the overall posture score, but stay listed everywhere else.",
+    "appliedNotice": "Applied to posture. Excluded from the overall score: {frameworks}.",
+    "appliedNoneExcluded": "Applied to posture. No framework is excluded from the overall score.",
+    "applyFailed": "Could not apply the answers to posture.",
+    "clearApplied": "Stop applying to posture",
+    "clearedNotice": "Applicability answers no longer affect the posture score.",
+    "notApplied": "These answers are not applied to posture yet, so every installed framework counts toward the score."
   },
   "findings": {
     "title": "Findings",
@@ -436,7 +453,29 @@
     "sortSeverity": "Severity (critical first)",
     "sortLastSeen": "Last seen (newest first)",
     "sortFirstSeen": "First seen (newest first)",
-    "sortControl": "Control ID"
+    "sortControl": "Control ID",
+    "remediationStatus": "Remediation status",
+    "remediationStatusFilterLabel": "Filter by remediation status",
+    "allRemediationStatuses": "All remediation statuses",
+    "dueDate": "Due date",
+    "dueDateHint": "When this finding should be fixed by. Leave empty for no due date.",
+    "overdue": "Overdue",
+    "dueOn": "Due {date}",
+    "remediationReason": "Decision reason",
+    "remediationReasonPlaceholder": "Why is this risk accepted, or why is this a false positive?",
+    "remediationReasonRequired": "A reason is required for accepted risk and false positive.",
+    "sortDueDate": "Sort: due date",
+    "viewControl": "View control",
+    "uploadEvidence": "Upload evidence",
+    "historyNote": "Note",
+    "historyDecision": "Decision",
+    "remediation": {
+      "open": "Open",
+      "in_progress": "In progress",
+      "accepted_risk": "Accepted risk",
+      "false_positive": "False positive",
+      "remediated": "Remediated"
+    }
   },
   "plugins": {
     "title": "Plugins",
@@ -657,7 +696,20 @@
     "downloadLabel": "Download {filename}",
     "searchLabel": "Search evidence",
     "searchPlaceholder": "Search type, resource or plugin...",
-    "manualSearchPlaceholder": "Search title, control or document..."
+    "manualSearchPlaceholder": "Search title, control or document...",
+    "chooseControl": "Choose a control",
+    "chooseControlHint": "Search and pick the control this evidence belongs to. Nothing is pre-selected.",
+    "dropFileHere": "Drop the evidence file here, or choose it below",
+    "dropToAttach": "Release to attach the file",
+    "uploadLimits": "Accepted types: {types}. Maximum size: {size}.",
+    "fileTooLarge": "That file is {size}. The maximum upload size is {max}.",
+    "fileTypeNotAllowed": "Files of type .{ext} are not accepted. Accepted types: {types}.",
+    "fileEmpty": "That file is empty. Choose a document with content.",
+    "selectedFile": "Selected: {filename} ({size})",
+    "removeFile": "Remove",
+    "submitting": "Submitting...",
+    "loadingEvidence": "Loading evidence...",
+    "controlRequired": "Choose the control this evidence belongs to first."
   },
   "exports": {
     "title": "Exports",
@@ -814,7 +866,9 @@
     "pass": "Pass",
     "fail": "Fail",
     "partial": "Partial",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "accepted_risk": "Accepted risk",
+    "false_positive": "False positive"
   },
   "appShell": {
     "verifyingSession": "Verifying session...",

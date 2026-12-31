@@ -143,3 +143,165 @@ pub fn list_pack_applicability(registry: &PluginRegistry) -> Vec<PackApplicabili
     });
     packs
 }
+
+/// Answers to the applicability wizard, as the dashboard sends them.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct ApplicabilityAnswers {
+    /// Region codes picked. `None` = not answered, `[]` = none of them.
+    #[serde(default)]
+    pub regions: Option<Vec<String>>,
+    /// yes | no | unsure
+    #[serde(default, rename = "personalData")]
+    pub personal_data: Option<String>,
+    /// yes | no | unsure
+    #[serde(default, rename = "wantsStandard")]
+    pub wants_standard: Option<String>,
+}
+
+impl ApplicabilityAnswers {
+    pub fn is_complete(&self) -> bool {
+        self.regions.is_some() && self.personal_data.is_some() && self.wants_standard.is_some()
+    }
+
+    /// Bounds and validates user-supplied answers before they are stored.
+    pub fn validated(mut self) -> Result<Self, String> {
+        for (label, value) in [
+            ("personalData", &self.personal_data),
+            ("wantsStandard", &self.wants_standard),
+        ] {
+            if let Some(v) = value
+                && !matches!(v.as_str(), "yes" | "no" | "unsure")
+            {
+                return Err(format!("'{label}' must be yes, no or unsure"));
+            }
+        }
+        if let Some(regions) = &mut self.regions {
+            if regions.len() > 50 {
+                return Err("At most 50 regions can be selected".to_string());
+            }
+            for region in regions.iter_mut() {
+                *region = region.trim().to_ascii_uppercase();
+                if region.is_empty()
+                    || region.len() > 16
+                    || !region
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+                {
+                    return Err(format!("Invalid region code '{region}'"));
+                }
+            }
+            regions.sort();
+            regions.dedup();
+        }
+        Ok(self)
+    }
+}
+
+fn is_personal_data_type(data_type: &str) -> bool {
+    // Mirror of the dashboard rule: "personal" must be a word of its
+    // own and not negated by the word in front of it, so
+    // `non_personal_data` does not count as personal data.
+    const NEGATIONS: [&str; 5] = ["non", "not", "no", "without", "excluding"];
+    let words: Vec<String> = data_type
+        .to_ascii_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect();
+    words.iter().enumerate().any(|(i, word)| {
+        word == "personal" && (i == 0 || !NEGATIONS.contains(&words[i - 1].as_str()))
+    })
+}
+
+/// Verdict for one pack against the answers. This mirrors the
+/// dashboard's assessment so the posture denominator the server
+/// computes matches the verdicts the user saw before applying them.
+/// `unlikely` is the only verdict that excludes a pack from posture;
+/// `unknown`, `check` and `optional` never hide a framework.
+pub fn assess_verdict(pack: &PackApplicability, answers: &ApplicabilityAnswers) -> &'static str {
+    let Some(scope) = &pack.scope else {
+        return "unknown";
+    };
+    let regions: Vec<String> = scope
+        .jurisdictions
+        .iter()
+        .map(|j| j.trim().to_string())
+        .filter(|j| !j.is_empty())
+        .collect();
+    let geo_missing = regions.is_empty();
+    let basis_missing = scope.basis.trim().is_empty();
+    if geo_missing && basis_missing {
+        return "unknown";
+    }
+    let picked: std::collections::HashSet<String> = answers
+        .regions
+        .clone()
+        .unwrap_or_default()
+        .iter()
+        .map(|r| r.to_ascii_uppercase())
+        .collect();
+    let is_global = regions.iter().any(|j| j.eq_ignore_ascii_case("global"));
+    let in_region = is_global
+        || regions
+            .iter()
+            .any(|j| picked.contains(&j.to_ascii_uppercase()));
+    if basis_missing {
+        return if in_region { "check" } else { "unlikely" };
+    }
+    if scope.basis.to_ascii_lowercase().contains("voluntary") {
+        if geo_missing {
+            return "check";
+        }
+        if !in_region {
+            return "unlikely";
+        }
+        return if answers.wants_standard.as_deref() == Some("yes") {
+            "recommended"
+        } else {
+            "optional"
+        };
+    }
+    if geo_missing {
+        return "check";
+    }
+    if !in_region {
+        return "unlikely";
+    }
+    if scope.data_types.iter().any(|d| is_personal_data_type(d)) {
+        return match answers.personal_data.as_deref() {
+            Some("yes") => "recommended",
+            Some("no") => "unlikely",
+            _ => "check",
+        };
+    }
+    "check"
+}
+
+/// Verdict per framework plus the frameworks judged unlikely to apply.
+pub fn assess_packs(
+    packs: &[PackApplicability],
+    answers: &ApplicabilityAnswers,
+) -> (std::collections::BTreeMap<String, String>, Vec<String>) {
+    let mut verdicts = std::collections::BTreeMap::new();
+    let mut excluded = Vec::new();
+    for pack in packs {
+        if pack.framework.trim().is_empty() {
+            continue;
+        }
+        let verdict = assess_verdict(pack, answers);
+        // Two packs can declare the same framework; the framework is
+        // excluded only when every pack for it is unlikely.
+        match verdicts.get(&pack.framework) {
+            Some(existing) if existing != "unlikely" => {}
+            _ => {
+                verdicts.insert(pack.framework.clone(), verdict.to_string());
+            }
+        }
+    }
+    for (framework, verdict) in &verdicts {
+        if verdict == "unlikely" {
+            excluded.push(framework.clone());
+        }
+    }
+    (verdicts, excluded)
+}

@@ -1,5 +1,6 @@
 import type {
   AIStatus,
+  ApplicabilityAnswersState,
   ApiKeyMetadata,
   AuditEvent,
   AuthStatus,
@@ -29,8 +30,10 @@ import type {
   PluginInstance,
   PluginManifest,
   PostureHistory,
+  RemediationStatus,
   Role,
   SessionInfo,
+  UploadLimits,
   User,
   PublicScope,
   WebhookAttempt,
@@ -323,6 +326,20 @@ export const api = {
       `/v1/posture/history?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
     ),
   applicabilityPacks: () => request<{ packs: PackApplicability[] }>("/v1/applicability/packs"),
+  applicabilityAnswers: () =>
+    request<ApplicabilityAnswersState>("/v1/applicability/answers"),
+  applyApplicabilityAnswers: (answers: {
+    regions: string[] | null;
+    personalData: "yes" | "no" | "unsure" | null;
+    wantsStandard: "yes" | "no" | "unsure" | null;
+  }) =>
+    request<ApplicabilityAnswersState>("/v1/applicability/answers", {
+      method: "PUT",
+      body: JSON.stringify(answers),
+    }),
+  clearApplicabilityAnswers: () =>
+    request<ApplicabilityAnswersState>("/v1/applicability/answers", { method: "DELETE" }),
+  uploadLimits: () => request<UploadLimits>("/v1/evidence/upload-limits"),
   listControls: (params?: URLSearchParams) =>
     requestPaged<Control>(withQuery("/v1/controls", params)),
   controlsSummary: (params?: URLSearchParams) =>
@@ -481,7 +498,16 @@ export const api = {
   listFindings: (params?: URLSearchParams) =>
     requestPaged<Finding>(withQuery("/v1/findings", params)),
   getFinding: (id: string) => request<FindingDetail>(`/v1/findings/${id}`),
-  updateFinding: (id: string, body: { owner_user_id?: string | null; triage_note?: string }) =>
+  updateFinding: (
+    id: string,
+    body: {
+      owner_user_id?: string | null;
+      triage_note?: string;
+      due_date?: string | null;
+      remediation_status?: RemediationStatus;
+      remediation_reason?: string;
+    }
+  ) =>
     request<Finding>(`/v1/findings/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   recheckFinding: (id: string) => request<FindingDetail>(`/v1/findings/${id}/recheck`, { method: "POST" }),
   evaluateAll: () =>

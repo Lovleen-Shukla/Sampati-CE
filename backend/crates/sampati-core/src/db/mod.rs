@@ -401,7 +401,7 @@ impl Database {
         Ok(conn)
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 10;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 11;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -529,6 +529,71 @@ impl Database {
             // refuse to open under v9 code.
             conn.execute_batch("PRAGMA user_version = 10;")
                 .map_err(|e| format!("Failed updating SQLite user_version to 10: {e}"))?;
+        }
+        if current < 11 {
+            // Finding remediation workflow + applied applicability
+            // answers (issue #143). New columns carry defaults, and
+            // applicability_answers ships in schema.sql above; the
+            // column adds are guarded so a partially upgraded database
+            // can re-run this step safely. This is v11: v10 is the
+            // recorded-sessions step (issue #146), which reached
+            // Development first.
+            conn.execute_batch("BEGIN IMMEDIATE;")
+                .map_err(|e| format!("Failed starting finding-workflow migration: {e}"))?;
+            let result = Self::migrate_finding_workflow(conn).and_then(|()| {
+                conn.execute_batch("PRAGMA user_version = 11;")
+                    .map_err(|e| format!("Failed updating SQLite user_version to 11: {e}"))
+            });
+            match result {
+                Ok(()) => {
+                    conn.execute_batch("COMMIT;")
+                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
+                }
+                Err(err) => {
+                    let _ = conn.execute_batch("ROLLBACK;");
+                    return Err(err);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn migrate_finding_workflow(conn: &Connection) -> Result<(), String> {
+        for (table, columns) in [
+            (
+                "findings",
+                [
+                    ("due_date", "TEXT"),
+                    ("remediation_status", "TEXT NOT NULL DEFAULT 'open'"),
+                    ("remediation_reason", "TEXT NOT NULL DEFAULT ''"),
+                ]
+                .as_slice(),
+            ),
+            (
+                "finding_history",
+                [
+                    ("note", "TEXT NOT NULL DEFAULT ''"),
+                    ("remediation_status", "TEXT"),
+                    ("due_date", "TEXT"),
+                ]
+                .as_slice(),
+            ),
+        ] {
+            let mut stmt = conn
+                .prepare(&format!("PRAGMA table_info({table})"))
+                .map_err(|e| format!("Failed inspecting {table} columns: {e}"))?;
+            let existing: std::collections::HashSet<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))
+                .map_err(|e| format!("Failed listing {table} columns: {e}"))?
+                .filter_map(Result::ok)
+                .collect();
+            drop(stmt);
+            for (col, decl) in columns {
+                if !existing.contains(*col) {
+                    conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {col} {decl}"), [])
+                        .map_err(|e| format!("Failed adding column '{col}' to {table}: {e}"))?;
+                }
+            }
         }
         Ok(())
     }
@@ -933,6 +998,15 @@ pub struct FindingRow {
     pub details: Value,
     pub owner_user_id: Option<String>,
     pub triage_note: String,
+    /// Remediation due date as YYYY-MM-DD, when one is set.
+    pub due_date: Option<String>,
+    /// open | in_progress | accepted_risk | false_positive | remediated.
+    /// Separate from the evaluation `status`: a failing control can be
+    /// an accepted risk, and re-evaluation never overwrites this.
+    pub remediation_status: String,
+    /// Why the remediation status was chosen (required for
+    /// accepted_risk and false_positive).
+    pub remediation_reason: String,
     pub first_seen: DateTime<Utc>,
     pub last_seen: DateTime<Utc>,
 }
@@ -945,6 +1019,12 @@ pub struct FindingHistoryRow {
     pub reason: String,
     pub evidence_ids: Vec<String>,
     pub actor_id: Option<String>,
+    /// Triage note after this change ('' for evaluation-only rows).
+    pub note: String,
+    /// Remediation status after this change, when triage changed it.
+    pub remediation_status: Option<String>,
+    /// Due date after this change (YYYY-MM-DD), when triage set one.
+    pub due_date: Option<String>,
     pub created_at: DateTime<Utc>,
 }
 
