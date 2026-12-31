@@ -212,8 +212,6 @@
     "packSaysHeading": "What the pack says about its scope",
     "control": "control",
     "controls": "controls",
-    "reviewStatus": "Scope data status:",
-    "reviewStatusUnknown": "not stated",
     "viewControls": "Browse controls",
     "footnote": "\"Matches your answers\" means the pack's declared region and data scope fit what you told us. \"Worth checking\" means it depends on something these questions do not cover, such as the kind of entity you are. \"Unlikely\" is based only on your answers and is not a finding that a law does not apply.",
     "reason": {

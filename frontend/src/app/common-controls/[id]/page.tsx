@@ -86,7 +86,7 @@ export default function CommonControlDetailPage() {
                 {categoryLabel(control.category)}
               </span>
               <StatusBadge status={control.status} />
-              <MappingReviewChip reviewStatus={control.reviewStatus} />
+              <MappingReviewChip />
             </div>
             <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-navy-900">
               {control.title}
@@ -173,7 +173,7 @@ export default function CommonControlDetailPage() {
                               </span>
                             )}
                             {row.status && <StatusBadge status={row.status} />}
-                            <MappingReviewChip reviewStatus={row.reviewStatus} />
+                            <MappingReviewChip />
                           </div>
                           <dl className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
                             {row.mappingType && (

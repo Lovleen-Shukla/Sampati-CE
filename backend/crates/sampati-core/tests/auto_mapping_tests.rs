@@ -35,16 +35,16 @@ fn mapping_rows(
     conn: &rusqlite::Connection,
     framework: &str,
     control_id: &str,
-) -> Vec<(String, String, String, String)> {
+) -> Vec<(String, String, String)> {
     let mut stmt = conn
         .prepare(
-            "SELECT common_control_id, mapping_type, review_status, source
+            "SELECT common_control_id, mapping_type, source
              FROM control_mappings WHERE framework = ?1 AND control_id = ?2
              ORDER BY common_control_id",
         )
         .unwrap();
     stmt.query_map(rusqlite::params![framework, control_id], |r| {
-        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        Ok((r.get(0)?, r.get(1)?, r.get(2)?))
     })
     .unwrap()
     .collect::<Result<Vec<_>, _>>()
@@ -64,8 +64,7 @@ fn exact_id_declaration_auto_maps_as_equivalent_final() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].0, "IAM-07");
     assert_eq!(rows[0].1, "equivalent");
-    assert_eq!(rows[0].2, "final");
-    assert!(rows[0].3.contains("exact-id"));
+    assert!(rows[0].2.contains("exact-id"));
     assert!(
         list_review_queue(&conn, Some("pending"))
             .unwrap()
@@ -108,7 +107,6 @@ fn strong_text_match_is_suggested_related_and_never_auto_passes() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].0, "IAM-07");
     assert_eq!(rows[0].1, "related", "strong guess must not inherit");
-    assert_eq!(rows[0].2, "final");
 
     // The safety property: even if the common control passes, derivation
     // from a related mapping cannot pass the requirement.
@@ -215,7 +213,6 @@ fn unique_control_joins_catalogue_and_second_plugin_reuses_it() {
     );
     let rows = mapping_rows(&conn, "plugin:epsilon-plugin", "parcel-seal");
     assert_eq!(rows[0].1, "equivalent");
-    assert_eq!(rows[0].2, "final");
     let sources = plugin_sources(&conn).unwrap();
     assert!(
         sources

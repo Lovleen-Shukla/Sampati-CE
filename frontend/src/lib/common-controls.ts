@@ -9,13 +9,12 @@
 //                                  covers_count, frameworks_count,
 //                                  evidence_freshness, owner
 //   GET /v1/common-controls/{id}   detail plus mapped framework rows with
-//                                  mapping_type, confidence, review_status
+//                                  mapping_type, confidence
 //   GET /v1/overview               may carry common_control_posture
 //
 // Everything here normalizes defensively: alternate field spellings and
 // envelope shapes are accepted, and missing fields stay visibly unknown
-// instead of being invented. Mappings are final; legacy review labels from
-// an older server are normalised to "final" and never shown as pending.
+// instead of being invented. Mappings are final.
 
 import type { EvaluationStatus } from "./openapi.types";
 
@@ -32,8 +31,6 @@ export interface CommonControlSummary {
   /** Human-readable evidence freshness, or null when not reported. */
   evidenceFreshness: string | null;
   owner: string | null;
-  /** "final" for shipped mappings; null when the API does not say. */
-  reviewStatus: string | null;
 }
 
 export interface MappedFrameworkRow {
@@ -43,7 +40,6 @@ export interface MappedFrameworkRow {
   title: string | null;
   mappingType: string | null;
   confidence: string | null;
-  reviewStatus: string | null;
   /** Extra framework-specific requirement beyond the common control. */
   delta: string | null;
   status: EvaluationStatus | null;
@@ -109,24 +105,6 @@ export function normalizeStatus(value: unknown): EvaluationStatus {
   return "unknown";
 }
 
-/** Legacy pending-review labels normalise to the final value. */
-export function normalizeReviewStatus(reviewStatus: string | null): string | null {
-  if (!reviewStatus) return null;
-  const text = reviewStatus.trim().toLowerCase();
-  if (
-    text === "draft" ||
-    text === "unreviewed" ||
-    text === "pending_review" ||
-    text === "reviewed" ||
-    text === "expert_reviewed" ||
-    text === "draft_needs_legal_review" ||
-    text === "needs_legal_review"
-  ) {
-    return "final";
-  }
-  return reviewStatus;
-}
-
 function freshnessLabel(value: unknown): string | null {
   if (typeof value === "string" && value.trim()) {
     return value.trim().replace(/[_-]+/g, " ");
@@ -161,9 +139,6 @@ export function normalizeCommonControl(value: unknown): CommonControlSummary | n
   const id = firstString(value, ["id", "common_control_id", "control_id"]);
   if (!id) return null;
   const mappedRows = extractMappedRows(value);
-  const reviewStatus = normalizeReviewStatus(
-    firstString(value, ["review_status", "mapping_review_status", "mapping_status"])
-  );
   return {
     id,
     title: firstString(value, ["title", "name"]) ?? id,
@@ -188,7 +163,6 @@ export function normalizeCommonControl(value: unknown): CommonControlSummary | n
       value.evidence_freshness ?? value.freshness ?? value.evidence_status
     ),
     owner: ownerLabel(value),
-    reviewStatus,
   };
 }
 
@@ -209,9 +183,6 @@ function normalizeMappedRow(value: unknown, fallbackFramework?: string): MappedF
     title: firstString(value, ["title", "name"]),
     mappingType: firstString(value, ["mapping_type", "type", "relation"]),
     confidence: firstString(value, ["confidence", "mapping_confidence"]),
-    reviewStatus: normalizeReviewStatus(
-      firstString(value, ["review_status", "mapping_review_status"])
-    ),
     delta,
     status: rawStatus === undefined || rawStatus === null ? null : normalizeStatus(rawStatus),
   };
@@ -281,7 +252,6 @@ export function extractMappedRows(record: RecordLike): MappedFrameworkRow[] {
             title: null,
             mappingType: null,
             confidence: null,
-            reviewStatus: null,
             delta: null,
             status: null,
           });
@@ -453,9 +423,3 @@ export function categoryLabel(category: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function reviewStatusLabel(reviewStatus: string | null): string {
-  const normalized = normalizeReviewStatus(reviewStatus);
-  if (!normalized) return "Review status not stated";
-  if (normalized === "final") return "Final mapping";
-  return normalized.replace(/[_-]+/g, " ");
-}

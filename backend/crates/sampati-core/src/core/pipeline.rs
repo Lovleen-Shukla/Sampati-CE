@@ -1000,7 +1000,6 @@ pub async fn evaluate_controls_for_tenant(
                         "common_control_status": cc_status.as_str(),
                         "delta_status": delta_status.as_ref().map(EvaluationStatus::as_str),
                         "confidence": mapping.confidence,
-                        "review_status": mapping.review_status,
                     }));
                     evaluations.push(MappingEvaluation {
                         common_control_id: mapping.common_control_id.clone(),

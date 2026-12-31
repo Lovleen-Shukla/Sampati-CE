@@ -475,7 +475,6 @@ SELECT
     mapping_type,
     delta,
     confidence,
-    review_status,
     source,
     source_bundle,
     created_at,

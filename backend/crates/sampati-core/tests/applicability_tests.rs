@@ -68,7 +68,6 @@ requires_evidence_types:
 }
 
 const SCOPED_SIDECAR: &str = r#"schema_version: applicability-sidecar/1.0.0
-status: final
 pack: unit-scoped
 pack_scope:
   basis: law
@@ -92,14 +91,11 @@ controls:
 fn sidecar_is_optional_and_bad_files_are_ignored() {
     let temp = tempfile::tempdir().unwrap();
 
-    let (status, scope) = read_pack_scope(temp.path());
-    assert_eq!(status, "");
+    let scope = read_pack_scope(temp.path());
     assert!(scope.is_none(), "no sidecar means no scope");
 
     std::fs::write(temp.path().join("applicability.yaml"), SCOPED_SIDECAR).unwrap();
-    let (status, scope) = read_pack_scope(temp.path());
-    assert_eq!(status, "final");
-    let scope = scope.unwrap();
+    let scope = read_pack_scope(temp.path()).unwrap();
     assert_eq!(scope.basis, "law");
     assert_eq!(scope.jurisdictions, vec!["XX"]);
     assert_eq!(scope.data_types, vec!["personal_data"]);
@@ -111,13 +107,12 @@ fn sidecar_is_optional_and_bad_files_are_ignored() {
     )
     .unwrap();
     assert!(
-        read_pack_scope(temp.path()).1.is_none(),
+        read_pack_scope(temp.path()).is_none(),
         "malformed YAML is ignored"
     );
 
-    std::fs::write(temp.path().join("applicability.yaml"), "status: reviewed\n").unwrap();
-    let (status, scope) = read_pack_scope(temp.path());
-    assert_eq!(status, "final");
+    std::fs::write(temp.path().join("applicability.yaml"), "pack: unit\n").unwrap();
+    let scope = read_pack_scope(temp.path());
     assert!(scope.is_none(), "a sidecar without pack_scope has no scope");
 }
 
@@ -131,7 +126,7 @@ fn oversized_values_and_lists_are_clipped() {
         format!("pack_scope:\n  basis: {long}\n  triggers:\n{many}"),
     )
     .unwrap();
-    let scope = read_pack_scope(temp.path()).1.unwrap();
+    let scope = read_pack_scope(temp.path()).unwrap();
     assert_eq!(scope.basis.chars().count(), 160);
     assert_eq!(scope.triggers.len(), 40);
 }
@@ -220,10 +215,8 @@ async fn endpoint_lists_every_pack_with_or_without_scope_and_requires_auth() {
     assert_eq!(packs[0]["plugin_id"], "unit.plain");
     assert_eq!(packs[0]["control_count"], 1);
     assert!(packs[0]["scope"].is_null());
-    assert_eq!(packs[0]["review_status"], "");
 
     assert_eq!(packs[1]["framework"], "SCOPED");
-    assert_eq!(packs[1]["review_status"], "final");
     assert_eq!(packs[1]["scope"]["basis"], "law");
     assert_eq!(packs[1]["scope"]["jurisdictions"], json!(["XX"]));
     assert_eq!(packs[1]["scope"]["exclusions"], json!(["household_use"]));

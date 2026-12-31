@@ -13,7 +13,7 @@
 //! working unchanged.
 //!
 //! The bundled mappings are final: definitions surface as `status: active`
-//! and mappings as `review_status: final`, and derivation (auto-satisfaction
+//! and derivation (auto-satisfaction
 //! for `equivalent`/`subset`, delta-gated `superset`) applies wherever a
 //! mapping exists. Legacy `draft` values in the shipped data files are
 //! normalised to the final values on load and sync, so they never surface
@@ -90,8 +90,6 @@ pub struct FrameworkMapping {
     pub delta: Option<MappingDelta>,
     /// `high`, `medium` or `low` — how direct the mapping is.
     pub confidence: String,
-    /// `final` for shipped mappings.
-    pub review_status: String,
     pub source: String,
 }
 
@@ -107,7 +105,6 @@ impl From<&ControlMappingDefinition> for FrameworkMapping {
             mapping_type: m.mapping_type,
             delta: m.delta.clone(),
             confidence: m.confidence.clone(),
-            review_status: final_review_status(&m.review_status),
             source: m.source.clone(),
         }
     }
@@ -261,15 +258,6 @@ pub fn validate_bundle(bundle: &CommonControlBundle) -> Result<(), String> {
                 mapping.control_id, mapping.confidence
             ));
         }
-        if !matches!(
-            mapping.review_status.as_str(),
-            "final" | "draft" | "reviewed" | "expert_reviewed"
-        ) {
-            return Err(format!(
-                "{} has invalid review_status {:?}",
-                mapping.control_id, mapping.review_status
-            ));
-        }
         match mapping.mapping_type {
             MappingType::Superset => {
                 let Some(delta) = &mapping.delta else {
@@ -329,19 +317,13 @@ fn test_rule_summary(def: &CommonControlDefinition) -> String {
     }
 }
 
-/// Final-product normalisation: legacy review labels in shipped data
-/// (`draft`, `reviewed`, `expert_reviewed`) surface as the final values.
-/// This asserts nothing about who reviewed what; it only stops presenting
-/// finished mappings as pending.
+/// Final-product normalisation: legacy definition labels in shipped data
+/// surface as the final value.
 pub fn final_definition_status(status: &str) -> String {
     match status {
         "deprecated" => "deprecated".to_string(),
         _ => "active".to_string(),
     }
-}
-
-pub fn final_review_status(_review_status: &str) -> String {
-    "final".to_string()
 }
 
 /// Strip the legacy pending-review sentence from a shipped description so
@@ -446,7 +428,6 @@ pub fn validate(controls: &[CommonControl]) -> Result<(), String> {
                     mapping_type: m.mapping_type,
                     delta: m.delta.clone(),
                     confidence: m.confidence.clone(),
-                    review_status: m.review_status.clone(),
                     source: m.source.clone(),
                 })
             })
@@ -528,14 +509,13 @@ pub fn sync_bundle_data(
             .optional()
             .map_err(|e| format!("Failed checking control mapping: {e}"))?;
         let row_id = existing_id.unwrap_or_else(|| Uuid::new_v4().to_string());
-        let review_status = final_review_status(&mapping.review_status);
         conn.execute(
-            "INSERT INTO control_mappings (id, pack, framework, framework_version, control_id, common_control_id, mapping_type, delta, confidence, review_status, source, source_bundle, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
+            "INSERT INTO control_mappings (id, pack, framework, framework_version, control_id, common_control_id, mapping_type, delta, confidence, source, source_bundle, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)
              ON CONFLICT(framework, framework_version, control_id, common_control_id) DO UPDATE SET
                pack = excluded.pack, mapping_type = excluded.mapping_type,
                delta = excluded.delta, confidence = excluded.confidence,
-               review_status = excluded.review_status, source = excluded.source,
+               source = excluded.source,
                source_bundle = excluded.source_bundle,
                updated_at = excluded.updated_at",
             params![
@@ -551,7 +531,6 @@ pub fn sync_bundle_data(
                     .as_ref()
                     .and_then(|d| serde_json::to_string(d).ok()),
                 &mapping.confidence,
-                &review_status,
                 &mapping.source,
                 CE_BUNDLE,
                 &now,
@@ -680,7 +659,7 @@ pub fn load_from_db(conn: &Connection) -> Result<Vec<CommonControl>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT pack, framework, framework_version, control_id, common_control_id,
-                    mapping_type, delta, confidence, review_status, source
+                    mapping_type, delta, confidence, source
              FROM control_mappings ORDER BY framework, control_id, common_control_id",
         )
         .map_err(|e| format!("Failed preparing control mappings query: {e}"))?;
@@ -697,8 +676,7 @@ pub fn load_from_db(conn: &Connection) -> Result<Vec<CommonControl>, String> {
                     .get::<_, Option<String>>(6)?
                     .and_then(|s| serde_json::from_str(&s).ok()),
                 confidence: r.get(7)?,
-                review_status: r.get(8)?,
-                source: r.get(9)?,
+                source: r.get(8)?,
             })
         })
         .map_err(|e| format!("Failed querying control mappings: {e}"))?
@@ -936,7 +914,6 @@ pub struct CoverageCounts {
     pub common_controls: usize,
     pub mappings: usize,
     pub mappings_by_type: BTreeMap<String, usize>,
-    pub mappings_by_review_status: BTreeMap<String, usize>,
 }
 
 pub fn coverage_percent(mapped: usize, total: usize) -> f64 {

@@ -43,8 +43,6 @@ pub struct PackScope {
 #[derive(Debug, Default, Deserialize)]
 struct Sidecar {
     #[serde(default)]
-    status: String,
-    #[serde(default)]
     pack_scope: Option<PackScope>,
 }
 
@@ -55,9 +53,6 @@ pub struct PackApplicability {
     pub framework: String,
     pub framework_version: String,
     pub control_count: usize,
-    /// Scope-data status; legacy pending-review markers in shipped sidecars
-    /// are normalised to `final` and never surface.
-    pub review_status: String,
     /// `None` when the pack ships no usable sidecar.
     pub scope: Option<PackScope>,
 }
@@ -91,36 +86,28 @@ fn bounded(scope: PackScope) -> PackScope {
 
 /// Parses a pack's sidecar. A missing, oversized or malformed file is not an
 /// error for the caller: the pack is simply reported without scope data.
-pub fn read_pack_scope(plugin_dir: &Path) -> (String, Option<PackScope>) {
+pub fn read_pack_scope(plugin_dir: &Path) -> Option<PackScope> {
     let path = plugin_dir.join(SIDECAR_FILE);
     let Ok(meta) = std::fs::metadata(&path) else {
-        return (String::new(), None);
+        return None;
     };
     if !meta.is_file() || meta.len() > MAX_SIDECAR_BYTES {
-        return (String::new(), None);
+        return None;
     }
     let Ok(text) = std::fs::read_to_string(&path) else {
-        return (String::new(), None);
+        return None;
     };
     match serde_yaml_ng::from_str::<Sidecar>(&text) {
-        Ok(sidecar) => {
-            let status = clip(&sidecar.status);
-            let status = if status.is_empty() {
-                status
-            } else {
-                "final".to_string()
-            };
-            (status, sidecar.pack_scope.map(bounded))
-        }
+        Ok(sidecar) => sidecar.pack_scope.map(bounded),
         Err(err) => {
             tracing::warn!(path = %path.display(), error = %err, "Ignoring unreadable applicability sidecar");
-            (String::new(), None)
+            None
         }
     }
 }
 
 pub fn pack_applicability(plugin: &LoadedCompliancePlugin) -> PackApplicability {
-    let (review_status, scope) = read_pack_scope(&plugin.plugin_dir);
+    let scope = read_pack_scope(&plugin.plugin_dir);
     let first = plugin.controls.first();
     PackApplicability {
         plugin_id: plugin.manifest.id.clone(),
@@ -138,7 +125,6 @@ pub fn pack_applicability(plugin: &LoadedCompliancePlugin) -> PackApplicability 
             .or_else(|| first.map(|c| c.framework_version.clone()))
             .unwrap_or_default(),
         control_count: plugin.controls.len(),
-        review_status,
         scope,
     }
 }

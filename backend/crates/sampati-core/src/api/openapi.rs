@@ -529,14 +529,13 @@ fn schemas_identity_and_posture() -> Value {
         },
         "PackApplicability": {
             "type": "object",
-            "required": ["plugin_id", "name", "framework", "framework_version", "control_count", "review_status", "scope"],
+            "required": ["plugin_id", "name", "framework", "framework_version", "control_count", "scope"],
             "properties": {
                 "plugin_id": { "type": "string" },
                 "name": { "type": "string" },
                 "framework": { "type": "string" },
                 "framework_version": { "type": "string" },
                 "control_count": { "type": "integer" },
-                "review_status": { "type": "string" },
                 "scope": { "oneOf": [{ "$ref": "#/components/schemas/PackScope" }, { "type": "null" }] }
             }
         },
@@ -573,7 +572,7 @@ fn schemas_common_controls() -> Value {
     json!({
         "CommonControlSummary": {
             "type": "object",
-            "required": ["id", "title", "category", "description", "evidence_types", "owner_role_hint", "review_interval_days", "version", "definition_status", "status", "reason", "evidence_ids", "last_seen", "mapped_control_count", "covers_count", "framework_count", "frameworks", "mapping_type_counts", "review_status_counts", "review_status", "evidence_freshness", "manual_evidence", "mapped_controls"],
+            "required": ["id", "title", "category", "description", "evidence_types", "owner_role_hint", "review_interval_days", "version", "definition_status", "status", "reason", "evidence_ids", "last_seen", "mapped_control_count", "covers_count", "framework_count", "frameworks", "mapping_type_counts", "evidence_freshness", "manual_evidence", "mapped_controls"],
             "properties": {
                 "id": { "type": "string" },
                 "title": { "type": "string" },
@@ -593,8 +592,6 @@ fn schemas_common_controls() -> Value {
                 "framework_count": { "type": "integer" },
                 "frameworks": { "type": "array", "items": { "type": "string" } },
                 "mapping_type_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
-                "review_status_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
-                "review_status": { "type": "string", "enum": ["final"] },
                 "evidence_freshness": { "type": ["object", "null"], "additionalProperties": true },
                 "manual_evidence": { "type": ["object", "null"], "additionalProperties": true },
                 "mapped_controls": { "type": "array", "items": { "$ref": "#/components/schemas/MappedControl" } }
@@ -614,7 +611,7 @@ fn schemas_common_controls() -> Value {
         },
         "CommonControlCoverage": {
             "type": "object",
-            "required": ["total_controls", "mapped_controls", "unmapped_controls", "coverage_percent", "common_controls", "mappings", "mappings_by_type", "mappings_by_review_status"],
+            "required": ["total_controls", "mapped_controls", "unmapped_controls", "coverage_percent", "common_controls", "mappings", "mappings_by_type"],
             "properties": {
                 "total_controls": { "type": "integer" },
                 "mapped_controls": { "type": "integer" },
@@ -623,7 +620,6 @@ fn schemas_common_controls() -> Value {
                 "common_controls": { "type": "integer" },
                 "mappings": { "type": "integer" },
                 "mappings_by_type": { "type": "object", "additionalProperties": { "type": "integer" } },
-                "mappings_by_review_status": { "type": "object", "additionalProperties": { "type": "integer" } }
             }
         },
         "FrameworkCoverage": {
@@ -654,7 +650,7 @@ fn schemas_common_controls() -> Value {
         },
         "MappedControl": {
             "type": "object",
-            "required": ["pack", "framework", "framework_version", "control_id", "title", "severity", "mapping_type", "confidence", "review_status", "source", "delta", "finding_status", "status"],
+            "required": ["pack", "framework", "framework_version", "control_id", "title", "severity", "mapping_type", "confidence", "source", "delta", "finding_status", "status"],
             "properties": {
                 "pack": { "type": "string" },
                 "framework": { "type": "string" },
@@ -664,7 +660,6 @@ fn schemas_common_controls() -> Value {
                 "severity": { "type": ["string", "null"] },
                 "mapping_type": { "type": "string", "enum": ["equivalent", "subset", "superset", "related"] },
                 "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
-                "review_status": { "type": "string", "enum": ["final"] },
                 "source": { "type": "string" },
                 "delta": { "type": ["object", "null"], "additionalProperties": true },
                 "finding_status": { "type": ["string", "null"], "enum": ["pass", "fail", "partial", "unknown", null] },

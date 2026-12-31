@@ -8,7 +8,6 @@
 # `legacy_aliases` maps the earlier built-in CC-01..CC-28 ids to these ids.
 schema_version: 1.0.0
 bundle_version: 0.1.0
-review_status: final
 legacy_aliases:
   CC-01: IAM-07
   CC-02: IAM-17

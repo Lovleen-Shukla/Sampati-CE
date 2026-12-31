@@ -243,7 +243,7 @@ export default function CommonControlsPage() {
                           </span>
                           <span className="font-bold text-navy-900">{control.title}</span>
                           <StatusBadge status={control.status} />
-                          <MappingReviewChip reviewStatus={control.reviewStatus} />
+                          <MappingReviewChip />
                         </div>
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-saffron-600">
                           {coversLabel(control)}

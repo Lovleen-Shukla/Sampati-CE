@@ -1,7 +1,7 @@
 # Final row-level mappings for the gdpr pack: framework requirement -> common control.
 #
 # Generated from a keyword-clustering first pass; final
-# (`review_status: final` on every mapping). Mapping types are deliberately
+# Mapping types are deliberately
 # conservative: high-confidence manual requirements are `equivalent` (a
 # common-control pass inherits), automated or medium-confidence manual
 # requirements are `superset` (common-control pass alone is only partial
@@ -12,13 +12,11 @@ schema_version: 1.0.0
 pack: gdpr
 framework: GDPR
 framework_version: 2016/679
-review_status: final
 mappings:
 - control_id: GDPR-01
   common_control_id: GOV-06
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: GDPR applicability and controller/processor
@@ -29,13 +27,11 @@ mappings:
   common_control_id: PRI-01
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-03
   common_control_id: DAT-06
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Purpose limitation. Passing
@@ -45,7 +41,6 @@ mappings:
   common_control_id: DAT-05
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Data minimisation. Passing
@@ -55,13 +50,11 @@ mappings:
   common_control_id: GOV-02
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-09
   common_control_id: PRI-04
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Lawful basis for every processing
@@ -72,7 +65,6 @@ mappings:
   common_control_id: LOG-06
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Codes of conduct adherence
@@ -83,13 +75,11 @@ mappings:
   common_control_id: DAT-12
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-104
   common_control_id: GOV-19
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Appropriate safeguards instruments
@@ -100,7 +90,6 @@ mappings:
   common_control_id: PRI-04
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Compelling legitimate interests
@@ -111,25 +100,21 @@ mappings:
   common_control_id: PRI-10
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-11
   common_control_id: PRI-02
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-113
   common_control_id: PRI-31
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-114
   common_control_id: PRI-31
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Research and archiving derogations
@@ -140,7 +125,6 @@ mappings:
   common_control_id: PRI-01
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Standardised icons for transparency
@@ -151,7 +135,6 @@ mappings:
   common_control_id: PRI-05
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Right of access honoured.
@@ -162,13 +145,11 @@ mappings:
   common_control_id: PRI-06
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-19
   common_control_id: PRI-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Right to erasure honoured.
@@ -179,7 +160,6 @@ mappings:
   common_control_id: DAT-07
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Recipients notified of rectification,
@@ -190,13 +170,11 @@ mappings:
   common_control_id: PRI-08
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-23
   common_control_id: PRI-09
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Right to object honoured.
@@ -207,7 +185,6 @@ mappings:
   common_control_id: PRI-14
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Automated decisions and profiling
@@ -218,7 +195,6 @@ mappings:
   common_control_id: PRI-19
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Data protection by design
@@ -229,7 +205,6 @@ mappings:
   common_control_id: PRI-23
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: EU representative designated
@@ -240,7 +215,6 @@ mappings:
   common_control_id: GOV-18
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Records of processing activities.
@@ -251,7 +225,6 @@ mappings:
   common_control_id: INC-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Breach notification to supervisory
@@ -262,7 +235,6 @@ mappings:
   common_control_id: RSK-05
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: DPIA for likely high-risk
@@ -273,7 +245,6 @@ mappings:
   common_control_id: RSK-01
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Prior consultation where high
@@ -284,7 +255,6 @@ mappings:
   common_control_id: DAT-12
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Adequacy-based transfers verified.
@@ -295,13 +265,11 @@ mappings:
   common_control_id: PRI-04
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-56
   common_control_id: PRI-04
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Legitimate-interests balancing
@@ -312,7 +280,6 @@ mappings:
   common_control_id: PRI-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Withdrawal of consent as easy
@@ -323,25 +290,21 @@ mappings:
   common_control_id: GOV-09
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-62
   common_control_id: PRI-27
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-67
   common_control_id: DAT-07
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-68
   common_control_id: DAT-07
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Erasure exceptions applied
@@ -352,7 +315,6 @@ mappings:
   common_control_id: PRI-08
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Direct transmission and portability
@@ -363,7 +325,6 @@ mappings:
   common_control_id: PRI-13
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Absolute objection to direct
@@ -374,7 +335,6 @@ mappings:
   common_control_id: PRI-09
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Objection to research or statistics
@@ -385,7 +345,6 @@ mappings:
   common_control_id: GOV-02
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Controller policies and adherence
@@ -396,13 +355,11 @@ mappings:
   common_control_id: PRI-23
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-78
   common_control_id: GOV-19
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Sub-processor authorisation
@@ -413,7 +370,6 @@ mappings:
   common_control_id: VEN-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Processor contract: instructions,
@@ -424,37 +380,31 @@ mappings:
   common_control_id: VEN-03
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-81
   common_control_id: VEN-06
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-82
   common_control_id: DAT-12
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-84
   common_control_id: GOV-18
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-85
   common_control_id: GOV-09
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-86
   common_control_id: DAT-09
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Pseudonymisation, encryption,
@@ -465,7 +415,6 @@ mappings:
   common_control_id: APP-11
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Restore availability and regular
@@ -476,7 +425,6 @@ mappings:
   common_control_id: INC-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Processor breach notification
@@ -487,13 +435,11 @@ mappings:
   common_control_id: INC-03
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-92
   common_control_id: RSK-05
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Mandatory DPIA categories.
@@ -504,13 +450,11 @@ mappings:
   common_control_id: RSK-05
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-94
   common_control_id: RSK-05
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: DPIA review when risk changes.
@@ -521,13 +465,11 @@ mappings:
   common_control_id: RSK-01
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-96
   common_control_id: GOV-19
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: Member State prior authorisation
@@ -538,19 +480,16 @@ mappings:
   common_control_id: RSK-05
   mapping_type: related
   confidence: medium
-  review_status: final
   source: keyword-cluster-v1
 - control_id: GDPR-05
   common_control_id: DAT-08
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: GDPR-06
   common_control_id: DAT-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Identifiable form no longer than necessary
@@ -559,7 +498,6 @@ mappings:
   common_control_id: DAT-21
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Integrity and confidentiality.
@@ -570,7 +508,6 @@ mappings:
   common_control_id: PRI-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Consent freely given/specific/informed/unambiguous/withdrawable
@@ -579,7 +516,6 @@ mappings:
   common_control_id: PRI-15
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Special-category processing only under Art.9 exception
@@ -588,7 +524,6 @@ mappings:
   common_control_id: DAT-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Criminal-offence data only under authority/member-state law
@@ -597,7 +532,6 @@ mappings:
   common_control_id: PRI-33
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Plain-language info/rights responses within one month (+2 extension)
@@ -606,7 +540,6 @@ mappings:
   common_control_id: PRI-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Art.13 information at collection from subject
@@ -615,7 +548,6 @@ mappings:
   common_control_id: PRI-01
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Art.14 information where data from another source
@@ -624,7 +556,6 @@ mappings:
   common_control_id: PRI-09
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Restriction under Art.18 conditions
@@ -633,7 +564,6 @@ mappings:
   common_control_id: PRI-17
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Controller TOMs proportionate to risk, reviewed
@@ -642,13 +572,11 @@ mappings:
   common_control_id: PRI-18
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: GDPR-29
   common_control_id: VEN-03
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Processor contracts/guarantees (Art.28)
@@ -657,13 +585,11 @@ mappings:
   common_control_id: PRI-16
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: GDPR-32
   common_control_id: GOV-20
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Cooperate with supervisory authority on request
@@ -672,7 +598,6 @@ mappings:
   common_control_id: DAT-21
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Security of processing. Passing
@@ -682,13 +607,11 @@ mappings:
   common_control_id: INC-04
   mapping_type: equivalent
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
 - control_id: GDPR-38
   common_control_id: PRI-40
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: DPO designated where required.
@@ -699,7 +622,6 @@ mappings:
   common_control_id: PRI-40
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: DPO position protected. Passing
@@ -709,7 +631,6 @@ mappings:
   common_control_id: PRI-40
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: DPO tasks performed. Passing
@@ -719,7 +640,6 @@ mappings:
   common_control_id: GOV-28
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Codes of conduct and certification
@@ -730,7 +650,6 @@ mappings:
   common_control_id: DAT-12
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: General principle for international transfers
@@ -739,7 +658,6 @@ mappings:
   common_control_id: DAT-12
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Appropriate transfer safeguards in place
@@ -748,7 +666,6 @@ mappings:
   common_control_id: DAT-12
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Derogations only exceptionally
@@ -757,7 +674,6 @@ mappings:
   common_control_id: PRI-47
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Processing not requiring identification
@@ -768,7 +684,6 @@ mappings:
   common_control_id: PRI-49
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Article 23 restrictions relied
@@ -779,7 +694,6 @@ mappings:
   common_control_id: DAT-12
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Binding corporate rules approved/applied
@@ -788,7 +702,6 @@ mappings:
   common_control_id: PRI-32
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Third-country authority disclosure requests controlled
@@ -797,7 +710,6 @@ mappings:
   common_control_id: GOV-43
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Compensation and liability
@@ -808,7 +720,6 @@ mappings:
   common_control_id: GOV-43
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Administrative fine exposure
@@ -819,7 +730,6 @@ mappings:
   common_control_id: GOV-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Member-State penalties/national rules tracked
@@ -828,7 +738,6 @@ mappings:
   common_control_id: GOV-06
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Material-scope/household-activity boundary evidenced
@@ -837,7 +746,6 @@ mappings:
   common_control_id: GOV-06
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Extraterritorial targeting/establishment test per activity
@@ -846,7 +754,6 @@ mappings:
   common_control_id: PRI-04
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Member-State law basis for public-task/legal-obligation processing
@@ -855,7 +762,6 @@ mappings:
   common_control_id: PRI-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Consent request distinguishable/intelligible
@@ -864,7 +770,6 @@ mappings:
   common_control_id: PRI-02
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Conditionality/freely-given assessment
@@ -873,7 +778,6 @@ mappings:
   common_control_id: PRI-33
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Facilitate exercise of data-subject rights
@@ -882,7 +786,6 @@ mappings:
   common_control_id: PRI-33
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Manifestly unfounded requests, fees, identity checks
@@ -891,7 +794,6 @@ mappings:
   common_control_id: PRI-14
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Automated-decision information in notices/access replies
@@ -900,7 +802,6 @@ mappings:
   common_control_id: PRI-05
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Copy of data; protect others rights
@@ -909,7 +810,6 @@ mappings:
   common_control_id: PRI-09
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Restricted use; notice before lifting restriction
@@ -918,7 +818,6 @@ mappings:
   common_control_id: PRI-14
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Automated-decision exceptions/safeguards/special-category bar
@@ -927,7 +826,6 @@ mappings:
   common_control_id: PRI-19
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'By default: amount/extent/storage/accessibility minimised'
@@ -936,7 +834,6 @@ mappings:
   common_control_id: PRI-18
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Arrangement essence available; rights against each joint controller
@@ -945,7 +842,6 @@ mappings:
   common_control_id: PRI-16
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Processor outside instructions treated as controller
@@ -954,7 +850,6 @@ mappings:
   common_control_id: GOV-28
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Security codes or certification
@@ -965,7 +860,6 @@ mappings:
   common_control_id: INC-04
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Breach communication content/exceptions/authority direction
@@ -974,7 +868,6 @@ mappings:
   common_control_id: PRI-40
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: DPO expertise, published contact
@@ -985,7 +878,6 @@ mappings:
   common_control_id: PRI-40
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: DPO involvement, independence,
@@ -996,7 +888,6 @@ mappings:
   common_control_id: GOV-28
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Certification use, validity
@@ -1007,7 +898,6 @@ mappings:
   common_control_id: DAT-12
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Onward transfers covered by transfer rules
@@ -1016,7 +906,6 @@ mappings:
   common_control_id: PRI-10
   mapping_type: superset
   confidence: medium
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Verify/handle representative mandates incl. compensation claims
@@ -1025,7 +914,6 @@ mappings:
   common_control_id: PRI-49
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Freedom of expression and
@@ -1036,7 +924,6 @@ mappings:
   common_control_id: PRI-49
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Public access to official
@@ -1047,7 +934,6 @@ mappings:
   common_control_id: DAT-10
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: National identification number processing safeguards
@@ -1056,7 +942,6 @@ mappings:
   common_control_id: PRI-26
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Employment-context processing rules
@@ -1065,7 +950,6 @@ mappings:
   common_control_id: PRI-32
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Professional secrecy vs supervisory-authority access
@@ -1074,7 +958,6 @@ mappings:
   common_control_id: PRI-49
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: 'Framework-specific requirement beyond the common control: Churches and religious associations''
@@ -1085,7 +968,6 @@ mappings:
   common_control_id: GOV-07
   mapping_type: superset
   confidence: high
-  review_status: final
   source: semantic-mapping-round2
   delta:
     description: GDPR/ePrivacy regime mapping to avoid gaps/duplication

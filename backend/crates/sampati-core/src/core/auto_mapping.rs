@@ -9,7 +9,7 @@
 //!    incoming `control_id` equal to a catalogue ID (legacy `CC-01`…`CC-28`
 //!    aliases resolve first): mapping created as `equivalent`. This is the
 //!    plugin author's explicit assertion, the same trust as a hand-written
-//!    mapping file, and labelled `review_status: final`.
+//!    mapping file.
 //! 2. **Exact ID not in the catalogue** — the control is added to the
 //!    catalogue under that ID, `status: active`, with the plugin recorded
 //!    as its source, then mapped as in rule 1.
@@ -28,7 +28,7 @@
 //!    the same control finds it here and reuses it instead of duplicating.
 //!
 //! Every auto-created definition is `status: active` and every auto mapping
-//! `review_status: final`. Exact-ID and unique-control mappings therefore
+//! Exact-ID and unique-control mappings therefore
 //! auto-satisfy like bundled mappings; only an unconfirmed machine guess
 //! (rule 3) waits for a human, because similarity alone is not a mapping.
 //! Re-running for the same plugin is idempotent and never resurrects a
@@ -439,8 +439,8 @@ fn ensure_mapping(
     let now = now_iso();
     let inserted = conn
         .execute(
-            "INSERT OR IGNORE INTO control_mappings (id, pack, framework, framework_version, control_id, common_control_id, mapping_type, delta, confidence, review_status, source, source_bundle, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, 'final', ?9, ?10, ?11, ?11)",
+            "INSERT OR IGNORE INTO control_mappings (id, pack, framework, framework_version, control_id, common_control_id, mapping_type, delta, confidence, source, source_bundle, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9, ?10, ?11, ?11)",
             params![
                 Uuid::new_v4().to_string(),
                 &incoming.pack,
@@ -863,7 +863,7 @@ pub fn list_review_queue(
 
 /// Resolve one pending queue entry. `approve` maps the control to the
 /// chosen candidate as `equivalent` (an admin decision, recorded as
-/// `review_status: final`);
+/// final);
 /// `create_unique` adds it to the catalogue and maps it to itself;
 /// `reject` drops the suggestion and any suggested mapping it created.
 pub fn resolve_review_entry(
@@ -924,11 +924,11 @@ pub fn resolve_review_entry(
             // Upgrade the suggested `related` mapping if one exists, else
             // create the approved mapping directly.
             conn.execute(
-                "INSERT INTO control_mappings (id, pack, framework, framework_version, control_id, common_control_id, mapping_type, delta, confidence, review_status, source, source_bundle, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'equivalent', NULL, 'high', 'final', ?7, ?8, ?9, ?9)
+                "INSERT INTO control_mappings (id, pack, framework, framework_version, control_id, common_control_id, mapping_type, delta, confidence, source, source_bundle, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'equivalent', NULL, 'high', ?7, ?8, ?9, ?9)
                  ON CONFLICT(framework, framework_version, control_id, common_control_id) DO UPDATE SET
                    mapping_type = 'equivalent', confidence = 'high',
-                   review_status = 'final', source = excluded.source,
+                   source = excluded.source,
                    updated_at = excluded.updated_at",
                 params![
                     Uuid::new_v4().to_string(),
