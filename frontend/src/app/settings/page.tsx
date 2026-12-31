@@ -121,44 +121,44 @@ export default function SettingsPage() {
   return (
     <AppShell>
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-navy-900">
+        <h1 className="text-2xl font-extrabold tracking-tight text-primary">
           {t("settings.title")}
         </h1>
-        <p className="mt-1 text-sm text-slate-600">{t("settings.subtitle")}</p>
+        <p className="mt-1 text-sm text-muted">{t("settings.subtitle")}</p>
       </div>
 
       {message && (
         <div
           role="status"
-          className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+          className="mt-4 flex items-center gap-2 rounded-xl border border-success-line bg-success-soft px-4 py-3 text-sm font-medium text-success-strong"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-success-strong" aria-hidden="true" />
           <span>{message}</span>
         </div>
       )}
       {error && (
-        <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div role="alert" className="mt-4 rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-strong">
           {error}
         </div>
       )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="space-y-6">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
+          <div className="rounded-2xl border border-line bg-card p-5 shadow-card">
             <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-navy-600" aria-hidden="true" />
-              <h2 className="text-base font-bold tracking-tight text-navy-900">{t("settings.usersHeading")}</h2>
+              <Users className="h-4 w-4 text-primary" aria-hidden="true" />
+              <h2 className="text-base font-bold tracking-tight text-primary">{t("settings.usersHeading")}</h2>
             </div>
-            <p className="mt-2 text-sm text-slate-600">{t("settings.singleAdminNote")}</p>
+            <p className="mt-2 text-sm text-muted">{t("settings.singleAdminNote")}</p>
           </div>
 
           <form
             onSubmit={handlePasswordChange}
-            className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card"
+            className="space-y-3 rounded-2xl border border-line bg-card p-5 shadow-card"
           >
             <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-navy-600" aria-hidden="true" />
-              <h2 className="text-base font-bold tracking-tight text-navy-900">{t("settings.changePassword")}</h2>
+              <KeyRound className="h-4 w-4 text-primary" aria-hidden="true" />
+              <h2 className="text-base font-bold tracking-tight text-primary">{t("settings.changePassword")}</h2>
             </div>
             <label htmlFor="settings-current-password" className="sr-only">
               {t("settings.currentPassword")}
@@ -170,7 +170,7 @@ export default function SettingsPage() {
               placeholder={t("settings.currentPassword")}
               value={curPwd}
               onChange={(e) => setCurPwd(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
+              className="w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-1.5 text-sm focus:bg-card"
             />
             <label htmlFor="settings-new-password" className="sr-only">
               {t("settings.newPassword")}
@@ -183,11 +183,11 @@ export default function SettingsPage() {
               placeholder={t("settings.newPassword")}
               value={newPwd}
               onChange={(e) => setNewPwd(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
+              className="w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-1.5 text-sm focus:bg-card"
             />
             <button
               type="submit"
-              className="rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-navy-700"
+              className="rounded-xl bg-action px-4 py-2 text-xs font-semibold text-action-text shadow-2xs transition hover:bg-action-hover"
             >
               {t("settings.updatePassword")}
             </button>
@@ -195,20 +195,20 @@ export default function SettingsPage() {
         </section>
 
         <section className="space-y-6">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
+          <div className="rounded-2xl border border-line bg-card p-5 shadow-card">
             <div className="flex items-center gap-2">
-              <Bot className="h-4 w-4 text-navy-600" aria-hidden="true" />
-              <h2 className="text-base font-bold tracking-tight text-navy-900">
+              <Bot className="h-4 w-4 text-primary" aria-hidden="true" />
+              <h2 className="text-base font-bold tracking-tight text-primary">
                 {t("settings.aiHeading")}
               </h2>
             </div>
             {ai && (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                <span className="inline-flex items-center gap-1 rounded-md bg-navy-50 px-2 py-0.5 font-mono font-bold text-navy-700">
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                <span className="inline-flex items-center gap-1 rounded-md bg-surface-muted px-2 py-0.5 font-mono font-bold text-primary">
                   {ai.provider}
                 </span>
                 <span>{t("settings.sourceLabel")} {ai.source}</span>
-                <span className="inline-flex items-center gap-1 text-emerald-700">
+                <span className="inline-flex items-center gap-1 text-success-strong">
                   <Lock className="h-3 w-3" aria-hidden="true" />
                   {t("settings.keyStoredLabel")} {ai.has_api_key ? t("settings.keyStoredYes") : t("settings.keyStoredNo")}
                 </span>
@@ -223,7 +223,7 @@ export default function SettingsPage() {
                     onChange={(e) =>
                       setAiProvider(e.target.value as "none" | "openai" | "anthropic" | "ollama")
                     }
-                    className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-navy-800"
+                    className="rounded-xl border border-line-strong bg-card px-3 py-1.5 text-sm font-medium text-primary"
                   >
                     <option value="none">{t("settings.aiProviderNone")}</option>
                     <option value="openai">{t("settings.aiProviderOpenai")}</option>
@@ -238,7 +238,7 @@ export default function SettingsPage() {
                     placeholder={t("settings.aiModelPlaceholder")}
                     value={aiModel}
                     onChange={(e) => setAiModel(e.target.value)}
-                    className="rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
+                    className="rounded-xl border border-line-strong bg-surface-muted px-3 py-1.5 text-sm focus:bg-card"
                   />
                 </div>
                 <label htmlFor="settings-ai-base-url" className="sr-only">
@@ -249,7 +249,7 @@ export default function SettingsPage() {
                   placeholder={t("settings.aiBaseUrlPlaceholder")}
                   value={aiBaseUrl}
                   onChange={(e) => setAiBaseUrl(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
+                  className="w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-1.5 text-sm focus:bg-card"
                 />
                 {aiProvider !== "none" && aiProvider !== "ollama" && (
                   <>
@@ -262,13 +262,13 @@ export default function SettingsPage() {
                       placeholder={t("settings.aiApiKeyPlaceholder")}
                       value={aiApiKey}
                       onChange={(e) => setAiApiKey(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
+                      className="w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-1.5 text-sm focus:bg-card"
                     />
                   </>
                 )}
                 <button
                   type="submit"
-                  className="rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-navy-700"
+                  className="rounded-xl bg-action px-4 py-2 text-xs font-semibold text-action-text shadow-2xs transition hover:bg-action-hover"
                 >
                   {t("settings.saveAiConfig")}
                 </button>
@@ -276,10 +276,10 @@ export default function SettingsPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
+          <div className="rounded-2xl border border-line bg-card p-5 shadow-card">
             <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-saffron-600" aria-hidden="true" />
-              <h2 className="text-base font-bold tracking-tight text-navy-900">
+              <Shield className="h-4 w-4 text-accent-strong" aria-hidden="true" />
+              <h2 className="text-base font-bold tracking-tight text-primary">
                 {t("settings.piiTesterHeading")}
               </h2>
             </div>
@@ -292,18 +292,18 @@ export default function SettingsPage() {
               value={sampleText}
               placeholder={t("settings.piiSamplePlaceholder")}
               onChange={(e) => setSampleText(e.target.value)}
-              className="mt-2.5 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-xs focus:bg-white"
+              className="mt-2.5 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-2 text-xs focus:bg-card"
             />
             <button
               type="button"
               disabled={!sampleText.trim()}
               onClick={handleRedactTest}
-              className="mt-2 rounded-xl bg-navy-600 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-navy-700 disabled:opacity-60"
+              className="mt-2 rounded-xl bg-action px-3.5 py-2 text-xs font-semibold text-action-text shadow-2xs transition hover:bg-action-hover disabled:opacity-60"
             >
               {t("settings.previewRedaction")}
             </button>
             {redactedOut && (
-              <div className="mt-3 rounded-xl border border-slate-200 bg-navy-950 p-3 text-xs text-slate-100">
+              <div className="mt-3 rounded-xl border border-line bg-navy-950 p-3 text-xs text-navy-100">
                 <div className="font-mono leading-relaxed">{redactedOut.redacted_text}</div>
                 <div className="mt-2 font-mono text-[11px] text-saffron-300">
                   {t("settings.detectedLabel")} {JSON.stringify(redactedOut.counts)}
@@ -314,13 +314,13 @@ export default function SettingsPage() {
         </section>
       </div>
 
-      <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
+      <section className="mt-6 rounded-2xl border border-line bg-card p-5 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold tracking-tight text-navy-900">
+            <h2 className="text-base font-bold tracking-tight text-primary">
               {t("settings.auditHeading")}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-muted">
               {t("settings.auditLedgerNote")}
             </p>
           </div>
@@ -333,12 +333,12 @@ export default function SettingsPage() {
               placeholder={t("settings.auditFilterPlaceholder")}
               value={auditFilter}
               onChange={(e) => setAuditFilter(e.target.value)}
-              className="w-60 sm:w-72 rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-xs focus:bg-white"
+              className="w-60 sm:w-72 rounded-xl border border-line-strong bg-surface-muted px-3 py-1.5 text-xs focus:bg-card"
             />
             <button
               type="button"
               onClick={() => load(auditFilter)}
-              className="rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-semibold text-navy-700 transition hover:bg-navy-50"
+              className="rounded-xl border border-line bg-card px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-surface-muted"
             >
               {t("settings.filter")}
             </button>
@@ -347,7 +347,7 @@ export default function SettingsPage() {
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <caption className="sr-only">{t("settings.auditHeading")}</caption>
-            <thead className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <thead className="border-b border-line text-[11px] font-bold uppercase tracking-wider text-muted">
               <tr>
                 <th scope="col" className="py-2.5 pr-4">{t("settings.auditTimestamp")}</th>
                 <th scope="col" className="py-2.5 pr-4">{t("settings.auditAction")}</th>
@@ -355,19 +355,19 @@ export default function SettingsPage() {
                 <th scope="col" className="py-2.5">{t("settings.auditTarget")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {events.map((ev) => (
-                <tr key={ev.id} className="hover:bg-slate-50/60">
-                  <td className="tabular-nums py-2.5 pr-4 text-slate-500">
+                <tr key={ev.id} className="hover:bg-surface-muted">
+                  <td className="tabular-nums py-2.5 pr-4 text-muted">
                     {formatDateTime(currentLocale(), ev.at)}
                   </td>
                   <td className="py-2.5 pr-4">
-                    <code className="rounded bg-navy-50 px-1.5 py-0.5 font-mono font-semibold text-navy-700">
+                    <code className="rounded bg-surface-muted px-1.5 py-0.5 font-mono font-semibold text-primary">
                       {ev.action}
                     </code>
                   </td>
-                  <td className="py-2.5 pr-4 font-medium text-navy-900">{ev.actor}</td>
-                  <td className="py-2.5 font-mono text-slate-500">{ev.target}</td>
+                  <td className="py-2.5 pr-4 font-medium text-primary">{ev.actor}</td>
+                  <td className="py-2.5 font-mono text-muted">{ev.target}</td>
                 </tr>
               ))}
             </tbody>
@@ -386,15 +386,15 @@ export default function SettingsPage() {
         >
           <form
             onSubmit={handleResetUserPassword}
-            className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+            className="w-full max-w-md space-y-4 rounded-2xl bg-card p-6 shadow-2xl"
           >
             <h2
               id="reset-password-dialog-title"
-              className="text-lg font-extrabold tracking-tight text-navy-900"
+              className="text-lg font-extrabold tracking-tight text-primary"
             >
               {t("settings.resetPasswordTitle")}
             </h2>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-muted">
               {t("settings.resetPasswordHintBefore")} <strong>{resetTarget.email}</strong> {t("settings.resetPasswordHintAfter")}
             </p>
             <label htmlFor="settings-reset-password" className="sr-only">
@@ -408,7 +408,7 @@ export default function SettingsPage() {
               placeholder={t("settings.newPassword")}
               value={resetPasswordVal}
               onChange={(e) => setResetPasswordVal(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+              className="w-full rounded-xl border border-line-strong px-3.5 py-2 text-sm"
             />
             <div className="flex justify-end gap-2">
               <button
@@ -417,13 +417,13 @@ export default function SettingsPage() {
                   setResetTarget(null);
                   setResetPasswordVal("");
                 }}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+                className="rounded-xl border border-line-strong px-4 py-2 text-xs font-semibold text-primary"
               >
                 {t("settings.cancel")}
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-700"
+                className="rounded-xl bg-action px-4 py-2 text-xs font-semibold text-action-text hover:bg-action-hover"
               >
                 {t("settings.setPassword")}
               </button>

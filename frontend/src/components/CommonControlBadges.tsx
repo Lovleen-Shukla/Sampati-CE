@@ -7,7 +7,7 @@ import type { CommonControlSummary } from "@/lib/common-controls";
 /** Mapping chip: shipped mappings are final. */
 export function MappingReviewChip() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+    <span className="inline-flex items-center gap-1 rounded-full border border-success-line bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-strong">
       <BadgeCheck className="h-3 w-3" aria-hidden="true" />
       Final mapping
     </span>

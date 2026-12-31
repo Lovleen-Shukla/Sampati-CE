@@ -133,16 +133,16 @@ export default function EvidencePage() {
   return (
     <AppShell>
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-navy-900">
+        <h1 className="text-2xl font-extrabold tracking-tight text-primary">
           {t("evidence.title")}
         </h1>
-        <p className="mt-1 text-sm text-slate-600">{t("evidence.subtitle")}</p>
+        <p className="mt-1 text-sm text-muted">{t("evidence.subtitle")}</p>
       </div>
 
       <div
         role="tablist"
         aria-label={t("evidence.viewsLabel")}
-        className="mt-5 inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs"
+        className="mt-5 inline-flex rounded-xl border border-line bg-card p-1 shadow-2xs"
       >
         {(["collected", "manual"] as const).map((key) => (
           <button
@@ -160,8 +160,8 @@ export default function EvidencePage() {
             onClick={() => setTab(key)}
             className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
               tab === key
-                ? "bg-navy-600 text-white shadow-sm"
-                : "text-slate-600 hover:text-navy-900"
+                ? "bg-action text-action-text shadow-sm"
+                : "text-muted hover:text-primary"
             }`}
           >
             {key === "collected"
@@ -174,14 +174,14 @@ export default function EvidencePage() {
       {message && (
         <div
           role="status"
-          className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+          className="mt-4 flex items-center gap-2 rounded-xl border border-success-line bg-success-soft px-4 py-3 text-sm font-medium text-success-strong"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-success-strong" aria-hidden="true" />
           <span>{message}</span>
         </div>
       )}
       {error && (
-        <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div role="alert" className="mt-4 rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-strong">
           {error}
         </div>
       )}
@@ -194,9 +194,9 @@ export default function EvidencePage() {
           className="mt-5 space-y-3"
         >
           {collected.length === 0 ? (
-            <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-card">
-              <FileCheck2 className="h-8 w-8 text-slate-400" aria-hidden="true" />
-              <p className="mt-2 text-sm text-slate-500">
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-line-strong bg-card p-10 text-center shadow-card">
+              <FileCheck2 className="h-8 w-8 text-faint" aria-hidden="true" />
+              <p className="mt-2 text-sm text-muted">
                 {t("evidence.noCollected")}
               </p>
             </div>
@@ -206,7 +206,7 @@ export default function EvidencePage() {
               return (
                 <div
                   key={ev.id}
-                  className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card transition hover:border-navy-200"
+                  className="overflow-hidden rounded-2xl border border-line bg-card shadow-card transition hover:border-line"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 text-sm">
                     <button
@@ -215,18 +215,18 @@ export default function EvidencePage() {
                       aria-expanded={isOpen}
                       className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
                     >
-                      <span className="rounded bg-navy-50 px-2 py-0.5 font-mono text-xs font-bold text-navy-700">
+                      <span className="rounded bg-surface-muted px-2 py-0.5 font-mono text-xs font-bold text-primary">
                         {ev.evidence_type}
                       </span>
-                      <span className="font-bold text-navy-900">{ev.resource_name}</span>
-                      <code className="font-mono text-xs text-slate-500">{ev.resource_id}</code>
+                      <span className="font-bold text-primary">{ev.resource_name}</span>
+                      <code className="font-mono text-xs text-muted">{ev.resource_id}</code>
                       {ev.supersedes_id && (
-                        <span className="rounded bg-saffron-100 px-1.5 py-0.5 text-[10px] font-bold text-saffron-700">
+                        <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-bold text-accent-strong">
                           {t("evidence.supersedesPrior")}
                         </span>
                       )}
                     </button>
-                    <div className="flex shrink-0 flex-wrap items-center gap-3 text-xs text-slate-500">
+                    <div className="flex shrink-0 flex-wrap items-center gap-3 text-xs text-muted">
                       <CopyChip
                         value={ev.content_hash}
                         display={ev.content_hash.slice(0, 12)}
@@ -236,7 +236,7 @@ export default function EvidencePage() {
                       <span
                         onClick={() => toggleExpanded(ev.id)}
                         aria-hidden="true"
-                        className="cursor-pointer rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-navy-700"
+                        className="cursor-pointer rounded p-1 text-muted hover:bg-surface-muted hover:text-primary"
                       >
                         <ChevronDown
                           className={`h-4 w-4 transition ${isOpen ? "rotate-180" : ""}`}
@@ -246,20 +246,20 @@ export default function EvidencePage() {
                     </div>
                   </div>
                   {isOpen && (
-                    <div className="grid gap-4 border-t border-slate-100 bg-slate-50/70 p-4 md:grid-cols-2">
+                    <div className="grid gap-4 border-t border-line bg-surface-muted p-4 md:grid-cols-2">
                       <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
                           {t("evidence.normalizedSchemaPrefix")}{ev.schema_version}
                         </div>
-                        <pre className="mt-1.5 overflow-x-auto rounded-xl bg-navy-950 p-3.5 font-mono text-xs text-slate-100">
+                        <pre className="mt-1.5 overflow-x-auto rounded-xl bg-navy-950 p-3.5 font-mono text-xs text-navy-100">
                           {JSON.stringify(ev.normalized, null, 2)}
                         </pre>
                       </div>
                       <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
                           {t("evidence.rawRedacted")}
                         </div>
-                        <pre className="mt-1.5 overflow-x-auto rounded-xl bg-slate-900 p-3.5 font-mono text-xs text-slate-100">
+                        <pre className="mt-1.5 overflow-x-auto rounded-xl bg-navy-950 p-3.5 font-mono text-xs text-navy-100">
                           {JSON.stringify(ev.raw, null, 2)}
                         </pre>
                       </div>
@@ -280,18 +280,18 @@ export default function EvidencePage() {
           {hasRole("editor") && (
             <form
               onSubmit={handleManualSubmit}
-              className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card"
+              className="space-y-3.5 rounded-2xl border border-line bg-card p-5 shadow-card"
             >
-              <h2 className="text-sm font-bold text-navy-900">{t("evidence.submitManual")}</h2>
+              <h2 className="text-sm font-bold text-primary">{t("evidence.submitManual")}</h2>
               <div>
-                <label htmlFor="manual-ctrl" className="block text-xs font-bold text-navy-800">
+                <label htmlFor="manual-ctrl" className="block text-xs font-bold text-primary">
                   {t("findings.control")}
                 </label>
                 <select
                   id="manual-ctrl"
                   value={controlId}
                   onChange={(e) => setControlId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-sm"
                 >
                   {controls.map((c) => (
                     <option key={c.id} value={c.control_id}>
@@ -301,7 +301,7 @@ export default function EvidencePage() {
                 </select>
               </div>
               <div>
-                <label htmlFor="manual-title" className="block text-xs font-bold text-navy-800">
+                <label htmlFor="manual-title" className="block text-xs font-bold text-primary">
                   {t("evidence.documentTitle")}
                 </label>
                 <input
@@ -310,11 +310,11 @@ export default function EvidencePage() {
                   placeholder={t("evidence.documentTitlePlaceholder")}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm focus:bg-white"
+                  className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-2 text-sm focus:bg-card"
                 />
               </div>
               <div>
-                <label htmlFor="manual-file" className="block text-xs font-bold text-navy-800">
+                <label htmlFor="manual-file" className="block text-xs font-bold text-primary">
                   {t("evidence.uploadFileLabel")}
                 </label>
                 <input
@@ -323,12 +323,12 @@ export default function EvidencePage() {
                   type="file"
                   accept=".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.csv,.json"
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="mt-1 w-full rounded-xl border border-dashed border-navy-200 bg-navy-50/40 px-3 py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-navy-600 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-white hover:file:bg-navy-700"
+                  className="mt-1 w-full rounded-xl border border-dashed border-line bg-surface-muted/40 px-3 py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-action file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-action-text hover:file:bg-action-hover"
                 />
               </div>
               {!uploadFile && (
                 <div>
-                  <label htmlFor="manual-ref" className="block text-xs font-bold text-navy-800">
+                  <label htmlFor="manual-ref" className="block text-xs font-bold text-primary">
                     {t("evidence.documentReference")}
                   </label>
                   <input
@@ -337,12 +337,12 @@ export default function EvidencePage() {
                     value={docRef}
                     onChange={(e) => setDocRef(e.target.value)}
                     placeholder="policies/incident-response-v1.pdf"
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm focus:bg-white"
+                    className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-2 text-sm focus:bg-card"
                   />
                 </div>
               )}
               <div>
-                <label htmlFor="manual-summary" className="block text-xs font-bold text-navy-800">
+                <label htmlFor="manual-summary" className="block text-xs font-bold text-primary">
                   {t("evidence.reviewerSummary")}
                 </label>
                 <textarea
@@ -351,11 +351,11 @@ export default function EvidencePage() {
                   placeholder={t("evidence.reviewerSummaryPlaceholder")}
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm focus:bg-white"
+                  className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-2 text-sm focus:bg-card"
                 />
               </div>
               <div>
-                <label htmlFor="manual-expiry" className="block text-xs font-bold text-navy-800">
+                <label htmlFor="manual-expiry" className="block text-xs font-bold text-primary">
                   {t("evidence.reviewExpiry")}
                 </label>
                 <input
@@ -363,13 +363,13 @@ export default function EvidencePage() {
                   type="date"
                   value={expiresAt}
                   onChange={(e) => setExpiresAt(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm focus:bg-white"
+                  className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-2 text-sm focus:bg-card"
                 />
               </div>
               <button
                 type="submit"
                 disabled={!controlId}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-navy-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-700 disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
                 {uploadFile ? t("evidence.uploadEvaluate") : t("evidence.submitManual")}
@@ -378,31 +378,31 @@ export default function EvidencePage() {
           )}
           <div className="space-y-3 lg:col-span-2">
             {manual.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+              <div className="rounded-2xl border border-dashed border-line-strong bg-card p-8 text-center text-sm text-muted">
                 {t("evidence.noManual")}
               </div>
             ) : (
               manual.map((m) => (
-                <div key={m.id} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card">
+                <div key={m.id} className="rounded-2xl border border-line bg-card p-4 shadow-card">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="rounded bg-navy-50 px-2 py-0.5 font-mono text-xs font-bold text-navy-700">
+                      <span className="rounded bg-surface-muted px-2 py-0.5 font-mono text-xs font-bold text-primary">
                         {m.control_id}
                       </span>
-                      <span className="ml-2 font-bold text-navy-900">{m.title}</span>
+                      <span className="ml-2 font-bold text-primary">{m.title}</span>
                     </div>
                     <CopyChip value={m.content_hash} display={m.content_hash.slice(0, 12)} prefix="sha256:" />
                   </div>
-                  {m.summary && <p className="mt-2 text-xs leading-relaxed text-slate-600">{m.summary}</p>}
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                  {m.summary && <p className="mt-2 text-xs leading-relaxed text-muted">{m.summary}</p>}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[11px] text-navy-700">
+                      <span className="font-mono text-[11px] text-primary">
                         {m.original_filename
                           ? `${m.original_filename} (${Math.max(1, Math.round((m.size_bytes || 0) / 1024))} KB)`
                           : m.document_ref}
                       </span>
                       {m.expires_at && (
-                        <span className="tabular-nums rounded bg-saffron-50 px-2 py-0.5 text-[10px] font-semibold text-saffron-700">
+                        <span className="tabular-nums rounded bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-strong">
                           {t("evidence.expires")} {formatDateTime(currentLocale(), m.expires_at)}
                         </span>
                       )}
@@ -412,7 +412,7 @@ export default function EvidencePage() {
                         type="button"
                         onClick={() => handleDownloadBlob(m)}
                         aria-label={t("evidence.downloadLabel").replace("{filename}", () => String(m.original_filename || m.title))}
-                        className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-[11px] font-semibold text-navy-700 transition hover:bg-navy-100"
+                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-surface-strong"
                       >
                         <Download className="h-3 w-3" aria-hidden="true" />
                         {t("exports.download")}

@@ -110,7 +110,7 @@ export function SchemaConfigForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor="display_name" className="block text-xs font-bold uppercase tracking-wide text-navy-800">
+        <label htmlFor="display_name" className="block text-xs font-bold uppercase tracking-wide text-primary">
           {t("schemaConfig.connectionName")}
         </label>
         <input
@@ -119,7 +119,7 @@ export function SchemaConfigForm({
           required
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
-          className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 focus:border-navy-500 focus:bg-white"
+          className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary focus:border-navy-500 focus:bg-card"
         />
       </div>
 
@@ -133,10 +133,10 @@ export function SchemaConfigForm({
           return (
         <div key={field.name}>
           {field.type === "boolean" ? (
-            <div id={labelId} className="flex items-center gap-1.5 text-xs font-bold text-navy-800">
+            <div id={labelId} className="flex items-center gap-1.5 text-xs font-bold text-primary">
               <span>{field.label}</span>
               {field.required && (
-                <span className="text-rose-600" aria-hidden="true">
+                <span className="text-danger-strong" aria-hidden="true">
                   *
                 </span>
               )}
@@ -144,19 +144,19 @@ export function SchemaConfigForm({
           ) : (
             <label
               htmlFor={inputId}
-              className="flex items-center gap-1.5 text-xs font-bold text-navy-800"
+              className="flex items-center gap-1.5 text-xs font-bold text-primary"
             >
-              {field.secret && <Lock className="h-3.5 w-3.5 text-saffron-600" aria-hidden="true" />}
+              {field.secret && <Lock className="h-3.5 w-3.5 text-accent-strong" aria-hidden="true" />}
               <span>{field.label}</span>
               {field.required && (
-                <span className="text-rose-600" aria-hidden="true">
+                <span className="text-danger-strong" aria-hidden="true">
                   *
                 </span>
               )}
             </label>
           )}
           {field.description && (
-            <p id={descId} className="mt-0.5 text-xs text-slate-600">
+            <p id={descId} className="mt-0.5 text-xs text-muted">
               {field.description}
             </p>
           )}
@@ -168,7 +168,7 @@ export function SchemaConfigForm({
               aria-describedby={descId}
               value={String(values[field.name] ?? "")}
               onChange={(e) => handleFieldChange(field, e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-navy-900"
+              className="mt-1 w-full rounded-xl border border-line-strong bg-card px-3.5 py-2 text-sm text-primary"
             >
               <option value="">{t("schemaConfig.selectPlaceholder")}</option>
               {field.options.map((opt) => (
@@ -180,7 +180,7 @@ export function SchemaConfigForm({
           ) : field.type === "boolean" ? (
             <label
               htmlFor={inputId}
-              className="mt-1 inline-flex items-center gap-2 text-sm text-navy-800"
+              className="mt-1 inline-flex items-center gap-2 text-sm text-primary"
             >
               <input
                 id={inputId}
@@ -189,7 +189,7 @@ export function SchemaConfigForm({
                 aria-describedby={descId}
                 checked={Boolean(values[field.name])}
                 onChange={(e) => handleFieldChange(field, e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-navy-600"
+                className="h-4 w-4 rounded border-line-strong text-primary"
               />
               <span id={enableId}>{t("plugins.enable")}</span>
             </label>
@@ -202,7 +202,7 @@ export function SchemaConfigForm({
               placeholder={field.placeholder ?? ""}
               value={String(values[field.name] ?? "")}
               onChange={(e) => handleFieldChange(field, e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 focus:bg-white"
+              className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary focus:bg-card"
             />
           ) : (
             <input
@@ -223,7 +223,7 @@ export function SchemaConfigForm({
               placeholder={field.placeholder ?? (field.secret ? t("schemaConfig.encryptedPlaceholder") : "")}
               value={String(values[field.name] ?? "")}
               onChange={(e) => handleFieldChange(field, e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 focus:bg-white"
+              className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary focus:bg-card"
             />
           )}
         </div>
@@ -231,7 +231,7 @@ export function SchemaConfigForm({
         })}
 
       <div>
-        <label htmlFor="schedule_cron" className="block text-xs font-bold uppercase tracking-wide text-navy-800">
+        <label htmlFor="schedule_cron" className="block text-xs font-bold uppercase tracking-wide text-primary">
           {t("schemaConfig.scheduleLabel")}
         </label>
         <input
@@ -240,25 +240,25 @@ export function SchemaConfigForm({
           placeholder={t("schemaConfig.schedulePlaceholder")}
           value={scheduleCron}
           onChange={(e) => setScheduleCron(e.target.value)}
-          className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 font-mono text-xs text-navy-900 focus:border-navy-500 focus:bg-white"
+          className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 font-mono text-xs text-primary focus:border-navy-500 focus:bg-card"
         />
-        <p className="mt-1 text-[11px] text-slate-500">
+        <p className="mt-1 text-[11px] text-muted">
           {t("schemaConfig.scheduleHint")}
         </p>
       </div>
 
       {manifest.permissions.length > 0 && (
-        <div className="rounded-xl border border-navy-200/80 bg-navy-50/70 p-3.5">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
+        <div className="rounded-xl border border-line/80 bg-surface-muted/70 p-3.5">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
             {t("schemaConfig.permissionsHeading")}
           </div>
-          <ul className="mt-2 space-y-1.5 text-xs text-navy-900">
+          <ul className="mt-2 space-y-1.5 text-xs text-primary">
             {manifest.permissions.map((perm) => (
               <li key={perm.scope} className="flex flex-wrap items-center gap-1.5">
-                <code className="rounded-md border border-navy-200/70 bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy-700">
+                <code className="rounded-md border border-line/70 bg-card px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
                   {perm.scope}
                 </code>
-                <span className="text-slate-600">— {perm.reason}</span>
+                <span className="text-muted">— {perm.reason}</span>
               </li>
             ))}
           </ul>
@@ -269,7 +269,7 @@ export function SchemaConfigForm({
         <div
           id="schema-config-form-error"
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-800"
+          className="rounded-xl border border-danger-line bg-danger-soft px-3.5 py-2 text-xs text-danger-strong"
         >
           {error}
         </div>
@@ -279,14 +279,14 @@ export function SchemaConfigForm({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          className="rounded-xl border border-line-strong px-4 py-2 text-sm font-medium text-primary transition hover:bg-surface-muted"
         >
           {t("settings.cancel")}
         </button>
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-xl bg-navy-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-700 disabled:opacity-60"
+          className="rounded-xl bg-action px-4 py-2 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
         >
           {submitting ? t("schemaConfig.saving") : mode === "edit" ? t("schemaConfig.update") : t("schemaConfig.save")}
         </button>

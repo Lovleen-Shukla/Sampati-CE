@@ -24,10 +24,10 @@ export function PostureRing({
   const gradStart = isHealthy ? "#10B981" : isWarning ? "#C8102E" : "#F43F5E";
   const gradEnd = isHealthy ? "#059669" : isWarning ? "#D97706" : "#E11D48";
   const badgeStyle = isHealthy
-    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+    ? "bg-success-soft text-success-strong border-success-line"
     : isWarning
-      ? "bg-saffron-50 text-saffron-700 border-saffron-200"
-      : "bg-rose-50 text-rose-700 border-rose-200";
+      ? "bg-accent-soft text-accent-strong border-accent-line"
+      : "bg-danger-soft text-danger-strong border-danger-line";
   const badgeText = isHealthy
     ? t("postureRing.strong")
     : isWarning
@@ -59,7 +59,7 @@ export function PostureRing({
             cy="64"
             r={radius}
             fill="none"
-            stroke="#E8EEF6"
+            stroke="var(--surface-strong)"
             strokeWidth="11"
           />
           <circle
@@ -76,10 +76,10 @@ export function PostureRing({
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden="true">
-          <span className="tabular-nums text-2xl font-extrabold tracking-tight text-navy-900">
+          <span className="tabular-nums text-2xl font-extrabold tracking-tight text-primary">
             {clamped.toFixed(0)}%
           </span>
-          <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-muted">
             {t("postureRing.pass")}
           </span>
         </div>
@@ -87,7 +87,7 @@ export function PostureRing({
 
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-bold text-navy-900">{label}</span>
+          <span className="text-sm font-bold text-primary">{label}</span>
           <span
             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${badgeStyle}`}
           >
@@ -100,16 +100,16 @@ export function PostureRing({
           </span>
         </div>
 
-        <p className="text-xs leading-relaxed text-slate-600">
+        <p className="text-xs leading-relaxed text-muted">
           {t("postureRing.explanation")}
         </p>
 
         {typeof passingControls === "number" && typeof totalControls === "number" && (
-          <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-800">
+          <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-surface-muted px-2.5 py-1 text-xs font-semibold text-primary">
             <span className="tabular-nums font-bold">{passingControls}</span>
-            <span className="text-slate-500">{t("trend.of")}</span>
+            <span className="text-muted">{t("trend.of")}</span>
             <span className="tabular-nums font-bold">{totalControls}</span>
-            <span className="text-slate-600">{t("trend.controlsPassing")}</span>
+            <span className="text-muted">{t("trend.controlsPassing")}</span>
           </div>
         )}
       </div>

@@ -735,6 +735,12 @@
     "guideExportBody": "Download the findings with their evidence references as CSV or JSON. Files from the demo have DEMO in the name.",
     "guideExportLink": "Open exports"
   },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
   "language": {
     "label": "Language",
     "english": "English",

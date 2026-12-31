@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { LOCALE_COOKIE, localeDirection, resolveLocale } from "@/i18n/locale";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
   title: "Sampati — Community Edition",
@@ -18,7 +19,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     acceptLanguage: headerStore.get("accept-language"),
   });
   return (
-    <html lang={locale} dir={localeDirection(locale)}>
+    <html lang={locale} dir={localeDirection(locale)} suppressHydrationWarning>
+      <head>
+        {/* Stamp the saved/OS theme before first paint: no light flash. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="font-sans antialiased">
         <AuthProvider>{children}</AuthProvider>
       </body>

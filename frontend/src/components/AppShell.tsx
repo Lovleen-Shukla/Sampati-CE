@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { DemoBanner, DemoGuide, ExploreDemoButton } from "@/components/DemoBanner";
+import { ThemeSelect } from "@/components/ThemeSelect";
 import { t } from "@/i18n";
 import { CATALOGUE_LOCALES, LOCALE_COOKIE, currentLocale } from "@/i18n/locale";
 import { api } from "@/lib/api-client";
@@ -69,15 +70,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="surface-ambient flex min-h-screen flex-col items-center justify-center bg-[#fafaf7] px-4 text-navy-700"
+        className="surface-ambient flex min-h-screen flex-col items-center justify-center bg-surface px-4 text-primary"
       >
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-900 text-saffron-400 shadow-md ring-1 ring-navy-700">
           <ShieldCheck className="h-6 w-6 animate-pulse" aria-hidden="true" />
         </div>
-        <div className="mt-3 text-sm font-semibold tracking-tight text-navy-900">
+        <div className="mt-3 text-sm font-semibold tracking-tight text-primary">
           {t("brand.name")}
         </div>
-        <div className="mt-1 text-xs text-slate-600">
+        <div className="mt-1 text-xs text-muted">
           {loading ? t("appShell.verifyingSession") : t("appShell.redirectingToSignIn")}
         </div>
       </div>
@@ -170,7 +171,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="border-t border-white/10 bg-black/20 p-4">
         <div className="mb-3 flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-700 text-xs font-bold text-saffron-300 ring-1 ring-white/15">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-saffron-300 ring-1 ring-white/15">
             {initialsFrom(user.full_name)}
           </div>
           <div className="min-w-0 flex-1">
@@ -185,6 +186,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="mb-2 empty:hidden">
           <ExploreDemoButton variant="dark" />
+        </div>
+        <div className="mb-2">
+          <ThemeSelect />
         </div>
         <div className="mb-2">
           <label htmlFor="locale-select" className="mb-1 block text-[11px] font-medium text-navy-200">
@@ -218,7 +222,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="surface-ambient flex min-h-screen flex-col bg-[#fafaf7] lg:flex-row">
+    <div className="surface-ambient flex min-h-screen flex-col bg-surface lg:flex-row">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-saffron-400 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-950"

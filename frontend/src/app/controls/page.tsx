@@ -49,13 +49,13 @@ function ControlCard({
   const mappingKnown = rowCommonControls.size > 0;
   const otherFrameworks = new Set(mapped.flatMap((m) => m.frameworks.map((f) => f.framework))).size;
   return (
-    <details className="group overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card transition hover:border-navy-200">
+    <details className="group overflow-hidden rounded-2xl border border-line bg-card shadow-card transition hover:border-line">
       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-5 py-3.5 text-sm">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="rounded bg-navy-50 px-2 py-0.5 font-mono text-xs font-bold text-navy-700">
+          <span className="rounded bg-surface-muted px-2 py-0.5 font-mono text-xs font-bold text-primary">
             {c.control_id}
           </span>
-          <span className="font-bold text-navy-900">{c.title}</span>
+          <span className="font-bold text-primary">{c.title}</span>
           <SeverityBadge severity={c.severity} />
           {mappingKnown &&
             (commonControls && commonControls.length > 0 ? (
@@ -65,88 +65,88 @@ function ControlCard({
                   href={`/common-controls/${encodeURIComponent(cc.id)}`}
                   onClick={(e) => e.stopPropagation()}
                   title={`${t("commonControls.mappedTo")}: ${cc.title}`}
-                  className="inline-flex items-center gap-1 rounded-md border border-saffron-300 bg-saffron-50 px-2 py-0.5 text-[11px] font-semibold text-saffron-700 transition hover:bg-saffron-100"
+                  className="inline-flex items-center gap-1 rounded-md border border-accent-line bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-strong transition hover:bg-accent-soft"
                 >
                   <Layers className="h-3 w-3" aria-hidden="true" />
                   {cc.id}
                 </Link>
               ))
             ) : (
-              <span className="inline-flex items-center rounded-md border border-dashed border-slate-300 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+              <span className="inline-flex items-center rounded-md border border-dashed border-line-strong bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-muted">
                 {t("commonControls.notYetMapped")}
               </span>
             ))}
         </div>
-        <div className="flex items-center gap-2.5 text-xs text-slate-500">
+        <div className="flex items-center gap-2.5 text-xs text-muted">
           {mapped.length > 0 && (
             <span
-              className="inline-flex items-center gap-1 rounded-md border border-saffron-200 bg-saffron-50 px-2 py-0.5 text-[11px] font-semibold text-saffron-700"
+              className="inline-flex items-center gap-1 rounded-md border border-accent-line bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-strong"
               title={t("controls.sharedEvidenceHint")}
             >
               <Layers className="h-3 w-3" aria-hidden="true" />+{otherFrameworks}{" "}
               {plural(otherFrameworks, "controls.frameworkOne", "controls.frameworksShort")}
             </span>
           )}
-          <span className="rounded-md border border-navy-200/60 bg-navy-50/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-navy-700">
+          <span className="rounded-md border border-line/60 bg-surface-muted/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
             {String(c.rule.engine || "yaml")}
           </span>
           <span className="font-medium">
             {c.framework} v{c.framework_version}
           </span>
-          <ChevronDown className="h-4 w-4 text-slate-600 transition group-open:rotate-180" aria-hidden="true" />
+          <ChevronDown className="h-4 w-4 text-muted transition group-open:rotate-180" aria-hidden="true" />
         </div>
       </summary>
-      <div className="space-y-4 border-t border-slate-100 bg-slate-50/70 p-5 text-xs">
-        <p className="text-sm leading-relaxed text-slate-700">{c.description}</p>
+      <div className="space-y-4 border-t border-line bg-surface-muted p-5 text-xs">
+        <p className="text-sm leading-relaxed text-primary">{c.description}</p>
         {mapped.length > 0 && (
-          <div className="rounded-xl border border-saffron-200/80 bg-white p-3">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
+          <div className="rounded-xl border border-accent-line/80 bg-card p-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
               {t("controls.mappedHeading")}
             </div>
             <ul className="mt-2 space-y-1.5">
               {mapped.map((m) => (
                 <li key={m.requirement} className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded bg-navy-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy-700">
+                  <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
                     {m.requirement}
                   </span>
-                  <span className="text-slate-500">{t("controls.alsoUsedBy")}</span>
+                  <span className="text-muted">{t("controls.alsoUsedBy")}</span>
                   {m.frameworks.map((f) => (
                     <span
                       key={f.framework}
-                      className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-navy-800"
+                      className="rounded-full border border-line bg-surface-muted px-2 py-0.5 font-medium text-primary"
                     >
-                      {f.framework} <span className="tabular-nums text-slate-500">({f.count})</span>
+                      {f.framework} <span className="tabular-nums text-muted">({f.count})</span>
                     </span>
                   ))}
                 </li>
               ))}
             </ul>
-            <p className="mt-2 leading-relaxed text-slate-500">{t("controls.mappedNote")}</p>
+            <p className="mt-2 leading-relaxed text-muted">{t("controls.mappedNote")}</p>
           </div>
         )}
         <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
               {t("controls.ruleSpecification")}
             </div>
-            <pre className="mt-1.5 overflow-x-auto rounded-xl bg-navy-950 p-3.5 font-mono text-[11px] text-slate-100">
+            <pre className="mt-1.5 overflow-x-auto rounded-xl bg-navy-950 p-3.5 font-mono text-[11px] text-navy-100">
               {JSON.stringify(c.rule, null, 2)}
             </pre>
           </div>
           <div className="space-y-2.5">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
               {t("controls.citationsRemediation")}
             </div>
             {c.citations.map((cit, i) => (
-              <div key={i} className="rounded-xl border border-slate-200 bg-white p-3">
-                <div className="font-bold text-navy-900">
+              <div key={i} className="rounded-xl border border-line bg-card p-3">
+                <div className="font-bold text-primary">
                   {cit.source} — {cit.clause}
                 </div>
-                {cit.excerpt && <p className="mt-1 leading-relaxed text-slate-600">{cit.excerpt}</p>}
+                {cit.excerpt && <p className="mt-1 leading-relaxed text-muted">{cit.excerpt}</p>}
               </div>
             ))}
-            <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-3 text-slate-700">
-              <span className="font-bold text-emerald-900">{t("controls.remediationLabel")} </span>
+            <div className="rounded-xl border border-success-line/70 bg-success-soft p-3 text-primary">
+              <span className="font-bold text-success-strong">{t("controls.remediationLabel")} </span>
               {c.remediation}
             </div>
           </div>
@@ -169,16 +169,16 @@ function RequirementCard({
   const shown = showAll ? group.controls : group.controls.slice(0, GROUP_PREVIEW_SIZE);
   const hidden = group.controls.length - shown.length;
   return (
-    <details className="group/req overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card transition hover:border-navy-200">
+    <details className="group/req overflow-hidden rounded-2xl border border-line bg-card shadow-card transition hover:border-line">
       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="font-bold text-navy-900">{requirementLabel(group.requirement, t("controls.noEvidenceRequirement"))}</span>
+          <span className="font-bold text-primary">{requirementLabel(group.requirement, t("controls.noEvidenceRequirement"))}</span>
           {group.requirement !== NO_REQUIREMENT && (
-            <span className="rounded bg-navy-50 px-2 py-0.5 font-mono text-xs font-semibold text-navy-700">
+            <span className="rounded bg-surface-muted px-2 py-0.5 font-mono text-xs font-semibold text-primary">
               {group.requirement}
             </span>
           )}
-          <span className="tabular-nums text-xs text-slate-500">
+          <span className="tabular-nums text-xs text-muted">
             {group.controls.length}{" "}
             {plural(group.controls.length, "controls.controlOne", "controls.controlsShort")} ·{" "}
             {group.frameworks.length}{" "}
@@ -189,18 +189,18 @@ function RequirementCard({
           {group.frameworks.map((f) => (
             <span
               key={f.framework}
-              className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-navy-800"
+              className="rounded-full border border-line bg-surface-muted px-2 py-0.5 font-medium text-primary"
             >
-              {f.framework} <span className="tabular-nums text-slate-500">({f.count})</span>
+              {f.framework} <span className="tabular-nums text-muted">({f.count})</span>
             </span>
           ))}
           <ChevronDown
-            className="h-4 w-4 text-slate-600 transition group-open/req:rotate-180"
+            className="h-4 w-4 text-muted transition group-open/req:rotate-180"
             aria-hidden="true"
           />
         </div>
       </summary>
-      <div className="space-y-2.5 border-t border-slate-100 bg-slate-50/70 p-4">
+      <div className="space-y-2.5 border-t border-line bg-surface-muted p-4">
         {shown.map((c) => (
           <ControlCard
             key={c.id}
@@ -213,7 +213,7 @@ function RequirementCard({
           <button
             type="button"
             onClick={() => setShowAll(true)}
-            className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy-800 shadow-2xs transition hover:border-navy-300"
+            className="rounded-xl border border-line-strong bg-card px-3.5 py-2 text-xs font-semibold text-primary shadow-2xs transition hover:border-line-strong"
           >
             {t("controls.showRemaining").replace("{count}", String(hidden))}
           </button>
@@ -289,15 +289,15 @@ export default function ControlsPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-navy-900">
+            <h1 className="text-2xl font-extrabold tracking-tight text-primary">
               {t("controls.title")}
             </h1>
-            <span className="tabular-nums rounded-full bg-navy-100 px-2.5 py-0.5 text-xs font-bold text-navy-800">
+            <span className="tabular-nums rounded-full bg-surface-strong px-2.5 py-0.5 text-xs font-bold text-primary">
               {visible.length}
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate-600">{t("controls.subtitle")}</p>
-          <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-500">
+          <p className="mt-1 text-sm text-muted">{t("controls.subtitle")}</p>
+          <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted">
             {t("controls.standardsDisclaimer")}
           </p>
         </div>
@@ -305,7 +305,7 @@ export default function ControlsPage() {
           aria-label={t("controls.frameworkFilterLabel")}
           value={frameworkFilter}
           onChange={(e) => setFrameworkFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-navy-800 shadow-2xs"
+          className="rounded-xl border border-line-strong bg-card px-3.5 py-2 text-sm font-medium text-primary shadow-2xs"
         >
           <option value="">{t("findings.allFrameworks")}</option>
           {frameworks.map((fw) => (
@@ -317,16 +317,16 @@ export default function ControlsPage() {
       </div>
 
       {error && (
-        <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div role="alert" className="mt-4 rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-strong">
           {error}
         </div>
       )}
 
-      <div className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card">
+      <div className="mt-5 rounded-2xl border border-line bg-card p-4 shadow-card">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[240px] flex-1">
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
               aria-hidden="true"
             />
             <input
@@ -335,13 +335,13 @@ export default function ControlsPage() {
               placeholder={t("controls.searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-10 pr-3.5 text-sm text-navy-900 shadow-2xs transition focus:border-navy-500"
+              className="w-full rounded-xl border border-line-strong bg-card py-2 pl-10 pr-3.5 text-sm text-primary shadow-2xs transition focus:border-navy-500"
             />
           </div>
           <div
             role="group"
             aria-label={t("controls.viewLabel")}
-            className="inline-flex rounded-xl border border-slate-300 bg-slate-50 p-0.5 text-xs font-semibold"
+            className="inline-flex rounded-xl border border-line-strong bg-surface-muted p-0.5 text-xs font-semibold"
           >
             {(["controls", "requirements"] as const).map((mode) => (
               <button
@@ -351,8 +351,8 @@ export default function ControlsPage() {
                 onClick={() => setView(mode)}
                 className={
                   view === mode
-                    ? "rounded-[10px] bg-navy-700 px-3 py-1.5 text-white shadow-sm"
-                    : "rounded-[10px] px-3 py-1.5 text-navy-800 transition hover:bg-white"
+                    ? "rounded-[10px] bg-action px-3 py-1.5 text-action-text shadow-sm"
+                    : "rounded-[10px] px-3 py-1.5 text-primary transition hover:bg-card"
                 }
               >
                 {t(mode === "controls" ? "controls.viewByControl" : "controls.viewByRequirement")}
@@ -363,7 +363,7 @@ export default function ControlsPage() {
         {!loading && controls.length > 0 && (
           <dl
             aria-live="polite"
-            className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-600"
+            className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted"
           >
             {(
               [
@@ -378,26 +378,26 @@ export default function ControlsPage() {
               ] as const
             ).map(([value, label]) => (
               <div key={label} className="flex items-baseline gap-1.5">
-                <dd className="font-bold tabular-nums text-navy-900">{value}</dd>
+                <dd className="font-bold tabular-nums text-primary">{value}</dd>
                 <dt>{t(label)}</dt>
               </div>
             ))}
-            <span className="text-slate-500">{t("controls.summaryNote")}</span>
+            <span className="text-muted">{t("controls.summaryNote")}</span>
           </dl>
         )}
       </div>
 
-      <section className="mt-6 rounded-2xl border border-saffron-200/90 bg-gradient-to-br from-saffron-50/80 via-white to-white p-5 shadow-card">
+      <section className="mt-6 rounded-2xl border border-accent-line/90 bg-gradient-to-br from-saffron-50/80 via-card to-card p-5 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-bold text-saffron-700">
+          <div className="flex items-center gap-2 text-sm font-bold text-accent-strong">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             <h2>{t("controls.assistantHeading")}</h2>
           </div>
-          <span className="rounded-full border border-saffron-200 bg-saffron-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-saffron-700">
+          <span className="rounded-full border border-accent-line bg-accent-soft px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent-strong">
             {t("controls.piiAutoRedacted")}
           </span>
         </div>
-        <p id="policy-mapping-warning" className="mt-1 text-xs text-saffron-700">
+        <p id="policy-mapping-warning" className="mt-1 text-xs text-accent-strong">
           {t("controls.confirmWarning")}
         </p>
 
@@ -413,12 +413,12 @@ export default function ControlsPage() {
             value={policyText}
             onChange={(e) => setPolicyText(e.target.value)}
             placeholder={t("controls.assistantPlaceholder")}
-            className="w-full rounded-xl border border-saffron-200 bg-white px-3.5 py-2.5 text-sm text-navy-900 shadow-2xs transition focus:border-navy-500"
+            className="w-full rounded-xl border border-accent-line bg-card px-3.5 py-2.5 text-sm text-primary shadow-2xs transition focus:border-navy-500"
           />
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex items-center gap-2 rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-navy-700 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-action px-4 py-2 text-xs font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
           >
             <Sparkles className="h-3.5 w-3.5 text-saffron-300" aria-hidden="true" />
             {busy ? t("controls.analyzing") : t("controls.suggestButton")}
@@ -428,29 +428,29 @@ export default function ControlsPage() {
         {suggestions && (
           <div
             aria-live="polite"
-            className="mt-4 space-y-3 rounded-xl border border-saffron-200 bg-white p-4 text-xs"
+            className="mt-4 space-y-3 rounded-xl border border-accent-line bg-card p-4 text-xs"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-navy-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-primary">
               <span>{t("controls.modeLabel")} {suggestions.mode}</span>
-              <span className="font-mono text-[11px] text-slate-600">
+              <span className="font-mono text-[11px] text-muted">
                 {t("controls.redactedPiiLabel")} {JSON.stringify(suggestions.pii_redacted_counts)}
               </span>
             </div>
-            <p className="leading-relaxed text-slate-600">{suggestions.note}</p>
+            <p className="leading-relaxed text-muted">{suggestions.note}</p>
             {suggestions.suggestions.length === 0 ? (
-              <p className="text-slate-500">{t("controls.noCandidates")}</p>
+              <p className="text-muted">{t("controls.noCandidates")}</p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-line">
                 {suggestions.suggestions.map((s) => (
                   <li key={`${s.framework}-${s.control_id}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                     <div>
-                      <span className="rounded bg-navy-50 px-1.5 py-0.5 font-mono font-bold text-navy-700">
+                      <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono font-bold text-primary">
                         {s.control_id}
                       </span>{" "}
-                      <span className="font-semibold text-navy-900">{s.title}</span>{" "}
-                      <span className="text-slate-500">({s.framework})</span>
+                      <span className="font-semibold text-primary">{s.title}</span>{" "}
+                      <span className="text-muted">({s.framework})</span>
                     </div>
-                    <span className="tabular-nums rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
+                    <span className="tabular-nums rounded-full bg-success-soft px-2 py-0.5 font-mono text-[11px] font-bold text-success-strong">
                       {t("controls.scoreLabel")} {s.score}
                     </span>
                   </li>
@@ -464,24 +464,24 @@ export default function ControlsPage() {
       <div className="mt-6 space-y-3">
         {loading ? (
           Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-14 animate-pulse rounded-2xl bg-white" />
+            <div key={i} className="h-14 animate-pulse rounded-2xl bg-card" />
           ))
         ) : controls.length === 0 ? (
-          <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-card">
-            <BookOpenCheck className="h-8 w-8 text-slate-400" aria-hidden="true" />
-            <p className="mt-2 text-sm font-medium text-slate-500">{t("controls.noControls")}</p>
+          <div className="flex flex-col items-center rounded-2xl border border-dashed border-line-strong bg-card p-10 text-center shadow-card">
+            <BookOpenCheck className="h-8 w-8 text-faint" aria-hidden="true" />
+            <p className="mt-2 text-sm font-medium text-muted">{t("controls.noControls")}</p>
           </div>
         ) : visible.length === 0 ? (
-          <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-card">
-            <Search className="h-8 w-8 text-slate-400" aria-hidden="true" />
-            <p className="mt-2 text-sm font-medium text-slate-500">{t("controls.noMatches")}</p>
+          <div className="flex flex-col items-center rounded-2xl border border-dashed border-line-strong bg-card p-10 text-center shadow-card">
+            <Search className="h-8 w-8 text-faint" aria-hidden="true" />
+            <p className="mt-2 text-sm font-medium text-muted">{t("controls.noMatches")}</p>
             <button
               type="button"
               onClick={() => {
                 setSearch("");
                 setFrameworkFilter("");
               }}
-              className="mt-3 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy-800 shadow-2xs transition hover:border-navy-300"
+              className="mt-3 rounded-xl border border-line-strong bg-card px-3.5 py-2 text-xs font-semibold text-primary shadow-2xs transition hover:border-line-strong"
             >
               {t("controls.clearFilters")}
             </button>
