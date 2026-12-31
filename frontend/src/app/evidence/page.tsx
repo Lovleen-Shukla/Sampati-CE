@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { currentLocale, formatDateTime } from "@/i18n/locale";
 import { CheckCircle2, ChevronDown, Download, FileCheck2, Search, Upload } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -10,11 +12,18 @@ import { clampPage, pageOffset } from "@/lib/pagination";
 import { t } from "@/i18n";
 import { api, downloadWithAuth } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
-import type { Control, EvidenceRecord, ManualEvidence } from "@/lib/openapi.types";
+import type { Control, EvidenceRecord, ManualEvidence, UploadLimits } from "@/lib/openapi.types";
+import { formatBytes, validateEvidenceFile } from "@/lib/evidence-upload";
 
-export default function EvidencePage() {
+function EvidencePageInner() {
+  const searchParams = useSearchParams();
   const { hasRole } = useAuth();
-  const [tab, setTab] = useState<"collected" | "manual">("collected");
+  // Manual evidence is the useful default: it is where a user uploads
+  // and reviews documents. Collected evidence is one tab away, and a
+  // deep link can still ask for it explicitly.
+  const [tab, setTab] = useState<"collected" | "manual">(
+    searchParams.get("tab") === "collected" ? "collected" : "manual"
+  );
   const tabRefs = useRef<Record<"collected" | "manual", HTMLButtonElement | null>>({
     collected: null,
     manual: null,
@@ -41,9 +50,22 @@ export default function EvidencePage() {
   const [pageSize, setPageSize] = useState(50);
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
+  const linkedFramework = searchParams.get("framework") || "";
+  const linkedControlId = searchParams.get("control_id") || "";
   const [controls, setControls] = useState<Control[]>([]);
-  const [controlSearch, setControlSearch] = useState("");
-  const [selectedControl, setSelectedControl] = useState("");
+  const [controlSearch, setControlSearch] = useState(linkedControlId);
+  // No arbitrary default: nothing is selected until the user picks a
+  // control, unless they arrived from that control's own upload link.
+  const [selectedControl, setSelectedControl] = useState(
+    linkedControlId && linkedFramework
+      ? `${linkedFramework}::${linkedControlId}`
+      : ""
+  );
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
+  const [uploadLimits, setUploadLimits] = useState<UploadLimits | null>(null);
   const [title, setTitle] = useState("");
   const [docRef, setDocRef] = useState("");
   const [summary, setSummary] = useState("");
@@ -82,6 +104,8 @@ export default function EvidencePage() {
       if (clampedManual !== manualPage) setManualPage(clampedManual);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("evidence.loadFailed"));
+    } finally {
+      setLoading(false);
     }
   }, [appliedSearch, collectedPage, manualPage, pageSize]);
 
@@ -110,24 +134,76 @@ export default function EvidencePage() {
         .listControls(params)
         .then((result) => {
           setControls(result.items);
-          setSelectedControl((current) => {
-            if (
-              current &&
-              result.items.some((x) => `${x.framework}::${x.control_id}` === current)
-            )
-              return current;
-            const preferred =
-              result.items.find((x) => x.manual_evidence !== null) || result.items[0];
-            return preferred ? `${preferred.framework}::${preferred.control_id}` : current;
-          });
+          // Keep an explicit choice (including a deep-linked control)
+          // even when the current search page does not contain it;
+          // never invent a default selection.
+          setSelectedControl((current) => current);
         })
         .catch(() => setControls([]));
     }, 300);
     return () => clearTimeout(timer);
   }, [controlSearch]);
 
+  useEffect(() => {
+    api
+      .uploadLimits()
+      .then(setUploadLimits)
+      .catch(() => setUploadLimits(null));
+  }, []);
+
+  const acceptFile = useCallback(
+    (file: File | null) => {
+      if (!file) {
+        setUploadFile(null);
+        return;
+      }
+      if (uploadLimits) {
+        const result = validateEvidenceFile(file, uploadLimits);
+        if (!result.ok) {
+          setUploadFile(null);
+          if (fileInputRef.current) fileInputRef.current.value = "";
+          setError(
+            result.code === "too_large"
+              ? t("evidence.fileTooLarge")
+                  .replace("{size}", () => formatBytes(file.size))
+                  .replace("{max}", () => formatBytes(uploadLimits.max_upload_bytes))
+              : result.code === "empty"
+                ? t("evidence.fileEmpty")
+                : t("evidence.fileTypeNotAllowed")
+                    .replace("{ext}", () => result.extension || "?")
+                    .replace("{types}", () =>
+                      uploadLimits.allowed_extensions
+                        .map((ext) => `.${ext}`)
+                        .join(", ")
+                    )
+          );
+          return;
+        }
+      }
+      setError(null);
+      setUploadFile(file);
+    },
+    [uploadLimits]
+  );
+
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Double-submit protection: a second click or Enter while the
+    // first upload is in flight must not create a duplicate.
+    if (submittingRef.current) return;
+    if (!selectedControl) {
+      setError(t("evidence.controlRequired"));
+      return;
+    }
+    if (uploadFile && uploadLimits) {
+      const result = validateEvidenceFile(uploadFile, uploadLimits);
+      if (!result.ok) {
+        acceptFile(uploadFile);
+        return;
+      }
+    }
+    submittingRef.current = true;
+    setSubmitting(true);
     setError(null);
     setMessage(null);
     try {
@@ -182,6 +258,9 @@ export default function EvidencePage() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t("evidence.recordFailed"));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -276,7 +355,13 @@ export default function EvidencePage() {
         </div>
       )}
 
-      {tab === "collected" ? (
+      {loading ? (
+        <div className="mt-5 space-y-3" aria-label={t("evidence.loadingEvidence")}>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-16 animate-pulse rounded-2xl bg-card" />
+          ))}
+        </div>
+      ) : tab === "collected" ? (
         <div
           id="evidence-panel-collected"
           role="tabpanel"
@@ -398,10 +483,20 @@ export default function EvidencePage() {
                 />
                 <select
                   id="manual-ctrl"
+                  required
                   value={selectedControl}
                   onChange={(e) => setSelectedControl(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-sm"
                 >
+                  <option value="">{t("evidence.chooseControl")}</option>
+                  {selectedControl &&
+                    !controls.some(
+                      (c) => `${c.framework}::${c.control_id}` === selectedControl
+                    ) && (
+                      <option value={selectedControl}>
+                        {selectedControl.split("::")[1]} ({selectedControl.split("::")[0]})
+                      </option>
+                    )}
                   {controls
                     .filter((c) => c.manual_evidence !== null)
                     .map((c) => (
@@ -410,6 +505,9 @@ export default function EvidencePage() {
                       </option>
                     ))}
                 </select>
+                <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                  {t("evidence.chooseControlHint")}
+                </p>
               </div>
               <div>
                 <label htmlFor="manual-title" className="block text-xs font-bold text-primary">
@@ -428,14 +526,70 @@ export default function EvidencePage() {
                 <label htmlFor="manual-file" className="block text-xs font-bold text-primary">
                   {t("evidence.uploadFileLabel")}
                 </label>
-                <input
-                  ref={fileInputRef}
-                  id="manual-file"
-                  type="file"
-                  accept=".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.csv,.json"
-                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="mt-1 w-full rounded-xl border border-dashed border-line bg-surface-muted/40 px-3 py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-action file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-action-text hover:file:bg-action-hover"
-                />
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    acceptFile(e.dataTransfer.files?.[0] || null);
+                  }}
+                  className={`mt-1 rounded-xl border border-dashed px-3 py-3 text-xs transition ${
+                    dragging
+                      ? "border-accent bg-accent-soft"
+                      : "border-line bg-surface-muted/40"
+                  }`}
+                >
+                  <p className="font-semibold text-primary">
+                    {dragging ? t("evidence.dropToAttach") : t("evidence.dropFileHere")}
+                  </p>
+                  {uploadLimits && (
+                    <p className="mt-1 text-muted">
+                      {t("evidence.uploadLimits")
+                        .replace("{types}", () =>
+                          uploadLimits.allowed_extensions
+                            .map((ext) => `.${ext}`)
+                            .join(", ")
+                        )
+                        .replace("{size}", () =>
+                          formatBytes(uploadLimits.max_upload_bytes)
+                        )}
+                    </p>
+                  )}
+                  <input
+                    ref={fileInputRef}
+                    id="manual-file"
+                    type="file"
+                    accept={
+                      uploadLimits
+                        ? uploadLimits.allowed_extensions
+                            .map((ext) => `.${ext}`)
+                            .join(",")
+                        : ".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.csv,.json"
+                    }
+                    onChange={(e) => acceptFile(e.target.files?.[0] || null)}
+                    className="mt-2 w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-action file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-action-text hover:file:bg-action-hover"
+                  />
+                  {uploadFile && (
+                    <p className="mt-2 flex flex-wrap items-center gap-2 font-medium text-primary">
+                      <span>
+                        {t("evidence.selectedFile")
+                          .replace("{filename}", () => uploadFile.name)
+                          .replace("{size}", () => formatBytes(uploadFile.size))}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => acceptFile(null)}
+                        className="rounded-lg border border-line-strong bg-card px-2 py-0.5 font-semibold"
+                      >
+                        {t("evidence.removeFile")}
+                      </button>
+                    </p>
+                  )}
+                </div>
               </div>
               {!uploadFile && (
                 <div>
@@ -504,11 +658,15 @@ export default function EvidencePage() {
               </div>
               <button
                 type="submit"
-                disabled={!selectedControl}
+                disabled={!selectedControl || submitting}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
-                {uploadFile ? t("evidence.uploadEvaluate") : t("evidence.submitManual")}
+                {submitting
+                  ? t("evidence.submitting")
+                  : uploadFile
+                    ? t("evidence.uploadEvaluate")
+                    : t("evidence.submitManual")}
               </button>
             </form>
           )}
@@ -522,9 +680,12 @@ export default function EvidencePage() {
                 <div key={m.id} className="rounded-2xl border border-line bg-card p-4 shadow-card">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="rounded bg-surface-muted px-2 py-0.5 font-mono text-xs font-bold text-primary">
+                      <Link
+                        href={`/findings?control_id=${encodeURIComponent(m.control_id)}`}
+                        className="rounded bg-surface-muted px-2 py-0.5 font-mono text-xs font-bold text-primary underline-offset-2 hover:underline"
+                      >
                         {m.control_id}
-                      </span>
+                      </Link>
                       <span className="ml-2 font-bold text-primary">{m.title}</span>
                     </div>
                     <CopyChip value={m.content_hash} display={m.content_hash.slice(0, 12)} prefix="sha256:" />
@@ -604,5 +765,19 @@ export default function EvidencePage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+export default function EvidencePage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell>
+          <div className="h-24 animate-pulse rounded-2xl bg-card" />
+        </AppShell>
+      }
+    >
+      <EvidencePageInner />
+    </Suspense>
   );
 }

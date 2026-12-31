@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { BookOpenCheck, ChevronDown, Layers, Search, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EnterpriseUpgradeLink } from "@/components/EnterpriseUpgrade";
 import { SeverityBadge } from "@/components/SeverityBadge";
+import { StatusBadge } from "@/components/StatusBadge";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import {
@@ -56,6 +58,7 @@ function ControlCard({
             {c.control_id}
           </span>
           <span className="font-bold text-primary">{c.title}</span>
+          <StatusBadge status={c.status || "unknown"} />
           <SeverityBadge severity={c.severity} />
           {mappingKnown &&
             (commonControls && commonControls.length > 0 ? (
@@ -87,9 +90,6 @@ function ControlCard({
               {plural(otherFrameworks, "controls.frameworkOne", "controls.frameworksShort")}
             </span>
           )}
-          <span className="rounded-md border border-line/60 bg-surface-muted/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
-            {String(c.rule.engine || "yaml")}
-          </span>
           <span className="font-medium">
             {c.framework} v{c.framework_version}
           </span>
@@ -97,6 +97,33 @@ function ControlCard({
         </div>
       </summary>
       <div className="space-y-4 border-t border-line bg-surface-muted p-5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={c.status || "unknown"} />
+          <span className="tabular-nums text-muted">
+            {(c.findings_count ?? 0) === 1
+              ? t("controls.findingOne")
+              : t("controls.findingsCount").replace("{count}", () =>
+                  String(c.findings_count ?? 0)
+                )}
+            {" · "}
+            {t("controls.evidenceCount").replace("{count}", () =>
+              String(c.evidence_count ?? 0)
+            )}
+          </span>
+          <span className="flex-1" />
+          <Link
+            href={`/findings?framework=${encodeURIComponent(c.framework)}&control_id=${encodeURIComponent(c.control_id)}`}
+            className="inline-flex items-center rounded-lg border border-line-strong bg-card px-2.5 py-1 font-semibold text-primary transition hover:bg-surface-muted"
+          >
+            {t("controls.viewFindings")}
+          </Link>
+          <Link
+            href={`/evidence?tab=manual&framework=${encodeURIComponent(c.framework)}&control_id=${encodeURIComponent(c.control_id)}`}
+            className="inline-flex items-center rounded-lg border border-line-strong bg-card px-2.5 py-1 font-semibold text-primary transition hover:bg-surface-muted"
+          >
+            {t("controls.uploadEvidence")}
+          </Link>
+        </div>
         <p className="text-sm leading-relaxed text-primary">{c.description}</p>
         {c.evidence_guidance && (
           <div className="rounded-xl border border-line bg-card p-3">
@@ -148,14 +175,6 @@ function ControlCard({
           </div>
         )}
         <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
-              {t("controls.ruleSpecification")}
-            </div>
-            <pre className="mt-1.5 overflow-x-auto rounded-xl bg-navy-950 p-3.5 font-mono text-[11px] text-navy-100">
-              {JSON.stringify(c.rule, null, 2)}
-            </pre>
-          </div>
           <div className="space-y-2.5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
               {t("controls.citationsRemediation")}
@@ -173,6 +192,14 @@ function ControlCard({
               {c.remediation}
             </div>
           </div>
+          <details>
+            <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-primary">
+              {t("controls.ruleSpecification")} ({String(c.rule.engine || "yaml")})
+            </summary>
+            <pre className="mt-1.5 overflow-x-auto rounded-xl bg-navy-950 p-3.5 font-mono text-[11px] text-navy-100">
+              {JSON.stringify(c.rule, null, 2)}
+            </pre>
+          </details>
         </div>
       </div>
     </details>
@@ -279,14 +306,18 @@ function RequirementCard({
   );
 }
 
-export default function ControlsPage() {
+function ControlsPageInner() {
+  const searchParams = useSearchParams();
   const [controls, setControls] = useState<Control[]>([]);
   const [total, setTotal] = useState(0);
   const [summary, setSummary] = useState<ControlsSummary | null>(null);
   const [frameworks, setFrameworks] = useState<string[]>([]);
-  const [frameworkFilter, setFrameworkFilter] = useState("");
-  const [search, setSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
+  const [frameworkFilter, setFrameworkFilter] = useState(searchParams.get("framework") || "");
+  const [controlIdFilter, setControlIdFilter] = useState(searchParams.get("control_id") || "");
+  const [search, setSearch] = useState(searchParams.get("search") || "");
+  const [appliedSearch, setAppliedSearch] = useState(
+    (searchParams.get("search") || "").trim()
+  );
   const [view, setView] = useState<ViewMode>("controls");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
@@ -313,7 +344,12 @@ export default function ControlsPage() {
 
   // Debounce search; filtering itself happens server-side across the
   // whole catalogue, one page at a time.
+  const searchMounted = useRef(false);
   useEffect(() => {
+    if (!searchMounted.current) {
+      searchMounted.current = true;
+      return;
+    }
     const timer = setTimeout(() => {
       setAppliedSearch(search.trim());
       setPage(1);
@@ -324,9 +360,10 @@ export default function ControlsPage() {
   const filterParams = useCallback(() => {
     const params = new URLSearchParams();
     if (frameworkFilter) params.set("framework", frameworkFilter);
+    if (controlIdFilter) params.set("control_id", controlIdFilter);
     if (appliedSearch) params.set("search", appliedSearch);
     return params;
-  }, [frameworkFilter, appliedSearch]);
+  }, [frameworkFilter, controlIdFilter, appliedSearch]);
 
   useEffect(() => {
     const seq = ++requestSeq.current;
@@ -401,11 +438,13 @@ export default function ControlsPage() {
           className="rounded-xl border border-line-strong bg-card px-3.5 py-2 text-sm font-medium text-primary shadow-2xs"
         >
           <option value="">{t("findings.allFrameworks")}</option>
-          {frameworks.map((fw) => (
-            <option key={fw} value={fw}>
-              {fw}
-            </option>
-          ))}
+          {Array.from(new Set([...frameworks, frameworkFilter].filter(Boolean)))
+            .sort()
+            .map((fw) => (
+              <option key={fw} value={fw}>
+                {fw}
+              </option>
+            ))}
         </select>
       </div>
 
@@ -431,6 +470,19 @@ export default function ControlsPage() {
               className="w-full rounded-xl border border-line-strong bg-card py-2 pl-10 pr-3.5 text-sm text-primary shadow-2xs transition focus:border-navy-500"
             />
           </div>
+          {controlIdFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setControlIdFilter("");
+                setPage(1);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-accent-line bg-accent-soft px-3 py-2 font-mono text-xs font-semibold text-accent-strong"
+              aria-label={`${t("controls.clearFilters")}: ${controlIdFilter}`}
+            >
+              {controlIdFilter} ×
+            </button>
+          )}
           <div
             role="group"
             aria-label={t("controls.viewLabel")}
@@ -614,5 +666,19 @@ export default function ControlsPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function ControlsPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell>
+          <div className="h-24 animate-pulse rounded-2xl bg-card" />
+        </AppShell>
+      }
+    >
+      <ControlsPageInner />
+    </Suspense>
   );
 }

@@ -74,6 +74,9 @@ pub struct SyncSummary {
     /// suggested strong matches, review-queue entries, catalogue additions).
     pub auto_mapping: crate::core::auto_mapping::AutoMappingSummary,
     pub pruned_controls: usize,
+    /// Findings removed because their control no longer exists (pack
+    /// disabled, uninstalled, or the control dropped from the pack).
+    pub pruned_findings: usize,
     pub pruned_chunks: usize,
     pub platform_plugins: usize,
     pub compliance_plugins: usize,
@@ -885,6 +888,26 @@ fn reconcile_compliance_plugins_inner(
         synced_controls += 1;
     }
 
+    // Orphan findings (issue #143): a disabled or uninstalled pack
+    // prunes its controls above, and its findings must not linger as
+    // unactionable rows pointing at controls that no longer exist.
+    // History rows cascade with the finding. Guarded on a non-empty
+    // active catalogue so a broken plugins directory cannot wipe
+    // every finding in the workspace.
+    let pruned_findings = if active_controls.is_empty() {
+        0
+    } else {
+        conn.execute(
+            "DELETE FROM findings WHERE NOT EXISTS (
+                 SELECT 1 FROM controls
+                 WHERE controls.framework = findings.framework
+                   AND controls.control_id = findings.control_id
+             )",
+            [],
+        )
+        .map_err(|e| format!("Failed pruning orphan findings: {e}"))?
+    };
+
     let mut chunk_stmt = conn
         .prepare("SELECT DISTINCT framework FROM framework_chunks")
         .map_err(|e| format!("Failed reading chunk frameworks: {e}"))?;
@@ -933,6 +956,7 @@ fn reconcile_compliance_plugins_inner(
         synced_controls,
         auto_mapping,
         pruned_controls,
+        pruned_findings,
         pruned_chunks,
         platform_plugins: registry.platform_plugins.len(),
         compliance_plugins: registry.compliance_plugins.len(),

@@ -315,7 +315,7 @@ pub fn query_findings(
 ) -> Result<Vec<FindingRow>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen
+            "SELECT id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, due_date, remediation_status, remediation_reason
              FROM findings
              WHERE org_id = ?1 AND entity_id = ?2
              ORDER BY
@@ -345,6 +345,9 @@ pub fn query_findings(
                 details: serde_json::from_str(&det_str).unwrap_or_else(|_| json!({})),
                 owner_user_id: r.get(14)?,
                 triage_note: r.get(15)?,
+                due_date: r.get(18)?,
+                remediation_status: r.get(19)?,
+                remediation_reason: r.get(20)?,
                 first_seen: parse_dt(&r.get::<_, String>(16)?),
                 last_seen: parse_dt(&r.get::<_, String>(17)?),
             })
@@ -763,6 +766,9 @@ pub fn build_audit_report_data(
                     details: json!({"unevaluated": true}),
                     owner_user_id: None,
                     triage_note: String::new(),
+                    due_date: None,
+                    remediation_status: "open".to_string(),
+                    remediation_reason: String::new(),
                     first_seen: now,
                     last_seen: now,
                 });
@@ -963,6 +969,9 @@ pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
         "evidence_refs",
         "pass_basis",
         "is_unevaluated",
+        "due_date",
+        "remediation_status",
+        "remediation_reason",
     ])
     .map_err(|e| format!("CSV header error: {e}"))?;
 
@@ -990,6 +999,9 @@ pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
             neutralize_csv_cell(&format_evidence_refs_cell(&row.evidence_references)),
             neutralize_csv_cell(pass_basis(row)),
             neutralize_csv_cell(if row.is_unevaluated { "true" } else { "false" }),
+            neutralize_csv_cell(f.due_date.as_deref().unwrap_or("")),
+            neutralize_csv_cell(&f.remediation_status),
+            neutralize_csv_cell(&f.remediation_reason),
         ])
         .map_err(|e| format!("CSV row write error: {e}"))?;
     }

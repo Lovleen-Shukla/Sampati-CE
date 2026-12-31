@@ -175,6 +175,9 @@ CREATE TABLE IF NOT EXISTS findings (
     details TEXT NOT NULL DEFAULT '{}',
     owner_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
     triage_note TEXT NOT NULL DEFAULT '',
+    due_date TEXT,
+    remediation_status TEXT NOT NULL DEFAULT 'open',
+    remediation_reason TEXT NOT NULL DEFAULT '',
     first_seen TEXT NOT NULL,
     last_seen TEXT NOT NULL,
     created_at TEXT NOT NULL,
@@ -196,6 +199,9 @@ CREATE TABLE IF NOT EXISTS finding_history (
     reason TEXT NOT NULL,
     evidence_ids TEXT NOT NULL DEFAULT '[]',
     actor_id TEXT,
+    note TEXT NOT NULL DEFAULT '',
+    remediation_status TEXT,
+    due_date TEXT,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_finding_history_finding ON finding_history(org_id, entity_id, finding_id);
@@ -558,3 +564,20 @@ SELECT
     created_at,
     updated_at
 FROM control_mappings;
+
+-- Applicability answers the workspace explicitly applied to posture
+-- (issue #143). One row per tenant: the answers, the per-pack verdicts
+-- computed from each pack's declared scope, and the frameworks judged
+-- unlikely to apply, which posture excludes from its denominator.
+CREATE TABLE IF NOT EXISTS applicability_answers (
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    answers_json TEXT NOT NULL,
+    verdicts_json TEXT NOT NULL DEFAULT '{}',
+    excluded_frameworks_json TEXT NOT NULL DEFAULT '[]',
+    updated_by TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (org_id, entity_id)
+);
+CREATE INDEX IF NOT EXISTS ix_findings_tenant_remediation ON findings(org_id, entity_id, remediation_status);
+CREATE INDEX IF NOT EXISTS ix_findings_tenant_due ON findings(org_id, entity_id, due_date);

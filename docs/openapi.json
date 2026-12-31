@@ -563,6 +563,9 @@
           "description": {
             "type": "string"
           },
+          "evidence_count": {
+            "type": "integer"
+          },
           "evidence_guidance": {
             "anyOf": [
               {
@@ -572,6 +575,9 @@
                 "type": "null"
               }
             ]
+          },
+          "findings_count": {
+            "type": "integer"
           },
           "framework": {
             "type": "string"
@@ -615,6 +621,17 @@
               "high",
               "medium",
               "low"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "partial",
+              "unknown",
+              "accepted_risk",
+              "false_positive"
             ],
             "type": "string"
           },
@@ -1022,6 +1039,13 @@
           "details": {
             "type": "object"
           },
+          "due_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "entity_id": {
             "type": "string"
           },
@@ -1059,6 +1083,19 @@
             "type": "string"
           },
           "remediation": {
+            "type": "string"
+          },
+          "remediation_reason": {
+            "type": "string"
+          },
+          "remediation_status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "accepted_risk",
+              "false_positive",
+              "remediated"
+            ],
             "type": "string"
           },
           "resource_id": {
@@ -1102,6 +1139,9 @@
           "evidence_ids",
           "details",
           "triage_note",
+          "due_date",
+          "remediation_status",
+          "remediation_reason",
           "first_seen",
           "last_seen"
         ],
@@ -1289,7 +1329,19 @@
       },
       "FrameworkSummary": {
         "properties": {
+          "applicable": {
+            "description": "False when applied applicability answers exclude this framework from overall posture",
+            "type": "boolean"
+          },
+          "catalog_control_count": {
+            "type": "integer"
+          },
           "control_count": {
+            "description": "Controls counted in the posture denominator",
+            "type": "integer"
+          },
+          "excluded_control_count": {
+            "description": "Controls kept out of the denominator by accepted-risk or false-positive decisions",
             "type": "integer"
           },
           "fail_count": {
@@ -1318,10 +1370,13 @@
           "framework",
           "framework_version",
           "control_count",
+          "catalog_control_count",
           "pass_count",
           "fail_count",
           "partial_count",
           "unknown_count",
+          "excluded_control_count",
+          "applicable",
           "posture_score"
         ],
         "type": "object"
@@ -2947,6 +3002,32 @@
         "summary": "Revoke API key (admin)"
       }
     },
+    "/v1/applicability/answers": {
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "Cleared applicability answers"
+          }
+        },
+        "summary": "Stop applying applicability answers to posture (editor)"
+      },
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Applied applicability answers"
+          }
+        },
+        "summary": "Applicability answers applied to the posture denominator, if any"
+      },
+      "put": {
+        "responses": {
+          "200": {
+            "description": "Applied answers with per-framework verdicts and excluded frameworks"
+          }
+        },
+        "summary": "Apply applicability answers to posture: frameworks judged unlikely to apply leave the overall denominator (editor)"
+      }
+    },
     "/v1/applicability/packs": {
       "get": {
         "responses": {
@@ -3992,6 +4073,16 @@
         "summary": "Download uploaded manual evidence file"
       }
     },
+    "/v1/evidence/upload-limits": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Upload limits"
+          }
+        },
+        "summary": "Manual evidence upload limits (maximum size and accepted extensions) for client-side validation"
+      }
+    },
     "/v1/evidence/{id}": {
       "get": {
         "parameters": [
@@ -4131,6 +4222,29 @@
             "name": "framework",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "control_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "remediation_status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "open",
+                "in_progress",
+                "accepted_risk",
+                "false_positive",
+                "remediated"
+              ],
               "type": "string"
             }
           },
@@ -4316,7 +4430,7 @@
             "description": "Updated finding"
           }
         },
-        "summary": "Update finding owner or triage note (editor)"
+        "summary": "Update finding owner, triage note, due date or remediation status with reason (editor); note and decision changes are recorded in history"
       }
     },
     "/v1/findings/{id}/recheck": {

@@ -391,6 +391,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/applicability/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Applicability answers applied to the posture denominator, if any */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Applied applicability answers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Apply applicability answers to posture: frameworks judged unlikely to apply leave the overall denominator (editor) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Applied answers with per-framework verdicts and excluded frameworks */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Stop applying applicability answers to posture (editor) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cleared applicability answers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/applicability/packs": {
         parameters: {
             query?: never;
@@ -1612,6 +1682,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/evidence/upload-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manual evidence upload limits (maximum size and accepted extensions) for client-side validation */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Upload limits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/evidence/{id}": {
         parameters: {
             query?: never;
@@ -1833,6 +1937,8 @@ export interface paths {
                     status?: string;
                     severity?: string;
                     framework?: string;
+                    control_id?: string;
+                    remediation_status?: "open" | "in_progress" | "accepted_risk" | "false_positive" | "remediated";
                     owner_user_id?: string;
                     search?: string;
                     /** @description Page size, default 50, clamped to 1..100 */
@@ -1955,7 +2061,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update finding owner or triage note (editor) */
+        /** Update finding owner, triage note, due date or remediation status with reason (editor); note and decision changes are recorded in history */
         patch: {
             parameters: {
                 query?: never;
@@ -3774,7 +3880,9 @@ export interface components {
             citations: Record<string, never>[];
             control_id: string;
             description: string;
+            evidence_count?: number;
             evidence_guidance?: components["schemas"]["ControlEvidenceGuidance"] | null;
+            findings_count?: number;
             framework: string;
             framework_version: string;
             id: string;
@@ -3787,6 +3895,8 @@ export interface components {
             rule: Record<string, never>;
             /** @enum {string} */
             severity: "critical" | "high" | "medium" | "low";
+            /** @enum {string} */
+            status?: "pass" | "fail" | "partial" | "unknown" | "accepted_risk" | "false_positive";
             title: string;
         };
         ControlEvidenceGuidance: {
@@ -3879,6 +3989,8 @@ export interface components {
             control_id: string;
             control_title: string;
             details: Record<string, never>;
+            /** Format: date */
+            due_date: string | null;
             entity_id: string;
             evidence_ids: string[];
             first_seen: string;
@@ -3890,6 +4002,9 @@ export interface components {
             owner_user_id?: string | null;
             reason: string;
             remediation: string;
+            remediation_reason: string;
+            /** @enum {string} */
+            remediation_status: "open" | "in_progress" | "accepted_risk" | "false_positive" | "remediated";
             resource_id: string;
             /** @enum {string} */
             severity: "critical" | "high" | "medium" | "low";
@@ -3937,7 +4052,13 @@ export interface components {
             unmapped_controls: number;
         };
         FrameworkSummary: {
+            /** @description False when applied applicability answers exclude this framework from overall posture */
+            applicable: boolean;
+            catalog_control_count: number;
+            /** @description Controls counted in the posture denominator */
             control_count: number;
+            /** @description Controls kept out of the denominator by accepted-risk or false-positive decisions */
+            excluded_control_count: number;
             fail_count: number;
             framework: string;
             framework_version: string;

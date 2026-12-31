@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { currentLocale, formatDateTime } from "@/i18n/locale";
 import { CheckCircle2, RefreshCw, Sparkles, X } from "lucide-react";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
-import type { ExplainFindingResponse, FindingDetail, User } from "@/lib/openapi.types";
+import type { ExplainFindingResponse, FindingDetail, RemediationStatus, User } from "@/lib/openapi.types";
+import { REMEDIATION_STATUSES } from "@/lib/findings-filters";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { CopyChip } from "./CopyChip";
 import { SeverityBadge } from "./SeverityBadge";
@@ -29,6 +31,9 @@ export function FindingDrawer({
   const [detail, setDetail] = useState<FindingDetail | null>(null);
   const [ownerId, setOwnerId] = useState<string>("");
   const [note, setNote] = useState<string>("");
+  const [dueDate, setDueDate] = useState<string>("");
+  const [remediationStatus, setRemediationStatus] = useState<RemediationStatus>("open");
+  const [remediationReason, setRemediationReason] = useState<string>("");
   const [aiResult, setAiResult] = useState<ExplainFindingResponse | null>(null);
   const [busyAction, setBusyAction] = useState<"save" | "recheck" | "ai" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -40,6 +45,9 @@ export function FindingDrawer({
       setDetail(data);
       setOwnerId(data.owner_user_id || "");
       setNote(data.triage_note || "");
+      setDueDate(data.due_date || "");
+      setRemediationStatus(data.remediation_status || "open");
+      setRemediationReason(data.remediation_reason || "");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("findings.detailLoadFailed"));
     }
@@ -57,10 +65,20 @@ export function FindingDrawer({
     setBusyAction("save");
     setError(null);
     setNotice(null);
+    if (
+      (remediationStatus === "accepted_risk" || remediationStatus === "false_positive") &&
+      !remediationReason.trim()
+    ) {
+      setError(t("findings.remediationReasonRequired"));
+      return;
+    }
     try {
       await api.updateFinding(findingId, {
         owner_user_id: ownerId || null,
         triage_note: note,
+        due_date: dueDate || null,
+        remediation_status: remediationStatus,
+        remediation_reason: remediationReason.trim(),
       });
       await load();
       onUpdated();
@@ -141,6 +159,30 @@ export function FindingDrawer({
                 </span>
                 <span>·</span>
                 <CopyChip value={detail.resource_id} prefix="res:" />
+              </div>
+            )}
+            {detail && (
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <Link
+                  href={`/controls?framework=${encodeURIComponent(detail.framework)}&control_id=${encodeURIComponent(detail.control_id)}`}
+                  className="inline-flex items-center rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-surface-muted"
+                >
+                  {t("findings.viewControl")}
+                </Link>
+                <Link
+                  href={`/evidence?tab=manual&framework=${encodeURIComponent(detail.framework)}&control_id=${encodeURIComponent(detail.control_id)}`}
+                  className="inline-flex items-center rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-surface-muted"
+                >
+                  {t("findings.uploadEvidence")}
+                </Link>
+                {detail.remediation_status && detail.remediation_status !== "open" && (
+                  <span className="inline-flex items-center rounded-lg border border-line bg-surface-strong px-2.5 py-1 text-xs font-semibold text-primary">
+                    {t(`findings.remediation.${detail.remediation_status}`)}
+                    {detail.due_date
+                      ? ` · ${t("findings.dueOn").replace("{date}", () => String(detail.due_date))}`
+                      : ""}
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -279,6 +321,56 @@ export function FindingDrawer({
                         className="mt-1 w-full rounded-xl border border-line-strong px-3 py-2 text-sm"
                       />
                     </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="finding-remediation-status" className="block text-xs font-semibold text-primary">
+                          {t("findings.remediationStatus")}
+                        </label>
+                        <select
+                          id="finding-remediation-status"
+                          value={remediationStatus}
+                          onChange={(e) =>
+                            setRemediationStatus(e.target.value as RemediationStatus)
+                          }
+                          className="mt-1 w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-sm"
+                        >
+                          {REMEDIATION_STATUSES.map((value) => (
+                            <option key={value} value={value}>
+                              {t(`findings.remediation.${value}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="finding-due-date" className="block text-xs font-semibold text-primary">
+                          {t("findings.dueDate")}
+                        </label>
+                        <input
+                          id="finding-due-date"
+                          type="date"
+                          value={dueDate}
+                          onChange={(e) => setDueDate(e.target.value)}
+                          aria-describedby="finding-due-date-hint"
+                          className="mt-1 w-full rounded-xl border border-line-strong px-3 py-2 text-sm"
+                        />
+                        <p id="finding-due-date-hint" className="mt-1 text-[11px] text-muted">
+                          {t("findings.dueDateHint")}
+                        </p>
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="finding-remediation-reason" className="block text-xs font-semibold text-primary">
+                        {t("findings.remediationReason")}
+                      </label>
+                      <textarea
+                        id="finding-remediation-reason"
+                        rows={2}
+                        value={remediationReason}
+                        placeholder={t("findings.remediationReasonPlaceholder")}
+                        onChange={(e) => setRemediationReason(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-line-strong px-3 py-2 text-sm"
+                      />
+                    </div>
                     <button
                       type="button"
                       disabled={busyAction !== null}
@@ -363,6 +455,24 @@ export function FindingDrawer({
                         </span>
                       </div>
                       <p className="mt-1 leading-relaxed text-muted">{h.reason}</p>
+                      {h.remediation_status && (
+                        <p className="mt-1 font-semibold text-primary">
+                          {t("findings.historyDecision")}:{" "}
+                          {t(`findings.remediation.${h.remediation_status}`)}
+                          {h.due_date
+                            ? ` · ${t("findings.dueOn").replace("{date}", () => String(h.due_date))}`
+                            : ""}
+                          {h.actor_id ? ` · ${h.actor_id}` : ""}
+                        </p>
+                      )}
+                      {h.note && (
+                        <p className="mt-1 leading-relaxed text-muted">
+                          <span className="font-semibold text-primary">
+                            {t("findings.historyNote")}:{" "}
+                          </span>
+                          {h.note}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ol>

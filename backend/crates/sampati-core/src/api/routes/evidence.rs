@@ -20,6 +20,27 @@ use crate::core::security::Role;
 use crate::core::storage::sanitize_filename;
 use crate::db::{EvidenceRow, ManualEvidenceRow, now_iso, parse_dt, parse_opt_dt};
 
+/// File extensions manual evidence upload accepts. Served to the
+/// dashboard so its client-side validation and the server rule can
+/// never drift apart.
+pub const ALLOWED_UPLOAD_EXTENSIONS: [&str; 9] = [
+    "pdf", "md", "docx", "txt", "csv", "json", "png", "jpg", "jpeg",
+];
+
+/// Upload limits for the evidence form: shown before upload and used
+/// for client-side validation, so a too-large or wrong-type file is
+/// rejected in the browser instead of after a long upload.
+pub async fn upload_limits(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _user = authenticate(&state, &headers)?;
+    Ok(Json(json!({
+        "max_upload_bytes": state.settings.max_upload_bytes,
+        "allowed_extensions": ALLOWED_UPLOAD_EXTENSIONS,
+    })))
+}
+
 #[derive(Debug, Deserialize)]
 pub struct EvidenceQuery {
     pub evidence_type: Option<String>,
@@ -680,10 +701,7 @@ pub async fn upload_manual_evidence(
         .next()
         .unwrap_or("bin")
         .to_ascii_lowercase();
-    if !matches!(
-        ext.as_str(),
-        "pdf" | "md" | "docx" | "txt" | "csv" | "json" | "png" | "jpg" | "jpeg"
-    ) {
+    if !ALLOWED_UPLOAD_EXTENSIONS.contains(&ext.as_str()) {
         return Err(ApiError::bad_request(format!(
             "Unsupported manual evidence file extension '.{ext}'"
         )));

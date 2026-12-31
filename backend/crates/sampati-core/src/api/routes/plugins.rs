@@ -271,6 +271,145 @@ pub async fn applicability_packs(
     Ok(Json(json!({ "packs": packs })))
 }
 
+/// Answers the workspace has applied to posture, if any. Until the
+/// user explicitly applies them, applicability answers stay in the
+/// browser and posture counts every installed framework.
+pub async fn applicability_answers(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    let conn = state.db.lock();
+    let row: Option<(String, String, String, String, String)> = conn
+        .query_row(
+            "SELECT answers_json, verdicts_json, excluded_frameworks_json, updated_by, updated_at
+             FROM applicability_answers WHERE org_id = ?1 AND entity_id = ?2",
+            params![&user.org_id, &user.entity_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )
+        .optional()
+        .map_err(|e| ApiError::internal(format!("Failed reading applicability answers: {e}")))?;
+    match row {
+        Some((answers, verdicts, excluded, updated_by, updated_at)) => Ok(Json(json!({
+            "applied": true,
+            "answers": serde_json::from_str::<Value>(&answers).unwrap_or(Value::Null),
+            "verdicts": serde_json::from_str::<Value>(&verdicts).unwrap_or_else(|_| json!({})),
+            "excluded_frameworks": serde_json::from_str::<Value>(&excluded)
+                .unwrap_or_else(|_| json!([])),
+            "updated_by": updated_by,
+            "updated_at": updated_at,
+        }))),
+        None => Ok(Json(json!({
+            "applied": false,
+            "answers": null,
+            "verdicts": {},
+            "excluded_frameworks": [],
+            "updated_by": null,
+            "updated_at": null,
+        }))),
+    }
+}
+
+/// Apply applicability answers to the posture denominator: packs the
+/// answers judge unlikely to apply stop counting toward overall
+/// posture, while staying listed everywhere else. The verdicts are
+/// recomputed server-side from each pack's declared scope, so the
+/// client cannot exclude a framework by assertion alone.
+pub async fn apply_applicability_answers(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::core::applicability::ApplicabilityAnswers>,
+) -> Result<Json<Value>, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Editor)?;
+    let answers = req.validated().map_err(ApiError::bad_request)?;
+    if !answers.is_complete() {
+        return Err(ApiError::bad_request(
+            "Answer every applicability question before applying them to posture",
+        ));
+    }
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
+    let packs = crate::core::applicability::list_pack_applicability(&reg);
+    let (verdicts, excluded) = crate::core::applicability::assess_packs(&packs, &answers);
+    let now = now_iso();
+    let conn = state.db.lock();
+    conn.execute(
+        "INSERT INTO applicability_answers (org_id, entity_id, answers_json, verdicts_json, excluded_frameworks_json, updated_by, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(org_id, entity_id) DO UPDATE SET
+           answers_json = excluded.answers_json,
+           verdicts_json = excluded.verdicts_json,
+           excluded_frameworks_json = excluded.excluded_frameworks_json,
+           updated_by = excluded.updated_by,
+           updated_at = excluded.updated_at",
+        params![
+            &user.org_id,
+            &user.entity_id,
+            serde_json::to_string(&answers).unwrap_or_else(|_| "{}".to_string()),
+            serde_json::to_string(&verdicts).unwrap_or_else(|_| "{}".to_string()),
+            serde_json::to_string(&excluded).unwrap_or_else(|_| "[]".to_string()),
+            &user.email,
+            &now
+        ],
+    )
+    .map_err(|e| ApiError::internal(format!("Failed saving applicability answers: {e}")))?;
+    // Refresh today's snapshot so the trend denominator matches at once.
+    let _ = crate::core::posture::record_posture_snapshot(&conn, &user.scope(), chrono::Utc::now());
+    append_audit_event(
+        &conn,
+        &user.org_id,
+        Some(&user.entity_id),
+        &user.email,
+        "applicability.apply",
+        "posture",
+        json!({ "excluded_frameworks": excluded }),
+    )
+    .map_err(ApiError::internal)?;
+    Ok(Json(json!({
+        "applied": true,
+        "answers": answers,
+        "verdicts": verdicts,
+        "excluded_frameworks": excluded,
+        "updated_by": user.email,
+        "updated_at": now,
+    })))
+}
+
+/// Stop applying applicability answers: every installed framework
+/// counts toward posture again.
+pub async fn clear_applicability_answers(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Editor)?;
+    let conn = state.db.lock();
+    conn.execute(
+        "DELETE FROM applicability_answers WHERE org_id = ?1 AND entity_id = ?2",
+        params![&user.org_id, &user.entity_id],
+    )
+    .map_err(|e| ApiError::internal(format!("Failed clearing applicability answers: {e}")))?;
+    let _ = crate::core::posture::record_posture_snapshot(&conn, &user.scope(), chrono::Utc::now());
+    append_audit_event(
+        &conn,
+        &user.org_id,
+        Some(&user.entity_id),
+        &user.email,
+        "applicability.clear",
+        "posture",
+        json!({}),
+    )
+    .map_err(ApiError::internal)?;
+    Ok(Json(json!({
+        "applied": false,
+        "answers": null,
+        "verdicts": {},
+        "excluded_frameworks": [],
+        "updated_by": null,
+        "updated_at": null,
+    })))
+}
+
 pub async fn list_installed(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -395,6 +534,7 @@ pub async fn toggle_installed_plugin(
         "enabled": req.enabled,
         "synced_controls": summary.synced_controls,
         "pruned_controls": summary.pruned_controls,
+        "pruned_findings": summary.pruned_findings,
     })))
 }
 
@@ -426,6 +566,7 @@ pub async fn uninstall_installed_plugin(
     Ok(Json(json!({
         "uninstalled": plugin_id,
         "pruned_controls": summary.pruned_controls,
+        "pruned_findings": summary.pruned_findings,
         "pruned_chunks": summary.pruned_chunks,
     })))
 }
@@ -462,6 +603,7 @@ pub async fn sync(
             json!({
                 "synced_controls": s.synced_controls,
                 "pruned_controls": s.pruned_controls,
+                "pruned_findings": s.pruned_findings,
                 "pruned_chunks": s.pruned_chunks,
             }),
         )?;
@@ -482,6 +624,7 @@ pub async fn sync(
     Ok(Json(json!({
         "synced_controls": summary.synced_controls,
         "pruned_controls": summary.pruned_controls,
+        "pruned_findings": summary.pruned_findings,
         "pruned_chunks": summary.pruned_chunks,
         "platform_plugins": platform_ids,
         "compliance_plugins": compliance_ids,

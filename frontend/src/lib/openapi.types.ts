@@ -4,6 +4,16 @@
  */
 
 export type EvaluationStatus = "pass" | "fail" | "partial" | "unknown";
+/** User decision on a finding, separate from its evaluation status. */
+export type RemediationStatus =
+  | "open"
+  | "in_progress"
+  | "accepted_risk"
+  | "false_positive"
+  | "remediated";
+/** A control's merged state: evaluation status, or the decision that
+ * covers every finding it has. */
+export type ControlStatus = EvaluationStatus | "accepted_risk" | "false_positive";
 export type Severity = "critical" | "high" | "medium" | "low";
 export type Role = "admin" | "editor" | "viewer";
 
@@ -130,12 +140,36 @@ export interface AuditEvent {
 export interface FrameworkSummary {
   framework: string;
   framework_version: string;
+  /** Controls counted in the posture denominator. */
   control_count: number;
+  catalog_control_count?: number;
   pass_count: number;
   fail_count: number;
   partial_count: number;
   unknown_count: number;
+  excluded_control_count?: number;
+  /** False when applied applicability answers exclude this framework
+   * from the overall posture denominator. */
+  applicable?: boolean;
   posture_score: number;
+}
+
+export interface ApplicabilityAnswersState {
+  applied: boolean;
+  answers: {
+    regions: string[] | null;
+    personalData: "yes" | "no" | "unsure" | null;
+    wantsStandard: "yes" | "no" | "unsure" | null;
+  } | null;
+  verdicts: Record<string, string>;
+  excluded_frameworks: string[];
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface UploadLimits {
+  max_upload_bytes: number;
+  allowed_extensions: string[];
 }
 
 export interface PostureHistoryPoint {
@@ -362,6 +396,9 @@ export interface Control {
   remediation: string;
   owner_role_hint: string;
   evidence_guidance?: ControlEvidenceGuidance | null;
+  status?: ControlStatus;
+  findings_count?: number;
+  evidence_count?: number;
 }
 
 export interface EvidenceRecord {
@@ -409,6 +446,9 @@ export interface FindingHistory {
   reason: string;
   evidence_ids: string[];
   actor_id: string | null;
+  note?: string;
+  remediation_status?: RemediationStatus | null;
+  due_date?: string | null;
   created_at: string;
 }
 
@@ -429,6 +469,9 @@ export interface Finding {
   details: Record<string, unknown>;
   owner_user_id: string | null;
   triage_note: string;
+  due_date?: string | null;
+  remediation_status?: RemediationStatus;
+  remediation_reason?: string;
   first_seen: string;
   last_seen: string;
 }
