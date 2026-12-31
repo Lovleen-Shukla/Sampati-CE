@@ -724,6 +724,7 @@ pub fn demo_settings(primary: &Settings, paths: &DemoPaths) -> Settings {
     settings.ai_api_key = String::new();
     settings.ai_base_url = String::new();
     settings.demo_workspace = true;
+    settings.bootstrap_token = None;
     settings
 }
 
