@@ -39,6 +39,9 @@ pub struct Settings {
     pub demo_dir: PathBuf,
     /// True only for the settings of the demo workspace itself. Never read from the environment.
     pub demo_workspace: bool,
+    /// One-time token proving the first admin is the instance owner.
+    /// Required for bootstrap and pre-setup demo mutations in staging/production.
+    pub bootstrap_token: Option<String>,
 }
 
 /// The demo workspace lives next to the primary database unless told otherwise, so it ends up on
@@ -220,6 +223,10 @@ impl Settings {
             demo_mode_enabled: env_bool("SAMPATI_DEMO_MODE_ENABLED", true),
             demo_dir,
             demo_workspace: false,
+            bootstrap_token: std::env::var("SAMPATI_BOOTSTRAP_TOKEN")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
         })
     }
 
@@ -259,6 +266,7 @@ impl Settings {
             demo_mode_enabled: true,
             demo_dir: temp_dir.join("demo-workspace"),
             demo_workspace: false,
+            bootstrap_token: None,
         }
     }
 }

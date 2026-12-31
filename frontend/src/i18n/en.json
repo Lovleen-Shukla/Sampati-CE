@@ -143,6 +143,7 @@
     "bootstrapToken": "Bootstrap token",
     "ifEnabled": "(if enabled)",
     "bootstrapTokenPlaceholder": "From installer .env (SAMPATI_BOOTSTRAP_TOKEN)",
+    "bootstrapTokenHint": "This proves you own this instance. Copy the SAMPATI_BOOTSTRAP_TOKEN value from the .env file the installer created next to the compose file.",
     "minPasswordHint": "Min 10 characters",
     "newPasswordPlaceholder": "Minimum 10 characters",
     "passwordPlaceholder": "Enter your password",

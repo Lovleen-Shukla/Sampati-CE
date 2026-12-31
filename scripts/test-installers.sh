@@ -71,6 +71,8 @@ printf 'ok: dry run prints pinned version, writes config, pulls nothing\n'
 for cf in docker-compose.yml compose.prod.yml; do
   grep -q 'SAMPATI_API_KEY_DIGEST_SECRET: \${SAMPATI_API_KEY_DIGEST_SECRET:?' "$repo_root/$cf" \
     || fail "$cf must pass and require SAMPATI_API_KEY_DIGEST_SECRET"
+  grep -q 'SAMPATI_BOOTSTRAP_TOKEN: ${SAMPATI_BOOTSTRAP_TOKEN:-}' "$repo_root/$cf" \
+    || fail "$cf must pass SAMPATI_BOOTSTRAP_TOKEN into the container"
   grep -q "fetch('http://127.0.0.1:3000/login')" "$repo_root/$cf" \
     || fail "$cf must define a frontend /login healthcheck"
 done

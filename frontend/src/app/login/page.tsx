@@ -175,7 +175,7 @@ export default function LoginPage() {
                       htmlFor="bootstrapToken"
                       className="block text-xs font-semibold text-navy-800"
                     >
-                      {t("auth.bootstrapToken")} <span className="font-normal text-slate-500">{t("auth.ifEnabled")}</span>
+                      {t("auth.bootstrapToken")}
                     </label>
                     <input
                       id="bootstrapToken"
@@ -186,6 +186,9 @@ export default function LoginPage() {
                       onChange={(e) => setBootstrapToken(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
                     />
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                      {t("auth.bootstrapTokenHint")}
+                    </p>
                   </div>
                 </>
               )}
