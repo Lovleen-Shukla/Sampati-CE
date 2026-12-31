@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Database, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from "lucide-react";
 import { ExploreDemoButton } from "@/components/DemoBanner";
+import { ThemeSelect } from "@/components/ThemeSelect";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
@@ -62,8 +63,11 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="security-grid-bg flex min-h-screen flex-col items-center justify-center bg-navy-950 px-4 py-10">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl">
+    <main className="security-grid-bg relative flex min-h-screen flex-col items-center justify-center bg-navy-950 px-4 py-10">
+      <div className="absolute right-4 top-4">
+        <ThemeSelect variant="login" />
+      </div>
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-card shadow-2xl">
         <div className="relative overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-navy-700 px-8 py-6 text-white">
           <div className="flex items-center gap-3.5">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-saffron-300 to-saffron-500 text-navy-950 shadow-glow ring-1 ring-saffron-200/40">
@@ -94,30 +98,30 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4 px-8 py-6">
           <div>
             {bootstrapped === false && (
-              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-saffron-300 bg-saffron-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-saffron-700">
+              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-accent-line bg-accent-soft px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-accent-strong">
                 {t("auth.firstRunStep")}
               </div>
             )}
-            <h2 className="text-lg font-bold tracking-tight text-navy-900">
+            <h2 className="text-lg font-bold tracking-tight text-primary">
               {bootstrapped === false ? t("auth.bootstrapTitle") : t("auth.loginTitle")}
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-500">
+            <p className="mt-1 text-xs leading-relaxed text-muted">
               {bootstrapped === false ? t("auth.bootstrapSubtitle") : t("auth.loginSubtitle")}
             </p>
           </div>
 
           {bootstrapped === null ? (
             <div className="space-y-3 py-4">
-              <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
-              <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
-              <div className="h-10 animate-pulse rounded-lg bg-navy-100/60" />
+              <div className="h-9 animate-pulse rounded-lg bg-surface-muted" />
+              <div className="h-9 animate-pulse rounded-lg bg-surface-muted" />
+              <div className="h-10 animate-pulse rounded-lg bg-surface-strong" />
             </div>
           ) : (
             <>
               {bootstrapped === false && (
                 <>
                   <div>
-                    <label htmlFor="orgName" className="block text-xs font-semibold text-navy-800">
+                    <label htmlFor="orgName" className="block text-xs font-semibold text-primary">
                       {t("auth.orgName")}
                     </label>
                     <input
@@ -126,12 +130,12 @@ export default function LoginPage() {
                       placeholder={t("auth.orgNamePlaceholder")}
                       value={orgName}
                       onChange={(e) => setOrgName(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
+                      className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="entityName" className="block text-xs font-semibold text-navy-800">
+                      <label htmlFor="entityName" className="block text-xs font-semibold text-primary">
                         {t("auth.entityName")}
                       </label>
                       <input
@@ -140,11 +144,11 @@ export default function LoginPage() {
                         placeholder={t("auth.entityNamePlaceholder")}
                         value={entityName}
                         onChange={(e) => setEntityName(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
+                        className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                       />
                     </div>
                     <div>
-                      <label htmlFor="industry" className="block text-xs font-semibold text-navy-800">
+                      <label htmlFor="industry" className="block text-xs font-semibold text-primary">
                         {t("auth.industry")}
                       </label>
                       <input
@@ -153,12 +157,12 @@ export default function LoginPage() {
                         placeholder={t("auth.industryPlaceholder")}
                         value={industry}
                         onChange={(e) => setIndustry(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
+                        className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                       />
                     </div>
                   </div>
                   <div>
-                    <label htmlFor="fullName" className="block text-xs font-semibold text-navy-800">
+                    <label htmlFor="fullName" className="block text-xs font-semibold text-primary">
                       {t("auth.fullName")}
                     </label>
                     <input
@@ -167,13 +171,13 @@ export default function LoginPage() {
                       placeholder={t("auth.fullNamePlaceholder")}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
+                      className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="bootstrapToken"
-                      className="block text-xs font-semibold text-navy-800"
+                      className="block text-xs font-semibold text-primary"
                     >
                       {t("auth.bootstrapToken")}
                     </label>
@@ -184,9 +188,9 @@ export default function LoginPage() {
                       placeholder={t("auth.bootstrapTokenPlaceholder")}
                       value={bootstrapToken}
                       onChange={(e) => setBootstrapToken(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
+                      className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                     />
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted">
                       {t("auth.bootstrapTokenHint")}
                     </p>
                   </div>
@@ -194,7 +198,7 @@ export default function LoginPage() {
               )}
 
               <div>
-                <label htmlFor="email" className="block text-xs font-semibold text-navy-800">
+                <label htmlFor="email" className="block text-xs font-semibold text-primary">
                   {t("auth.email")}
                 </label>
                 <input
@@ -205,17 +209,17 @@ export default function LoginPage() {
                   placeholder="admin@company.in"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
+                  className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between">
-                  <label htmlFor="password" className="block text-xs font-semibold text-navy-800">
+                  <label htmlFor="password" className="block text-xs font-semibold text-primary">
                     {t("auth.password")}
                   </label>
                   {bootstrapped === false && (
-                    <span className="text-[11px] font-medium text-slate-500">
+                    <span className="text-[11px] font-medium text-muted">
                       {t("auth.minPasswordHint")}
                     </span>
                   )}
@@ -232,13 +236,13 @@ export default function LoginPage() {
                     }
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50/50 py-2 pl-3.5 pr-10 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
+                    className="w-full rounded-xl border border-line-strong bg-surface-muted py-2 pl-3.5 pr-10 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-navy-700"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-faint hover:text-primary"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -252,7 +256,7 @@ export default function LoginPage() {
               {error && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+                  className="rounded-xl border border-danger-line bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger-strong"
                 >
                   {error}
                 </div>
@@ -261,7 +265,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-700 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
               >
                 <KeyRound className="h-4 w-4 text-saffron-300" aria-hidden="true" />
                 {submitting
@@ -272,7 +276,7 @@ export default function LoginPage() {
               </button>
 
               {bootstrapped === false && (
-                <div className="border-t border-slate-200 pt-4">
+                <div className="border-t border-line pt-4">
                   <ExploreDemoButton variant="light" bootstrapToken={bootstrapToken} />
                 </div>
               )}

@@ -145,17 +145,17 @@ export default function OverviewPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-navy-900">
+            <h1 className="text-2xl font-extrabold tracking-tight text-primary">
               {t("overview.title")}
             </h1>
             {data && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-navy-200 bg-white px-3 py-0.5 text-xs font-semibold text-navy-700 shadow-2xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-0.5 text-xs font-semibold text-primary shadow-2xs">
                 <span className="h-1.5 w-1.5 rounded-full bg-saffron-400" aria-hidden="true" />
                 {data.organization_name} · {data.entity_name}
               </span>
             )}
           </div>
-          <p className="mt-1 text-sm text-slate-600">{t("overview.subtitle")}</p>
+          <p className="mt-1 text-sm text-muted">{t("overview.subtitle")}</p>
         </div>
         {hasRole("editor") && (
           <button
@@ -163,7 +163,7 @@ export default function OverviewPage() {
             disabled={running}
             aria-busy={running}
             onClick={handleEvaluate}
-            className="inline-flex items-center gap-2 rounded-xl bg-navy-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-700 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
           >
             <RefreshCw className={`h-4 w-4 ${running ? "animate-spin" : ""}`} aria-hidden="true" />
             {t("overview.runEvaluation")}
@@ -175,9 +175,9 @@ export default function OverviewPage() {
         <div
           role="status"
           aria-live="polite"
-          className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          className="mt-4 flex items-center gap-2 rounded-xl border border-success-line bg-success-soft px-4 py-3 text-sm text-success-strong"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-success-strong" aria-hidden="true" />
           <span>{exportNotice}</span>
         </div>
       )}
@@ -185,14 +185,14 @@ export default function OverviewPage() {
       {error && (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="mt-4 rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-strong"
         >
           {error}
         </div>
       )}
 
       {needsSetup && (
-        <section className="mt-5 rounded-2xl border border-saffron-300/80 bg-gradient-to-r from-navy-900 via-navy-800 to-navy-900 p-5 text-white shadow-card">
+        <section className="mt-5 rounded-2xl border border-accent-line/80 bg-gradient-to-r from-navy-900 via-navy-800 to-navy-900 p-5 text-white shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-saffron-400 text-navy-950">
@@ -252,10 +252,10 @@ export default function OverviewPage() {
       {!data && !error && (
         <div role="status" aria-live="polite" className="mt-6 grid gap-5 lg:grid-cols-12">
           <span className="sr-only">{t("overview.loading")}</span>
-          <div className="h-44 animate-pulse rounded-2xl bg-white lg:col-span-5" />
+          <div className="h-44 animate-pulse rounded-2xl bg-card lg:col-span-5" />
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:col-span-7">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="h-24 animate-pulse rounded-2xl bg-white" />
+              <div key={i} className="h-24 animate-pulse rounded-2xl bg-card" />
             ))}
           </div>
         </div>
@@ -265,20 +265,20 @@ export default function OverviewPage() {
         <div className="mt-6 space-y-6">
           <section
             aria-label={t("overview.commonControlPosture")}
-            className="rounded-2xl border border-slate-200/80 border-l-4 border-l-saffron-400 bg-white p-6 shadow-card"
+            className="rounded-2xl border border-line border-l-4 border-l-saffron-400 bg-card p-6 shadow-card"
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0">
-                <h2 className="text-base font-bold tracking-tight text-navy-900">
+                <h2 className="text-base font-bold tracking-tight text-primary">
                   {t("overview.commonControlPosture")}
                 </h2>
-                <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
+                <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
                   {t("overview.commonControlPostureNote")}
                 </p>
               </div>
               <Link
                 href="/common-controls"
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700 transition hover:bg-navy-100"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-surface-strong"
               >
                 {t("overview.viewCommonControls")}
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -287,38 +287,38 @@ export default function OverviewPage() {
             {ccPosture && ccPosture.total > 0 ? (
               <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
                 <div>
-                  <span className="tabular-nums text-4xl font-extrabold tracking-tight text-navy-900">
+                  <span className="tabular-nums text-4xl font-extrabold tracking-tight text-primary">
                     {ccPosture.score.toFixed(0)}%
                   </span>
-                  <span className="ml-2 text-xs font-semibold text-slate-600">
+                  <span className="ml-2 text-xs font-semibold text-muted">
                     {ccPosture.pass} {t("trend.of")} {ccPosture.total} {t("overview.commonControlsPassing")}
                   </span>
                 </div>
                 <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs font-medium">
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                    <dt className="text-emerald-700">{t("status.pass")}</dt>
-                    <dd className="tabular-nums font-bold text-navy-900">{ccPosture.pass}</dd>
+                    <dt className="text-success-strong">{t("status.pass")}</dt>
+                    <dd className="tabular-nums font-bold text-primary">{ccPosture.pass}</dd>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
-                    <dt className="text-rose-700">{t("status.fail")}</dt>
-                    <dd className="tabular-nums font-bold text-navy-900">{ccPosture.fail}</dd>
+                    <dt className="text-danger-strong">{t("status.fail")}</dt>
+                    <dd className="tabular-nums font-bold text-primary">{ccPosture.fail}</dd>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
-                    <dt className="text-amber-700">{t("status.partial")}</dt>
-                    <dd className="tabular-nums font-bold text-navy-900">{ccPosture.partial}</dd>
+                    <dt className="text-warning-strong">{t("status.partial")}</dt>
+                    <dd className="tabular-nums font-bold text-primary">{ccPosture.partial}</dd>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
-                    <dt className="text-slate-600">{t("status.unknown")}</dt>
-                    <dd className="tabular-nums font-bold text-navy-900">{ccPosture.unknown}</dd>
+                    <span className="h-2 w-2 rounded-full bg-faint" aria-hidden="true" />
+                    <dt className="text-muted">{t("status.unknown")}</dt>
+                    <dd className="tabular-nums font-bold text-primary">{ccPosture.unknown}</dd>
                   </div>
                 </dl>
               </div>
             ) : (
-              <p className="mt-3 text-sm text-slate-500">
+              <p className="mt-3 text-sm text-muted">
                 {ccUnavailable
                   ? t("overview.commonControlsUnavailable")
                   : t("commonControls.empty")}
@@ -326,7 +326,7 @@ export default function OverviewPage() {
             )}
           </section>
           <div className="grid gap-5 lg:grid-cols-12">
-            <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-5">
+            <div className="min-w-0 rounded-2xl border border-line bg-card p-6 shadow-card lg:col-span-5">
               <PostureRing
                 score={data.overall_posture_score}
                 label={t("overview.frameworkRowPosture")}
@@ -407,19 +407,19 @@ export default function OverviewPage() {
           )}
 
           <div className="grid gap-6 lg:grid-cols-12">
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-7">
+            <section className="rounded-2xl border border-line bg-card p-6 shadow-card lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-bold tracking-tight text-navy-900">
+                  <h2 className="text-base font-bold tracking-tight text-primary">
                     {t("overview.frameworks")}
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-muted">
                     {t("overview.frameworkProgressNote")}
                   </p>
                 </div>
                 <Link
                   href="/findings"
-                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700 transition hover:bg-navy-100"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-surface-strong"
                 >
                   {t("overview.viewFindings")}
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -427,9 +427,9 @@ export default function OverviewPage() {
               </div>
 
               {data.frameworks.length === 0 ? (
-                <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-500">
+                <div className="mt-4 rounded-xl border border-dashed border-line bg-surface-muted p-5 text-sm text-muted">
                   {t("overview.noFrameworks")}{" "}
-                  <Link href="/plugins?tab=compliance#marketplace" className="font-semibold text-navy-700 underline">
+                  <Link href="/plugins?tab=compliance#marketplace" className="font-semibold text-primary underline">
                     {t("overview.installCompliancePlugin")}
                   </Link>
                 </div>
@@ -445,16 +445,16 @@ export default function OverviewPage() {
                     return (
                       <div
                         key={fw.framework}
-                        className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 transition hover:border-navy-200 hover:bg-white"
+                        className="rounded-xl border border-line bg-surface-muted p-4 transition hover:border-line hover:bg-card"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-navy-900">{fw.framework}</span>
-                            <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">
+                            <span className="font-bold text-primary">{fw.framework}</span>
+                            <span className="rounded bg-surface-strong px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted">
                               v{fw.framework_version}
                             </span>
                           </div>
-                          <span className="tabular-nums whitespace-nowrap text-sm font-bold text-navy-800">
+                          <span className="tabular-nums whitespace-nowrap text-sm font-bold text-primary">
                             {fw.posture_score.toFixed(1)}% ({fw.pass_count}/{fw.control_count} {t("overview.passingSuffix")}
                           </span>
                         </div>
@@ -472,7 +472,7 @@ export default function OverviewPage() {
                             };
                             return values[name];
                           })}
-                          className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200"
+                          className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-surface-strong"
                         >
                           {pPct > 0 && (
                             <div
@@ -497,7 +497,7 @@ export default function OverviewPage() {
                           )}
                           {uPct > 0 && (
                             <div
-                              className="h-full bg-slate-400 transition-all"
+                              className="h-full bg-faint transition-all"
                               style={{ width: `${uPct}%` }}
                               title={t("overview.unknownCount").replace("{count}", () => String(fw.unknown_count))}
                             />
@@ -506,20 +506,20 @@ export default function OverviewPage() {
 
                         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
                           <div className="flex flex-wrap gap-3">
-                            <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                            <span className="inline-flex items-center gap-1.5 text-success-strong">
                               <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
                               {t("overview.passLabel")} <strong className="tabular-nums">{fw.pass_count}</strong>
                             </span>
-                            <span className="inline-flex items-center gap-1.5 text-rose-700">
+                            <span className="inline-flex items-center gap-1.5 text-danger-strong">
                               <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
                               {t("overview.failLabel")} <strong className="tabular-nums">{fw.fail_count}</strong>
                             </span>
-                            <span className="inline-flex items-center gap-1.5 text-amber-700">
+                            <span className="inline-flex items-center gap-1.5 text-warning-strong">
                               <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
                               {t("overview.partialLabel")} <strong className="tabular-nums">{fw.partial_count}</strong>
                             </span>
-                            <span className="inline-flex items-center gap-1.5 text-slate-600">
-                              <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
+                            <span className="inline-flex items-center gap-1.5 text-muted">
+                              <span className="h-2 w-2 rounded-full bg-faint" aria-hidden="true" />
                               {t("overview.unknownLabel")} <strong className="tabular-nums">{fw.unknown_count}</strong>
                             </span>
                           </div>
@@ -530,12 +530,12 @@ export default function OverviewPage() {
                               aria-busy={exportingKey === `${fw.framework}:pdf`}
                               aria-label={t("overview.exportPdfLabel").replace("{framework}", () => String(fw.framework))}
                               onClick={() => handleFrameworkExport(fw.framework, "pdf")}
-                              className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2 py-1 text-[11px] font-semibold text-navy-700 transition hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-1 disabled:opacity-60"
+                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2 py-1 text-[11px] font-semibold text-primary transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-1 disabled:opacity-60"
                             >
                               {exportingKey === `${fw.framework}:pdf` ? (
                                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                               ) : (
-                                <FileText className="h-3 w-3 text-rose-600" aria-hidden="true" />
+                                <FileText className="h-3 w-3 text-danger-strong" aria-hidden="true" />
                               )}
                               PDF
                             </button>
@@ -545,12 +545,12 @@ export default function OverviewPage() {
                               aria-busy={exportingKey === `${fw.framework}:csv`}
                               aria-label={t("overview.exportCsvLabel").replace("{framework}", () => String(fw.framework))}
                               onClick={() => handleFrameworkExport(fw.framework, "csv")}
-                              className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2 py-1 text-[11px] font-semibold text-navy-700 transition hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-1 disabled:opacity-60"
+                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2 py-1 text-[11px] font-semibold text-primary transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-1 disabled:opacity-60"
                             >
                               {exportingKey === `${fw.framework}:csv` ? (
                                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                               ) : (
-                                <FileSpreadsheet className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+                                <FileSpreadsheet className="h-3 w-3 text-success-strong" aria-hidden="true" />
                               )}
                               CSV
                             </button>
@@ -563,21 +563,21 @@ export default function OverviewPage() {
               )}
             </section>
 
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-5">
-              <h2 className="text-base font-bold tracking-tight text-navy-900">
+            <section className="rounded-2xl border border-line bg-card p-6 shadow-card lg:col-span-5">
+              <h2 className="text-base font-bold tracking-tight text-primary">
                 {t("overview.severityHeading")}
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-muted">
                 {t("overview.severityDistributionPrefix")} {data.total_findings} {t("overview.severityDistributionSuffix")}
               </p>
 
               <div className="mt-4 space-y-3">
                 {(
                   [
-                    { key: "critical", label: t("findings.severity.critical"), bar: "bg-rose-700", pill: "text-rose-800 bg-rose-50" },
-                    { key: "high", label: t("findings.severity.high"), bar: "bg-saffron-500", pill: "text-saffron-700 bg-saffron-50" },
-                    { key: "medium", label: t("findings.severity.medium"), bar: "bg-navy-500", pill: "text-navy-700 bg-navy-50" },
-                    { key: "low", label: t("findings.severity.low"), bar: "bg-slate-400", pill: "text-slate-700 bg-slate-100" },
+                    { key: "critical", label: t("findings.severity.critical"), bar: "bg-rose-700", pill: "text-danger-strong bg-danger-soft" },
+                    { key: "high", label: t("findings.severity.high"), bar: "bg-saffron-500", pill: "text-accent-strong bg-accent-soft" },
+                    { key: "medium", label: t("findings.severity.medium"), bar: "bg-faint", pill: "text-primary bg-surface-muted" },
+                    { key: "low", label: t("findings.severity.low"), bar: "bg-faint", pill: "text-primary bg-surface-muted" },
                   ] as const
                 ).map((item) => {
                   const count = data.severity_counts[item.key] || 0;
@@ -586,13 +586,13 @@ export default function OverviewPage() {
                     <Link
                       key={item.key}
                       href={`/findings?severity=${item.key}`}
-                      className="block rounded-lg p-1.5 transition hover:bg-slate-50"
+                      className="block rounded-lg p-1.5 transition hover:bg-surface-muted"
                     >
                       <div className="flex items-center justify-between text-xs font-semibold">
                         <span className={`rounded px-2 py-0.5 ${item.pill}`}>{item.label}</span>
-                        <span className="tabular-nums text-navy-900">{count}</span>
+                        <span className="tabular-nums text-primary">{count}</span>
                       </div>
-                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-muted">
                         <div
                           className={`h-full rounded-full ${item.bar} transition-all duration-500`}
                           style={{ width: `${pct}%` }}
@@ -605,41 +605,41 @@ export default function OverviewPage() {
             </section>
           </div>
 
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card">
+          <section className="rounded-2xl border border-line bg-card p-6 shadow-card">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold tracking-tight text-navy-900">
+                <h2 className="text-base font-bold tracking-tight text-primary">
                   {t("overview.recentActivity")}
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-muted">
                   {t("overview.auditTrailNote")}
                 </p>
               </div>
               <Link
                 href="/settings"
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700 transition hover:bg-navy-100"
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-surface-strong"
               >
                 {t("overview.fullAuditLog")}
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
             {data.recent_audit_events.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-500">{t("overview.noAuditEvents")}</p>
+              <p className="mt-3 text-xs text-muted">{t("overview.noAuditEvents")}</p>
             ) : (
-              <ul className="mt-3 divide-y divide-slate-100">
+              <ul className="mt-3 divide-y divide-line">
                 {data.recent_audit_events.map((ev) => (
                   <li
                     key={ev.id}
                     className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <code className="rounded-md border border-navy-200/70 bg-navy-50 px-2 py-0.5 font-mono font-semibold text-navy-700">
+                      <code className="rounded-md border border-line/70 bg-surface-muted px-2 py-0.5 font-mono font-semibold text-primary">
                         {ev.action}
                       </code>
-                      <span className="text-slate-500">{t("reviewQueue.resolvedBy")}</span>
-                      <span className="font-medium text-navy-900">{ev.actor}</span>
+                      <span className="text-muted">{t("reviewQueue.resolvedBy")}</span>
+                      <span className="font-medium text-primary">{ev.actor}</span>
                     </div>
-                    <span className="tabular-nums text-slate-500">
+                    <span className="tabular-nums text-muted">
                       {formatDateTime(currentLocale(), ev.at)}
                     </span>
                   </li>
@@ -701,23 +701,23 @@ function MetricCard({
   href: string;
 }) {
   const styles = {
-    navy: "border-t-navy-600 text-navy-900 [&_.kpi-icon]:bg-navy-50 [&_.kpi-icon]:text-navy-700",
+    navy: "border-t-navy-600 text-primary [&_.kpi-icon]:bg-surface-muted [&_.kpi-icon]:text-primary",
     emerald:
-      "border-t-emerald-500 text-emerald-900 [&_.kpi-icon]:bg-emerald-50 [&_.kpi-icon]:text-emerald-700",
-    red: "border-t-rose-500 text-rose-900 [&_.kpi-icon]:bg-rose-50 [&_.kpi-icon]:text-rose-700",
+      "border-t-emerald-500 text-success-strong [&_.kpi-icon]:bg-success-soft [&_.kpi-icon]:text-success-strong",
+    red: "border-t-rose-500 text-danger-strong [&_.kpi-icon]:bg-danger-soft [&_.kpi-icon]:text-danger-strong",
     amber:
-      "border-t-saffron-400 text-amber-900 [&_.kpi-icon]:bg-saffron-50 [&_.kpi-icon]:text-saffron-600",
+      "border-t-saffron-400 text-warning-strong [&_.kpi-icon]:bg-accent-soft [&_.kpi-icon]:text-accent-strong",
     slate:
-      "border-t-slate-400 text-slate-900 [&_.kpi-icon]:bg-slate-100 [&_.kpi-icon]:text-slate-600",
+      "border-t-slate-400 text-primary [&_.kpi-icon]:bg-surface-muted [&_.kpi-icon]:text-muted",
   }[tone];
 
   return (
     <Link
       href={href}
-      className={`group flex flex-col justify-between rounded-2xl border border-slate-200/80 border-t-4 bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-card-hover ${styles}`}
+      className={`group flex flex-col justify-between rounded-2xl border border-line border-t-4 bg-card p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-card-hover ${styles}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase leading-tight tracking-wide text-slate-500">
+        <span className="text-[11px] font-bold uppercase leading-tight tracking-wide text-muted">
           {label}
         </span>
         <div className="kpi-icon flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition group-hover:scale-105">

@@ -4,9 +4,9 @@ import type { Severity } from "@/lib/openapi.types";
 
 const STYLES: Record<Severity, string> = {
   critical: "bg-rose-950 text-rose-100 border-rose-800 shadow-sm",
-  high: "bg-saffron-100 text-saffron-700 border-saffron-300",
-  medium: "bg-navy-50 text-navy-700 border-navy-200",
-  low: "bg-slate-100 text-slate-600 border-slate-200",
+  high: "bg-accent-soft text-accent-strong border-accent-line",
+  medium: "bg-surface-muted text-primary border-line",
+  low: "bg-surface-muted text-muted border-line",
 };
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
