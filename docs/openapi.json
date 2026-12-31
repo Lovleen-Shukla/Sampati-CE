@@ -1339,6 +1339,9 @@
       },
       "ManualEvidence": {
         "properties": {
+          "attestation": {
+            "type": "string"
+          },
           "common_control_id": {
             "type": [
               "string",
@@ -1411,6 +1414,7 @@
           "document_ref",
           "file_type",
           "summary",
+          "attestation",
           "content_hash",
           "submitted_by",
           "created_at"
@@ -1657,6 +1661,43 @@
         ],
         "type": "object"
       },
+      "NextAction": {
+        "properties": {
+          "control_id": {
+            "type": "string"
+          },
+          "days_until_expiry": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "detail",
+          "control_id",
+          "expires_at",
+          "days_until_expiry"
+        ],
+        "type": "object"
+      },
       "OverallPosturePoint": {
         "properties": {
           "control_count": {
@@ -1695,6 +1736,12 @@
           "frameworks": {
             "items": {
               "$ref": "#/components/schemas/FrameworkSummary"
+            },
+            "type": "array"
+          },
+          "next_actions": {
+            "items": {
+              "$ref": "#/components/schemas/NextAction"
             },
             "type": "array"
           },
@@ -1747,7 +1794,8 @@
           "plugin_counts",
           "frameworks",
           "common_control_posture",
-          "recent_audit_events"
+          "recent_audit_events",
+          "next_actions"
         ],
         "type": "object"
       },
@@ -3169,7 +3217,7 @@
             "description": "Created"
           }
         },
-        "summary": "Create manual attestation record (editor)"
+        "summary": "Create manual attestation record (editor). Attestation and a future expiry (max one year, or the control review interval) are required; the control must exist in the stated framework and accept manual evidence"
       }
     },
     "/v1/evidence/manual/upload": {
@@ -3186,7 +3234,7 @@
             "description": "Uploaded"
           }
         },
-        "summary": "Upload manual evidence file with SHA-256 verification (editor)"
+        "summary": "Upload manual evidence file with SHA-256 verification (editor). Form fields attestation and expires_at are required, as for the JSON create"
       }
     },
     "/v1/evidence/manual/{id}/download": {

@@ -312,56 +312,176 @@ pub fn evaluate_manual_control(
     now: DateTime<Utc>,
 ) -> Vec<CheckResult> {
     let resource_id = format!("org:{}", scope.entity_id);
-    if uploads.is_empty() {
-        return vec![CheckResult {
+    let unknown = |reason: String, evidence_ids: Vec<String>, extra: Vec<(String, Value)>| {
+        let mut details = MapValue::from([
+            ("mode".to_string(), json!("manual")),
+            ("evidence_kind".to_string(), json!("manual_upload")),
+            ("pass_basis".to_string(), json!("none")),
+        ]);
+        details.extend(extra);
+        vec![CheckResult {
             control_id: control.control_id.clone(),
-            resource_id,
+            resource_id: resource_id.clone(),
             status: EvaluationStatus::Unknown,
-            reason: "No manual evidence has been uploaded for this control".to_string(),
-            evidence_ids: vec![],
-            details: MapValue::from([("mode".to_string(), json!("manual"))]),
-        }];
+            reason,
+            evidence_ids,
+            details,
+        }]
+    };
+    if uploads.is_empty() {
+        return unknown(
+            "No manual evidence has been uploaded for this control".to_string(),
+            vec![],
+            vec![],
+        );
     }
 
     let mut sorted = uploads.to_vec();
     sorted.sort_by_key(|a| std::cmp::Reverse(a.created_at));
-    let latest = sorted[0];
 
-    if let Some(exp) = latest.expires_at
-        && exp <= now
-    {
-        return vec![CheckResult {
-            control_id: control.control_id.clone(),
-            resource_id,
-            status: EvaluationStatus::Unknown,
-            reason: format!(
-                "Manual evidence '{}' expired at {} and requires renewal",
-                latest.title,
-                exp.to_rfc3339()
-            ),
-            evidence_ids: vec![format!("manual:{}", latest.id)],
-            details: MapValue::from([
-                ("mode".to_string(), json!("manual")),
-                ("expired_at".to_string(), json!(exp.to_rfc3339())),
-            ]),
-        }];
-    }
+    // A manual pass needs all three: a document, an attestation from the
+    // uploader, and an unexpired expiry date. Upload alone never passes,
+    // and legacy rows without attestation/expiry stay unknown.
+    let valid = sorted
+        .iter()
+        .find(|u| !u.attestation.trim().is_empty() && u.expires_at.is_some_and(|exp| exp > now));
+    let Some(latest) = valid else {
+        let newest = sorted[0];
+        let reason = if newest.attestation.trim().is_empty() {
+            format!(
+                "Manual evidence '{}' has no attestation statement, so it cannot pass this control; re-submit it with an attestation and expiry date",
+                newest.title
+            )
+        } else if newest.expires_at.is_none() {
+            format!(
+                "Manual evidence '{}' has no expiry date, so it cannot pass this control; re-submit it with an expiry date",
+                newest.title
+            )
+        } else {
+            format!(
+                "Manual evidence '{}' expired at {} and requires renewal; the control is unknown until fresh evidence is attested",
+                newest.title,
+                newest.expires_at.expect("checked above").to_rfc3339()
+            )
+        };
+        return unknown(
+            reason,
+            vec![format!("manual:{}", newest.id)],
+            vec![
+                (
+                    "expired_at".to_string(),
+                    json!(newest.expires_at.map(|e| e.to_rfc3339())),
+                ),
+                (
+                    "attestation_present".to_string(),
+                    json!(!newest.attestation.trim().is_empty()),
+                ),
+            ],
+        );
+    };
 
+    let expires_at = latest.expires_at.expect("valid upload has expiry");
+    let days_left = (expires_at - now).num_days();
     vec![CheckResult {
         control_id: control.control_id.clone(),
         resource_id,
         status: EvaluationStatus::Pass,
         reason: format!(
-            "Valid manual evidence '{}' (ref: {}) submitted by {}",
-            latest.title, latest.document_ref, latest.submitted_by
+            "Passing on manual evidence '{}' (ref: {}) attested by {} until {} — uploaded document, not independently collected evidence{}",
+            latest.title,
+            latest.document_ref,
+            latest.submitted_by,
+            expires_at.format("%Y-%m-%d"),
+            if days_left <= 30 {
+                format!("; expires in {days_left} day(s), renew soon")
+            } else {
+                String::new()
+            }
         ),
         evidence_ids: vec![format!("manual:{}", latest.id)],
         details: MapValue::from([
             ("mode".to_string(), json!("manual")),
+            ("evidence_kind".to_string(), json!("manual_upload")),
+            ("pass_basis".to_string(), json!("manual_attestation")),
             ("document_ref".to_string(), json!(latest.document_ref)),
             ("content_hash".to_string(), json!(latest.content_hash)),
+            ("attestation".to_string(), json!(latest.attestation)),
+            ("submitted_by".to_string(), json!(latest.submitted_by)),
+            ("expires_at".to_string(), json!(expires_at.to_rfc3339())),
+            ("days_until_expiry".to_string(), json!(days_left)),
+            ("expiring_soon".to_string(), json!(days_left <= 30)),
         ]),
     }]
+}
+
+/// Empty or malformed rules must never pass: a rule with no clauses, a
+/// clause without a field, an unknown operator, a missing comparison
+/// value, or an invalid regex is a definition error, reported as
+/// unknown rather than silently satisfied.
+fn rule_definition_error(rule: &RuleSpec) -> Option<String> {
+    if rule.all_of.is_empty() && rule.any_of.is_empty() && rule.none_of.is_empty() {
+        return Some(
+            "Control rule has no clauses, so it cannot pass; fix the control definition"
+                .to_string(),
+        );
+    }
+    const KNOWN_OPS: [&str; 13] = [
+        "exists",
+        "not_exists",
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "in",
+        "not_in",
+        "contains",
+        "not_contains",
+        "regex",
+    ];
+    for clause in rule
+        .all_of
+        .iter()
+        .chain(rule.any_of.iter())
+        .chain(rule.none_of.iter())
+    {
+        if clause.field.trim().is_empty() {
+            return Some("Control rule has a clause with no field".to_string());
+        }
+        if !KNOWN_OPS.contains(&clause.op.as_str()) {
+            return Some(format!(
+                "Control rule uses unknown operator '{}' on field '{}'",
+                clause.op, clause.field
+            ));
+        }
+        if !matches!(clause.op.as_str(), "exists" | "not_exists") && clause.value.is_none() {
+            return Some(format!(
+                "Control rule clause on field '{}' (op '{}') has no comparison value",
+                clause.field, clause.op
+            ));
+        }
+        if matches!(clause.op.as_str(), "in" | "not_in")
+            && !clause.value.as_ref().is_some_and(Value::is_array)
+        {
+            return Some(format!(
+                "Control rule clause on field '{}' (op '{}') needs a list value",
+                clause.field, clause.op
+            ));
+        }
+        if clause.op == "regex" {
+            match clause.value.as_ref().and_then(Value::as_str) {
+                Some(pattern) if Regex::new(pattern).is_ok() => {}
+                _ => {
+                    return Some(format!(
+                        "Control rule clause on field '{}' has an invalid regex",
+                        clause.field
+                    ));
+                }
+            }
+        }
+    }
+    None
 }
 
 pub async fn evaluate_control(
@@ -478,6 +598,16 @@ pub async fn evaluate_control(
     }
 
     // RuleEngine::Yaml deterministic evaluation
+    if let Some(err) = rule_definition_error(&control.rule) {
+        return vec![CheckResult {
+            control_id: control.control_id.clone(),
+            resource_id: format!("org:{}", scope.entity_id),
+            status: EvaluationStatus::Unknown,
+            reason: err,
+            evidence_ids: vec![],
+            details: MapValue::from([("rule_error".to_string(), json!(true))]),
+        }];
+    }
     let primary_type = match control.requires.first() {
         Some(t) => t,
         None => {

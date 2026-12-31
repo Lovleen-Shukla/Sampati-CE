@@ -215,6 +215,38 @@ export default function OverviewPage() {
         </div>
       )}
 
+      {data && data.next_actions && data.next_actions.length > 0 && (
+        <section
+          aria-label={t("overview.nextActions")}
+          className="mt-5 rounded-2xl border border-warning-line bg-warning-soft p-5 shadow-card"
+        >
+          <h2 className="flex items-center gap-2 text-sm font-bold tracking-tight text-warning-strong">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            {t("overview.nextActions")}
+          </h2>
+          <ul className="mt-3 space-y-2">
+            {data.next_actions.map((action) => (
+              <li
+                key={`${action.kind}-${action.control_id}`}
+                className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-card px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-primary">{action.title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted">{action.detail}</p>
+                </div>
+                <Link
+                  href="/evidence"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-surface-strong"
+                >
+                  {t("evidence.manualTab")}
+                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {needsSetup && (
         <section className="mt-5 rounded-2xl border border-accent-line/80 bg-gradient-to-r from-navy-900 via-navy-800 to-navy-900 p-5 text-white shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-3">

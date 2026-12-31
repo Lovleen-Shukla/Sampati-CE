@@ -382,9 +382,12 @@ async fn one_common_control_upload_passes_multiple_frameworks() {
         insert_control(&conn, "DPDP", "Act 2023", "DPDP-99", manual, json!([]));
         // The single piece of evidence, uploaded against the common control.
         conn.execute(
-            "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, common_control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, created_at)
-             VALUES ('up-1', 'org-1', 'ent-1', 'PRI-02', 'PRI-02', 'Consent flow evidence', 'doc://consent', 'pdf', '', 'hash', 'admin@acme.in', NULL, ?1)",
-            [&now],
+            "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, common_control_id, title, document_ref, file_type, summary, attestation, content_hash, submitted_by, expires_at, created_at)
+             VALUES ('up-1', 'org-1', 'ent-1', 'PRI-02', 'PRI-02', 'Consent flow evidence', 'doc://consent', 'pdf', '', 'I attest the consent flow evidence is current.', 'hash', 'admin@acme.in', ?2, ?1)",
+            rusqlite::params![
+                &now,
+                (chrono::Utc::now() + chrono::Duration::days(180)).to_rfc3339()
+            ],
         )
         .unwrap();
     }
@@ -626,7 +629,9 @@ async fn common_control_api_list_detail_posture_and_overview() {
                     json!({
                         "common_control_id": "PRI-02",
                         "title": "Consent flow evidence",
-                        "document_ref": "doc://consent"
+                        "document_ref": "doc://consent",
+                        "attestation": "I attest the consent flow evidence is current.",
+                        "expires_at": (chrono::Utc::now() + chrono::Duration::days(180)).to_rfc3339()
                     })
                     .to_string(),
                 ))

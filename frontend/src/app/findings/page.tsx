@@ -13,6 +13,22 @@ import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import type { Finding, User } from "@/lib/openapi.types";
 
+function ManualPassBadge({ finding }: { finding: Finding }) {
+  if (finding.status !== "pass" || finding.details?.pass_basis !== "manual_attestation") {
+    return null;
+  }
+  const expiresAt =
+    typeof finding.details.expires_at === "string" ? finding.details.expires_at : null;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-warning-line bg-warning-soft px-2.5 py-0.5 text-[11px] font-semibold text-warning-strong">
+      {t("evidence.manualPass")}
+      {expiresAt
+        ? ` · ${t("evidence.expires")} ${formatDateTime(currentLocale(), expiresAt)}`
+        : ""}
+    </span>
+  );
+}
+
 function FindingsWorkbenchInner() {
   const searchParams = useSearchParams();
   const { hasRole } = useAuth();
@@ -195,6 +211,7 @@ function FindingsWorkbenchInner() {
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <StatusBadge status={f.status} />
+                    <ManualPassBadge finding={f} />
                     <SeverityBadge severity={f.severity} />
                   </div>
                   <span className="text-[11px] text-muted">
@@ -261,7 +278,10 @@ function FindingsWorkbenchInner() {
                         </code>
                       </td>
                       <td className="px-4 py-3.5">
-                        <StatusBadge status={f.status} />
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusBadge status={f.status} />
+                          <ManualPassBadge finding={f} />
+                        </div>
                       </td>
                       <td className="px-4 py-3.5">
                         <SeverityBadge severity={f.severity} />

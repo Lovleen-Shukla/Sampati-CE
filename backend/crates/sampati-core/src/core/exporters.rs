@@ -57,6 +57,8 @@ pub struct EvidenceReference {
     pub collected_at: Option<DateTime<Utc>>,
     pub expires_at: Option<DateTime<Utc>>,
     pub submitted_by: Option<String>,
+    /// Uploader attestation for manual evidence; None for collected.
+    pub attestation: Option<String>,
     pub content_hash: Option<String>,
     pub expired: bool,
 }
@@ -77,6 +79,10 @@ pub struct AuditReportData {
     pub overall_posture_score: f64,
     pub total_controls: usize,
     pub passing_controls: usize,
+    /// Passing rows whose pass rests on a manual upload + attestation,
+    /// counted separately so reports never blend them with collected
+    /// evidence passes.
+    pub manual_passing_controls: usize,
     pub rows: Vec<AuditReportRow>,
     pub evidence_appendix: Vec<EvidenceReference>,
 }
@@ -324,6 +330,7 @@ fn unresolved_evidence_ref(reference_id: &str) -> EvidenceReference {
         collected_at: None,
         expires_at: None,
         submitted_by: None,
+        attestation: None,
         content_hash: None,
         expired: false,
     }
@@ -338,7 +345,7 @@ fn resolve_evidence_reference(
     if let Some(manual_id) = reference_id.strip_prefix("manual:") {
         let row = conn
             .query_row(
-                "SELECT title, document_ref, content_hash, submitted_by, expires_at, original_filename, created_at
+                "SELECT title, document_ref, content_hash, submitted_by, expires_at, original_filename, created_at, attestation
                  FROM manual_evidence_uploads
                  WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
                 params![manual_id, &scope.org_id, &scope.entity_id],
@@ -351,6 +358,7 @@ fn resolve_evidence_reference(
                         parse_opt_dt(r.get(4)?),
                         r.get::<_, Option<String>>(5)?,
                         parse_dt(&r.get::<_, String>(6)?),
+                        r.get::<_, String>(7)?,
                     ))
                 },
             )
@@ -358,7 +366,16 @@ fn resolve_evidence_reference(
             .map_err(|e| format!("Failed resolving manual evidence '{reference_id}': {e}"))?;
 
         return match row {
-            Some((title, doc_ref, hash, submitted_by, expires_at, orig_filename, created_at)) => {
+            Some((
+                title,
+                doc_ref,
+                hash,
+                submitted_by,
+                expires_at,
+                orig_filename,
+                created_at,
+                attestation,
+            )) => {
                 let expired = expires_at.is_some_and(|exp| exp <= now);
                 Ok(EvidenceReference {
                     reference_id: reference_id.to_string(),
@@ -376,6 +393,7 @@ fn resolve_evidence_reference(
                     collected_at: Some(created_at),
                     expires_at,
                     submitted_by: Some(submitted_by),
+                    attestation: Some(attestation),
                     content_hash: Some(hash),
                     expired,
                 })
@@ -419,6 +437,7 @@ fn resolve_evidence_reference(
                 collected_at: Some(collected_at),
                 expires_at: None,
                 submitted_by: None,
+                attestation: None,
                 content_hash: Some(hash),
                 expired: false,
             })
@@ -571,6 +590,15 @@ pub fn build_audit_report_data(
         });
     }
 
+    let manual_passing_controls = rows
+        .iter()
+        .filter(|r| {
+            r.finding.status == "pass"
+                && r.evidence_references
+                    .iter()
+                    .any(|e| e.kind == EvidenceReferenceKind::Manual && !e.expired)
+        })
+        .count();
     Ok(AuditReportData {
         metadata: ReportMetadata {
             organization_name: org_name,
@@ -589,6 +617,7 @@ pub fn build_audit_report_data(
         overall_posture_score,
         total_controls,
         passing_controls,
+        manual_passing_controls,
         rows,
         evidence_appendix,
     })
@@ -640,9 +669,11 @@ fn format_evidence_refs_cell(refs: &[EvidenceReference]) -> String {
                     .expires_at
                     .map(|dt| format!(" expires={}", dt.to_rfc3339()))
                     .unwrap_or_default();
+                let by = r.submitted_by.as_deref().unwrap_or("-");
+                let att = r.attestation.as_deref().unwrap_or("");
                 format!(
-                    "{} (manual:{} ref={} status={}{})",
-                    r.reference_id, title, r.source, r.collection_status, exp
+                    "{} (manual:{} ref={} status={}{} attested_by={} attestation=\"{}\")",
+                    r.reference_id, title, r.source, r.collection_status, exp, by, att
                 )
             }
             EvidenceReferenceKind::Unresolved => {
@@ -651,6 +682,29 @@ fn format_evidence_refs_cell(refs: &[EvidenceReference]) -> String {
         })
         .collect::<Vec<_>>()
         .join("; ")
+}
+
+/// How a row's status was reached, so a manual-attestation pass is
+/// never read as a collected-evidence pass.
+fn pass_basis(row: &AuditReportRow) -> &'static str {
+    if row.finding.status != "pass" {
+        return "not_passing";
+    }
+    if row
+        .evidence_references
+        .iter()
+        .any(|e| e.kind == EvidenceReferenceKind::Manual && !e.expired)
+    {
+        "manual_attestation"
+    } else if row
+        .evidence_references
+        .iter()
+        .any(|e| e.kind == EvidenceReferenceKind::Collected)
+    {
+        "collected_evidence"
+    } else {
+        "other"
+    }
 }
 
 pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
@@ -675,6 +729,7 @@ pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
         "citations",
         "evidence_hashes",
         "evidence_refs",
+        "pass_basis",
     ])
     .map_err(|e| format!("CSV header error: {e}"))?;
 
@@ -700,6 +755,7 @@ pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
             neutralize_csv_cell(&format_citations_cell(&row.citations)),
             neutralize_csv_cell(&format_evidence_hashes_cell(&row.evidence_references)),
             neutralize_csv_cell(&format_evidence_refs_cell(&row.evidence_references)),
+            neutralize_csv_cell(pass_basis(row)),
         ])
         .map_err(|e| format!("CSV row write error: {e}"))?;
     }
@@ -754,11 +810,33 @@ pub fn generate_export(
             .map(|r| &r.finding)
             .collect();
         let count = findings.len() as i64;
+        let manual_passes: Vec<Value> = report
+            .rows
+            .iter()
+            .filter(|r| pass_basis(r) == "manual_attestation")
+            .map(|r| {
+                let ev = r
+                    .evidence_references
+                    .iter()
+                    .find(|e| e.kind == EvidenceReferenceKind::Manual);
+                json!({
+                    "control_id": r.finding.control_id,
+                    "framework": r.finding.framework,
+                    "pass_basis": "manual_attestation",
+                    "evidence_title": ev.and_then(|e| e.title.clone()),
+                    "attested_by": ev.and_then(|e| e.submitted_by.clone()),
+                    "attestation": ev.and_then(|e| e.attestation.clone()),
+                    "expires_at": ev.and_then(|e| e.expires_at).map(|d| d.to_rfc3339()),
+                })
+            })
+            .collect();
         let payload = json!({
             "exported_at": now,
             "org_id": scope.org_id,
             "entity_id": scope.entity_id,
             "count": count,
+            "manual_passing_controls": report.manual_passing_controls,
+            "manual_evidence_passes": manual_passes,
             "findings": findings,
         });
         let json_str = serde_json::to_string_pretty(&payload)

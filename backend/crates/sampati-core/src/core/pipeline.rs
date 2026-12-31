@@ -576,7 +576,7 @@ fn load_manual_evidence(
 ) -> Result<Vec<ManualEvidenceRow>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at, common_control_id
+            "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at, common_control_id, attestation
              FROM manual_evidence_uploads
              WHERE org_id = ?1 AND entity_id = ?2
              ORDER BY created_at DESC",
@@ -600,6 +600,7 @@ fn load_manual_evidence(
                 size_bytes: r.get(12)?,
                 created_at: parse_dt(&r.get::<_, String>(13)?),
                 common_control_id: r.get(14)?,
+                attestation: r.get(15)?,
             })
         })
         .map_err(|e| format!("Failed mapping manual evidence: {e}"))?

@@ -320,13 +320,13 @@ fn paths_evidence_findings_ai() -> Value {
                 "responses": { "200": { "description": "Manual evidence", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ManualEvidence" } } } } } }
             },
             "post": {
-                "summary": "Create manual attestation record (editor)",
+                "summary": "Create manual attestation record (editor). Attestation and a future expiry (max one year, or the control review interval) are required; the control must exist in the stated framework and accept manual evidence",
                 "responses": { "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManualEvidence" } } } } }
             }
         },
         "/v1/evidence/manual/upload": {
             "post": {
-                "summary": "Upload manual evidence file with SHA-256 verification (editor)",
+                "summary": "Upload manual evidence file with SHA-256 verification (editor). Form fields attestation and expires_at are required, as for the JSON create",
                 "responses": { "201": { "description": "Uploaded", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManualEvidence" } } } } }
             }
         },
@@ -569,7 +569,7 @@ fn schemas_identity_and_posture() -> Value {
 
         "Overview": {
             "type": "object",
-            "required": ["organization_name", "entity_name", "edition", "overall_posture_score", "total_controls", "total_findings", "status_counts", "severity_counts", "plugin_counts", "frameworks", "common_control_posture", "recent_audit_events"],
+            "required": ["organization_name", "entity_name", "edition", "overall_posture_score", "total_controls", "total_findings", "status_counts", "severity_counts", "plugin_counts", "frameworks", "common_control_posture", "recent_audit_events", "next_actions"],
             "properties": {
                 "organization_name": { "type": "string" },
                 "entity_name": { "type": "string" },
@@ -582,7 +582,20 @@ fn schemas_identity_and_posture() -> Value {
                 "plugin_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
                 "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkSummary" } },
                 "common_control_posture": { "$ref": "#/components/schemas/CommonControlOverview" },
-                "recent_audit_events": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } }
+                "recent_audit_events": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } },
+                "next_actions": { "type": "array", "items": { "$ref": "#/components/schemas/NextAction" } }
+            }
+        },
+        "NextAction": {
+            "type": "object",
+            "required": ["kind", "title", "detail", "control_id", "expires_at", "days_until_expiry"],
+            "properties": {
+                "kind": { "type": "string" },
+                "title": { "type": "string" },
+                "detail": { "type": "string" },
+                "control_id": { "type": "string" },
+                "expires_at": { "type": ["string", "null"] },
+                "days_until_expiry": { "type": ["integer", "null"] }
             }
         }
     })
@@ -836,7 +849,7 @@ fn schemas_plugins_and_findings() -> Value {
         },
         "ManualEvidence": {
             "type": "object",
-            "required": ["id", "control_id", "common_control_id", "title", "document_ref", "file_type", "summary", "content_hash", "submitted_by", "created_at"],
+            "required": ["id", "control_id", "common_control_id", "title", "document_ref", "file_type", "summary", "attestation", "content_hash", "submitted_by", "created_at"],
             "properties": {
                 "id": { "type": "string" },
                 "control_id": { "type": "string" },
@@ -845,6 +858,7 @@ fn schemas_plugins_and_findings() -> Value {
                 "document_ref": { "type": "string" },
                 "file_type": { "type": "string" },
                 "summary": { "type": "string" },
+                "attestation": { "type": "string" },
                 "content_hash": { "type": "string" },
                 "submitted_by": { "type": "string" },
                 "expires_at": { "type": ["string", "null"] },

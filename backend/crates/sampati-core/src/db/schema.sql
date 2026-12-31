@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS manual_evidence_uploads (
     document_ref TEXT NOT NULL,
     file_type TEXT NOT NULL DEFAULT 'pdf',
     summary TEXT NOT NULL DEFAULT '',
+    attestation TEXT NOT NULL DEFAULT '',
     content_hash TEXT NOT NULL,
     submitted_by TEXT NOT NULL,
     expires_at TEXT,
