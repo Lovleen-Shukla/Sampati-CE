@@ -466,6 +466,153 @@ pub struct RuleSpec {
     pub params: MapValue,
 }
 
+/// Operators the deterministic YAML evaluator implements. A clause using
+/// anything else is a definition error, never a silent pass or fail.
+pub const KNOWN_RULE_OPS: [&str; 13] = [
+    "exists",
+    "not_exists",
+    "eq",
+    "neq",
+    "gt",
+    "gte",
+    "lt",
+    "lte",
+    "in",
+    "not_in",
+    "contains",
+    "not_contains",
+    "regex",
+];
+
+/// Check that every field of a rule spec is one the selected engine will
+/// actually honour, so a pack author is never misled by a field the
+/// evaluator silently ignores (#135):
+///
+/// - `quantifier` must be `all` or `any`. For the YAML engine it
+///   quantifies over resources (`all`: one result per resource; `any`:
+///   a single result that passes when any resource passes). A manual
+///   control is a single attested upload, so `any` has nothing to
+///   quantify and is rejected. A subprocess plugin receives the whole
+///   rule in its check context and must honour the quantifier itself.
+/// - `check_function` and `params` belong to the subprocess engine,
+///   which receives them in its check context. On YAML or manual rules
+///   they would be ignored, so they are rejected; a subprocess rule
+///   without a `check_function` is rejected too.
+/// - Clauses (`all_of`/`any_of`/`none_of`) on a manual rule would be
+///   ignored, so they are rejected. On a subprocess rule they are part
+///   of the spec handed to the plugin.
+/// - YAML clauses must name a field, use a known operator, and carry a
+///   comparison value of the right shape; an empty YAML rule can never
+///   pass and is rejected.
+pub fn validate_rule_spec(rule: &RuleSpec) -> Result<(), String> {
+    if !matches!(rule.quantifier.as_str(), "all" | "any") {
+        return Err(format!(
+            "Control rule quantifier '{}' is not supported; use 'all' or 'any'",
+            rule.quantifier
+        ));
+    }
+    let has_clauses =
+        !(rule.all_of.is_empty() && rule.any_of.is_empty() && rule.none_of.is_empty());
+    match rule.engine {
+        RuleEngine::Yaml => {
+            if rule.check_function.is_some() {
+                return Err(
+                    "Control rule sets check_function on a yaml rule, where it would be ignored; use engine 'subprocess' for check functions"
+                        .to_string(),
+                );
+            }
+            if !rule.params.is_empty() {
+                return Err(
+                    "Control rule sets params on a yaml rule, where they would be ignored; params are passed to subprocess check functions only"
+                        .to_string(),
+                );
+            }
+            if !has_clauses {
+                return Err(
+                    "Control rule has no clauses, so it cannot pass; fix the control definition"
+                        .to_string(),
+                );
+            }
+        }
+        RuleEngine::Manual => {
+            if rule.quantifier == "any" {
+                return Err(
+                    "Control rule sets quantifier 'any' on a manual rule; a manual control is a single attested upload, so there is nothing to quantify"
+                        .to_string(),
+                );
+            }
+            if has_clauses {
+                return Err(
+                    "Control rule sets clauses on a manual rule, where they would be ignored; use engine 'yaml' for clause checks"
+                        .to_string(),
+                );
+            }
+            if rule.check_function.is_some() || !rule.params.is_empty() {
+                return Err(
+                    "Control rule sets check_function/params on a manual rule, where they would be ignored"
+                        .to_string(),
+                );
+            }
+        }
+        RuleEngine::Subprocess => {
+            if rule
+                .check_function
+                .as_deref()
+                .is_none_or(|f| f.trim().is_empty())
+            {
+                return Err(
+                    "Control rule uses engine 'subprocess' without a check_function naming the plugin check to run"
+                        .to_string(),
+                );
+            }
+        }
+    }
+    if rule.engine == RuleEngine::Yaml {
+        for clause in rule
+            .all_of
+            .iter()
+            .chain(rule.any_of.iter())
+            .chain(rule.none_of.iter())
+        {
+            if clause.field.trim().is_empty() {
+                return Err("Control rule has a clause with no field".to_string());
+            }
+            if !KNOWN_RULE_OPS.contains(&clause.op.as_str()) {
+                return Err(format!(
+                    "Control rule uses unknown operator '{}' on field '{}'",
+                    clause.op, clause.field
+                ));
+            }
+            if !matches!(clause.op.as_str(), "exists" | "not_exists") && clause.value.is_none() {
+                return Err(format!(
+                    "Control rule clause on field '{}' (op '{}') has no comparison value",
+                    clause.field, clause.op
+                ));
+            }
+            if matches!(clause.op.as_str(), "in" | "not_in")
+                && !clause.value.as_ref().is_some_and(Value::is_array)
+            {
+                return Err(format!(
+                    "Control rule clause on field '{}' (op '{}') needs a list value",
+                    clause.field, clause.op
+                ));
+            }
+            if clause.op == "regex" {
+                match clause.value.as_ref().and_then(Value::as_str) {
+                    Some(pattern) if Regex::new(pattern).is_ok() => {}
+                    _ => {
+                        return Err(format!(
+                            "Control rule clause on field '{}' has an invalid regex",
+                            clause.field
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ManualEvidenceSpec {
     #[serde(default = "default_accepted_types")]
@@ -877,7 +1024,17 @@ pub fn validate_manifest(val: &Value) -> Result<PluginManifest, String> {
 
 pub fn validate_control(val: &Value) -> Result<ControlDefinition, String> {
     validate_schema(CONTROL_SCHEMA_JSON, val)?;
-    serde_json::from_value(val.clone()).map_err(|e| format!("Invalid control: {e}"))
+    let control: ControlDefinition =
+        serde_json::from_value(val.clone()).map_err(|e| format!("Invalid control: {e}"))?;
+    if control.schema_version != V1_SCHEMA_VERSION {
+        return Err(format!(
+            "Control '{}' declares schema_version '{}', but this build only understands '{}'",
+            control.control_id, control.schema_version, V1_SCHEMA_VERSION
+        ));
+    }
+    validate_rule_spec(&control.rule)
+        .map_err(|e| format!("Control '{}': {e}", control.control_id))?;
+    Ok(control)
 }
 
 pub fn validate_evidence(val: &Value) -> Result<EvidenceRecord, String> {
@@ -887,10 +1044,20 @@ pub fn validate_evidence(val: &Value) -> Result<EvidenceRecord, String> {
 
 pub fn validate_common_control(val: &Value) -> Result<CommonControlDefinition, String> {
     validate_schema(COMMON_CONTROL_SCHEMA_JSON, val)?;
-    serde_json::from_value(val.clone()).map_err(|e| format!("Invalid common control: {e}"))
+    let def: CommonControlDefinition =
+        serde_json::from_value(val.clone()).map_err(|e| format!("Invalid common control: {e}"))?;
+    validate_rule_spec(&def.test).map_err(|e| format!("Common control '{}': {e}", def.id))?;
+    Ok(def)
 }
 
 pub fn validate_control_mapping(val: &Value) -> Result<ControlMappingDefinition, String> {
     validate_schema(CONTROL_MAPPING_SCHEMA_JSON, val)?;
-    serde_json::from_value(val.clone()).map_err(|e| format!("Invalid control mapping: {e}"))
+    let def: ControlMappingDefinition =
+        serde_json::from_value(val.clone()).map_err(|e| format!("Invalid control mapping: {e}"))?;
+    if let Some(delta) = &def.delta
+        && let Some(test) = &delta.test
+    {
+        validate_rule_spec(test).map_err(|e| format!("Mapping for '{}': {e}", def.control_id))?;
+    }
+    Ok(def)
 }

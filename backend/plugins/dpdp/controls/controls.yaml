@@ -12,7 +12,7 @@ controls:
     Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated otherwise. Attested/manual
     evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: scope
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -114,7 +114,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: notice-and-consent
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - privacy_notice
@@ -184,7 +184,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: notice-and-consent
-  severity: medium
+  severity: low
   owner_role_hint: admin
   requires:
   - privacy_notice
@@ -196,6 +196,12 @@ controls:
     - field: notice_language_option_available
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Act 2023
     clause: Section 5(3)
@@ -487,7 +493,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: legitimate-use
-  severity: medium
+  severity: low
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -653,7 +659,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: data-governance
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -758,7 +764,7 @@ controls:
     need s.10 notification. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: security
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - security_config
@@ -976,6 +982,12 @@ controls:
     - field: breach_board_intimation_procedure_defined
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Act 2023
     clause: Section 8(6)
@@ -1163,7 +1175,7 @@ controls:
     need s.10 notification. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: accountability
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - privacy_notice
@@ -1268,7 +1280,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: children
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -1300,7 +1312,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: children
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - security_config
@@ -1366,7 +1378,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: children
-  severity: medium
+  severity: low
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -1654,6 +1666,12 @@ controls:
     - field: nomination_feature_available
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Act 2023
     clause: Section 14
@@ -1683,6 +1701,12 @@ controls:
     - field: rights_means_published
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Rules 2025
     clause: Rule 14
@@ -1736,7 +1760,7 @@ controls:
     Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: scope
-  severity: medium
+  severity: low
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -1770,7 +1794,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: accountability
-  severity: medium
+  severity: low
   owner_role_hint: admin
   requires:
   - audit_report
@@ -1804,7 +1828,7 @@ controls:
     need s.10 notification. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: scope
-  severity: high
+  severity: medium
   owner_role_hint: dpo
   requires:
   - audit_report
@@ -1987,6 +2011,12 @@ controls:
     - field: consent_manager_platform_compliant
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Act 2023
     clause: Section 6(9); Rule 4
@@ -2054,6 +2084,12 @@ controls:
     - field: consent_artefact_log_complete
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Rules 2025
     clause: Rule 4
@@ -2073,7 +2109,7 @@ controls:
     fiduciary duty. Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated
     otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: scope
-  severity: medium
+  severity: low
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -2085,6 +2121,12 @@ controls:
     - field: commencement_calendar_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Rules 2025
     clause: Rule 1; commencement notifications
@@ -2117,6 +2159,12 @@ controls:
     - field: principal_duties_published
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Act 2023
     clause: Section 15
@@ -2174,7 +2222,7 @@ controls:
     need s.10 notification. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: accountability
-  severity: medium
+  severity: low
   owner_role_hint: admin
   requires:
   - grievance_register
@@ -2261,6 +2309,12 @@ controls:
     - field: third_schedule_class_assessed
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Rules 2025
     clause: Rule 8; Third Schedule
@@ -2282,7 +2336,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: children
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - consent_record
@@ -2294,6 +2348,12 @@ controls:
     - field: child_guardian_verification_enabled
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Rules 2025
     clause: Rule 10
@@ -2400,6 +2460,12 @@ controls:
     - field: sdf_algorithm_due_diligence_done
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Rules 2025
     clause: Rule 13
@@ -2433,6 +2499,12 @@ controls:
     - field: rights_identifiers_published
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Rules 2025
     clause: Rule 14
@@ -2499,6 +2571,12 @@ controls:
     - field: breach_report_template_complete
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: DPDP Rules 2025
     clause: Rule 7
@@ -2519,7 +2597,7 @@ controls:
     need s.10 notification. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: scope
-  severity: medium
+  severity: low
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -2592,7 +2670,7 @@ controls:
     Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated otherwise. Attested/manual
     evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: accountability
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - data_inventory

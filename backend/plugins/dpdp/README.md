@@ -47,3 +47,7 @@
   notified. Record the reviewer name, qualification, date and pack version
   reviewed here when that happens; until then this section stays as the
   honest record.
+
+## Severity and rule-depth counts
+
+78 controls: 11 critical, 46 high, 11 medium, 10 low. Rule types: 38 manual-evidence, 37 YAML rules with two or more clauses, 3 single-clause YAML rules (measured count/percentage/retention checks). Severity is a Sampati triage default, not a framework value; the rating rationale, companion-clause fields (`coverage_percent`, `unapproved_exception_count`) and evaluator contract are documented in [docs/control-quality.md](../../../docs/control-quality.md).

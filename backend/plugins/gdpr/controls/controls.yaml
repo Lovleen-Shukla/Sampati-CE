@@ -92,6 +92,12 @@ controls:
     - field: purposes_documented_per_activity
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 5(1)(b)
@@ -123,6 +129,12 @@ controls:
     - field: data_minimisation_review_done
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 5(1)(c)
@@ -154,6 +166,12 @@ controls:
     - field: accuracy_correction_process
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 5(1)(d)
@@ -207,7 +225,7 @@ controls:
     README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated otherwise.
     Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: security
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - security_config
@@ -253,6 +271,12 @@ controls:
     - field: accountability_evidence_maintained
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 5(2)
@@ -372,7 +396,7 @@ controls:
     README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated otherwise.
     Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: sensitive-data
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -384,6 +408,12 @@ controls:
     - field: special_category_exception_documented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 9
@@ -487,6 +517,12 @@ controls:
     - field: article13_notice_complete
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 13
@@ -751,6 +787,12 @@ controls:
     - field: marketing_objection_suppression_enabled
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 21
@@ -771,7 +813,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: automated-decisions
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - dpia_register
@@ -816,6 +858,12 @@ controls:
     - field: privacy_controls_reviewed_annually
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 24
@@ -847,6 +895,12 @@ controls:
     - field: privacy_by_default_settings
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 25
@@ -932,7 +986,7 @@ controls:
     README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated otherwise.
     Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: vendor
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - vendor_register
@@ -968,7 +1022,7 @@ controls:
     in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: vendor
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - vendor_register
@@ -1001,7 +1055,7 @@ controls:
     any phased dates in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: records
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -1070,7 +1124,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: security
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - security_config
@@ -1179,7 +1233,7 @@ controls:
     in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: risk-assessment
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - dpia_register
@@ -1260,6 +1314,12 @@ controls:
     - field: dpo_designated_or_not_required_assessed
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 37
@@ -1378,7 +1438,7 @@ controls:
     and any phased dates in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: transfers
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - transfer_register
@@ -1448,7 +1508,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: transfers
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - transfer_register
@@ -1612,7 +1672,7 @@ controls:
     phased dates in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: transfers
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - transfer_register
@@ -1644,7 +1704,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: enforcement
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - compliance_register
@@ -1677,7 +1737,7 @@ controls:
     README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated otherwise.
     Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: enforcement
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - compliance_register
@@ -1707,7 +1767,7 @@ controls:
     and any phased dates in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: enforcement
-  severity: medium
+  severity: low
   owner_role_hint: admin
   requires:
   - compliance_register
@@ -1737,7 +1797,7 @@ controls:
     in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: governance
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -1749,6 +1809,12 @@ controls:
     - field: gdpr_53_material_scope_exclusions_and_household_activity_boundary_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Articles 2-3
@@ -1809,7 +1875,7 @@ controls:
     any phased dates in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: lawful-basis
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -1821,6 +1887,12 @@ controls:
     - field: gdpr_55_further_processing_compatibility_assessment_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 6(4)
@@ -1842,7 +1914,7 @@ controls:
     in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: lawful-basis
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - compliance_register
@@ -1892,6 +1964,12 @@ controls:
     - field: gdpr_57_member_state_law_basis_for_public_task_and_legal_obligation_processing_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 6(2)-(3)
@@ -1963,6 +2041,12 @@ controls:
     - field: gdpr_59_withdrawal_of_consent_as_easy_as_giving_it_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 7(3)
@@ -2022,7 +2106,7 @@ controls:
     in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: sensitive-data
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -2034,6 +2118,12 @@ controls:
     - field: gdpr_61_special_category_exception_and_secrecy_conditions_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 9(2)-(3)
@@ -2105,6 +2195,12 @@ controls:
     - field: gdpr_63_facilitating_exercise_of_data_subject_rights_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 12(2)
@@ -2177,6 +2273,12 @@ controls:
     - field: gdpr_65_automated_decision_information_in_notices_and_access_replies_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Articles 13(2)(f), 14(2)(g), 15(1)(h)
@@ -2237,7 +2339,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: rights
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - dsar_register
@@ -2249,6 +2351,12 @@ controls:
     - field: gdpr_67_informing_other_controllers_of_erasure_of_published_data_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 17(2)
@@ -2270,7 +2378,7 @@ controls:
     in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: rights
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - dsar_register
@@ -2308,7 +2416,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: rights
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - dsar_register
@@ -2320,6 +2428,12 @@ controls:
     - field: gdpr_69_restricted_data_use_and_lifting_of_restriction_notice_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 18(2)-(3)
@@ -2380,7 +2494,7 @@ controls:
     phased dates in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: rights
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - dsar_register
@@ -2392,6 +2506,12 @@ controls:
     - field: gdpr_71_absolute_objection_to_direct_marketing_and_notice_of_objection_right_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 21(2)-(4)
@@ -2452,7 +2572,7 @@ controls:
     README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated otherwise.
     Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: automated-decisions
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - dpia_register
@@ -2464,6 +2584,12 @@ controls:
     - field: gdpr_73_automated_decision_exceptions_safeguards_and_special_category_bar_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 22(2)-(4)
@@ -2537,6 +2663,12 @@ controls:
     - field: gdpr_75_data_protection_by_default_amount_extent_storage_and_accessibility_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 25(2)
@@ -2609,6 +2741,12 @@ controls:
     - field: gdpr_77_representative_exceptions_mandate_and_addressability_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 27(2), (4)-(5)
@@ -2680,6 +2818,12 @@ controls:
     - field: gdpr_79_processor_contract_instructions_confidentiality_security_sub_processors_rights_ass_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 28(3)(a)-(e)
@@ -2701,7 +2845,7 @@ controls:
     and any phased dates in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: vendor
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - vendor_register
@@ -2751,6 +2895,12 @@ controls:
     - field: gdpr_81_sub_processor_flow_down_and_processor_liability_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 28(4)
@@ -2823,6 +2973,12 @@ controls:
     - field: gdpr_83_processor_acting_outside_instructions_treated_as_controller_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 28(9)-(10)
@@ -2883,7 +3039,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: records
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - data_inventory
@@ -2895,6 +3051,12 @@ controls:
     - field: gdpr_85_records_form_availability_and_small_organisation_exception_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 30(3)-(5)
@@ -2966,6 +3128,13 @@ controls:
     - field: gdpr_87_restore_availability_and_regular_security_testing_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 32(1)(c)-(d)
@@ -3037,6 +3206,12 @@ controls:
     - field: gdpr_89_processor_breach_notification_to_controller_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 33(2)
@@ -3110,6 +3285,12 @@ controls:
     - field: gdpr_91_breach_communication_content_exceptions_and_authority_direction_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 34(2)-(4)
@@ -3183,6 +3364,12 @@ controls:
     - field: gdpr_93_dpia_content_codes_and_data_subject_views_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 35(7)-(9)
@@ -3204,7 +3391,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: risk-assessment
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - dpia_register
@@ -3255,6 +3442,12 @@ controls:
     - field: gdpr_95_prior_consultation_information_and_authority_response_handling_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 36(2)-(3)
@@ -3327,6 +3520,12 @@ controls:
     - field: gdpr_97_dpo_expertise_published_contact_details_and_authority_communication_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 37(5)-(7)
@@ -3400,6 +3599,12 @@ controls:
     - field: gdpr_99_dpo_tasks_inform_advise_monitor_advise_on_dpia_and_cooperate_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 39(1)
@@ -3471,6 +3676,12 @@ controls:
     - field: gdpr_101_certification_use_validity_and_certification_bodies_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Articles 42-43
@@ -3530,7 +3741,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: transfers
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - transfer_register
@@ -3542,6 +3753,12 @@ controls:
     - field: gdpr_103_adequacy_decision_scope_periodic_review_and_repeal_monitoring_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 45(3)-(5)
@@ -3615,6 +3832,12 @@ controls:
     - field: gdpr_105_compelling_legitimate_interests_transfer_assessment_and_documentation_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 49(1) second subparagraph, (6)
@@ -3636,7 +3859,7 @@ controls:
     and any phased dates in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: enforcement
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - compliance_register
@@ -3675,7 +3898,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: enforcement
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - compliance_register
@@ -3687,6 +3910,12 @@ controls:
     - field: gdpr_107_representation_of_data_subjects_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 80
@@ -3708,7 +3937,7 @@ controls:
     in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: enforcement
-  severity: medium
+  severity: low
   owner_role_hint: admin
   requires:
   - compliance_register
@@ -3759,6 +3988,12 @@ controls:
     - field: gdpr_109_freedom_of_expression_and_information_reconciliation_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 85
@@ -3830,6 +4065,12 @@ controls:
     - field: gdpr_111_national_identification_number_processing_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 87
@@ -3903,6 +4144,12 @@ controls:
     - field: gdpr_113_archiving_research_and_statistics_safeguards_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 89(1)
@@ -3976,6 +4223,12 @@ controls:
     - field: gdpr_115_professional_secrecy_and_supervisory_authority_powers_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 90
@@ -4049,6 +4302,12 @@ controls:
     - field: gdpr_117_relationship_with_eprivacy_directive_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: Regulation (EU) 2016/679 (GDPR)
     clause: Article 95

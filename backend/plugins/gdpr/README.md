@@ -35,3 +35,7 @@ Second pass per pack checked: duplicate IDs/titles, every description has actor 
 - **Assurance:** yaml-boolean = attested, manual upload = evidence submitted pending review; neither is verified assurance (../ASSURANCE_LABELING.md). Evidence synonyms: ../EVIDENCE_REGISTRY.md.
 - **Gaps:** see ../GAPS_AND_NEXT_STEPS.md (this pack) - licensed/restricted text, legal/CA/CS review, applicability enforcement and evidence-plugin field mapping remain.
 <!-- REVIEW-LESSONS:END -->
+
+## Severity and rule-depth counts
+
+118 controls: 8 critical, 82 high, 25 medium, 3 low. Rule types: 58 manual-evidence, 55 YAML rules with two or more clauses, 5 single-clause YAML rules (measured count/percentage/retention checks). Severity is a Sampati triage default, not a framework value; the rating rationale, companion-clause fields (`coverage_percent`, `unapproved_exception_count`) and evaluator contract are documented in [docs/control-quality.md](../../../docs/control-quality.md).

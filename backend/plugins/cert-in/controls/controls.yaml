@@ -104,7 +104,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: incident-reporting
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - incident_register
@@ -134,7 +134,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: incident-reporting
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - incident_register
@@ -167,7 +167,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: incident-reporting
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - incident_register
@@ -198,7 +198,7 @@ controls:
     phased dates in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: incident-reporting
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - incident_register
@@ -300,6 +300,12 @@ controls:
     - field: data_breach_triage_defined
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CERT-In Directions 2022
     clause: Direction (ii); Annexure I
@@ -501,7 +507,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: logging
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - log_config
@@ -529,7 +535,7 @@ controls:
     phased dates in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: logging
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - log_config
@@ -743,7 +749,7 @@ controls:
     Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated otherwise. Attested/manual
     evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: subscriber-records
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - subscriber_register
@@ -801,7 +807,7 @@ controls:
     Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated otherwise. Attested/manual
     evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: virtual-assets
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - kyc_register
@@ -928,7 +934,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: scope
-  severity: critical
+  severity: medium
   owner_role_hint: compliance_officer
   requires:
   - contact_register
@@ -960,7 +966,7 @@ controls:
     in the pack README). Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: incident-reporting
-  severity: critical
+  severity: high
   owner_role_hint: ciso
   requires:
   - incident_register
@@ -1003,6 +1009,12 @@ controls:
     - field: poc_details_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CERT-In Directions 2022
     clause: Direction (iii); Annexure II
@@ -1019,7 +1031,7 @@ controls:
     Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated otherwise. Attested/manual
     evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: subscriber-records
-  severity: high
+  severity: medium
   owner_role_hint: compliance_officer
   requires:
   - subscriber_register
@@ -1097,6 +1109,13 @@ controls:
     - field: ntp_traceability_evidenced
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CERT-In Directions 2022
     clause: Direction (i)
@@ -1116,7 +1135,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: incident-reporting
-  severity: critical
+  severity: high
   owner_role_hint: admin
   requires:
   - incident_register
@@ -1164,6 +1183,12 @@ controls:
     - field: incident_report_format_complete
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CERT-In Directions 2022
     clause: Direction (ii); reporting format
@@ -1183,7 +1208,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: scope
-  severity: medium
+  severity: low
   owner_role_hint: admin
   requires:
   - contact_register
@@ -1230,6 +1255,13 @@ controls:
     - field: log_field_completeness_ok
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CERT-In Directions 2022
     clause: Direction (iv)
@@ -1261,6 +1293,13 @@ controls:
     - field: cloud_log_clauses_present
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CERT-In Directions 2022
     clause: Direction (iv)
@@ -1280,7 +1319,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: subscriber-records
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - subscriber_register
@@ -1349,7 +1388,7 @@ controls:
     Severity/owner/evidence-age are Sampati defaults, not framework values, unless stated otherwise. Attested/manual
     evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: virtual-assets
-  severity: high
+  severity: medium
   owner_role_hint: admin
   requires:
   - kyc_register
@@ -1463,6 +1502,12 @@ controls:
     - field: poc_reachability_test_passed
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CERT-In Directions 2022
     clause: Direction (iii); Annexure II
