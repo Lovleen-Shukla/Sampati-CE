@@ -24,6 +24,8 @@ export default function LoginPage() {
   const [entityName, setEntityName] = useState("");
   const [industry, setIndustry] = useState("");
   const [bootstrapToken, setBootstrapToken] = useState("");
+  const [availableFrameworks, setAvailableFrameworks] = useState<string[]>([]);
+  const [focusFramework, setFocusFramework] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -34,7 +36,10 @@ export default function LoginPage() {
     }
     api
       .authStatus()
-      .then((s) => setBootstrapped(s.bootstrapped))
+      .then((s) => {
+        setBootstrapped(s.bootstrapped);
+        setAvailableFrameworks(s.available_frameworks || []);
+      })
       .catch(() => setBootstrapped(true));
   }, [user, router]);
 
@@ -74,6 +79,7 @@ export default function LoginPage() {
               org_name: orgName,
               entity_name: entityName,
               industry,
+              focus_framework: focusFramework || undefined,
               admin_email: email,
               admin_name: fullName,
               admin_password: password,
@@ -186,6 +192,29 @@ export default function LoginPage() {
                       />
                     </div>
                   </div>
+                  {availableFrameworks.length > 0 && (
+                    <div>
+                      <label htmlFor="focusFramework" className="block text-xs font-semibold text-primary">
+                        {t("auth.focusFramework")}
+                      </label>
+                      <select
+                        id="focusFramework"
+                        value={focusFramework}
+                        onChange={(e) => setFocusFramework(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
+                      >
+                        <option value="">{t("auth.focusFrameworkNone")}</option>
+                        {availableFrameworks.map((fw) => (
+                          <option key={fw} value={fw}>
+                            {fw}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                        {t("auth.focusFrameworkHint")}
+                      </p>
+                    </div>
+                  )}
                   <div>
                     <label htmlFor="fullName" className="block text-xs font-semibold text-primary">
                       {t("auth.fullName")}

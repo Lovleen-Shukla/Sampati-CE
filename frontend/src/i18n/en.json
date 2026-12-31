@@ -165,7 +165,10 @@
     "hidePassword": "Hide password",
     "showPassword": "Show password",
     "pleaseWait": "Please wait...",
-    "footer": "Sampati Community Edition · AGPL-3.0-or-later · Local-First Compliance Engine"
+    "footer": "Sampati Community Edition · AGPL-3.0-or-later · Local-First Compliance Engine",
+    "focusFramework": "Focus framework",
+    "focusFrameworkHint": "Your dashboard headline follows this framework first. Other packs can be enabled any time.",
+    "focusFrameworkNone": "Decide later (all frameworks)"
   },
   "overview": {
     "nextActions": "Next actions",
@@ -190,7 +193,7 @@
     "loadFailed": "Failed to load overview",
     "evaluationFailed": "Evaluation failed",
     "exportFailed": "Failed to export {framework} {format}",
-    "setupChecklist": "First-Run Setup Checklist · Step 2 of 2",
+    "setupChecklist": "First-Run Setup Checklist · Step {current} of {total}",
     "setupInstructions": "Install your Compliance & Platform plugins from the UI — persisted across restarts until manually removed.",
     "openMarketplace": "Open Marketplace",
     "setupStepOne": "Step 1",
@@ -237,7 +240,22 @@
     "localCollectorDone": "Local collector ran: {pass} passing, {unknown} still unknown (unevaluated, not failing).",
     "controlsAffected": "{count} control(s)",
     "stepDone": "Done",
-    "uploadManualEvidence": "Upload manual evidence"
+    "uploadManualEvidence": "Upload manual evidence",
+    "setupStepFour": "Step 4",
+    "chooseFocusFramework": "Choose Focus Framework",
+    "focusFrameworkChosen": "Headline posture follows {framework}; other packs stay available below",
+    "focusFrameworkPick": "Pick the framework your headline posture follows; enable other packs any time",
+    "focusFrameworkLabel": "Focus framework",
+    "focusFrameworkNone": "All frameworks",
+    "enableOtherPacks": "Enable other packs",
+    "connectedPlatforms": "{count} platform(s) connected and configured",
+    "connectPlatformAction": "Connect a platform",
+    "addEvidenceAction": "Add evidence",
+    "notYetEvaluated": "Not yet evaluated",
+    "notYetEvaluatedNote": "Nothing is connected yet, so no control has a verdict. Connect a platform or add evidence to get your first real result — unknown is not failure.",
+    "headlinePosture": "{framework} posture",
+    "severityEmpty": "No failing or partial checks yet. Unknown (unevaluated) controls are not counted here.",
+    "severityHeadingNote": "Failing and partial checks by severity: {count}"
   },
   "trend": {
     "title": "Posture trend",
@@ -862,7 +880,9 @@
     "awaitingControls": "Awaiting Controls",
     "attentionRequired": "Attention Required",
     "pass": "pass",
-    "explanation": "Computed deterministically as share of controls with all checks passing."
+    "explanation": "Computed deterministically as share of controls with all checks passing.",
+    "notYetEvaluated": "Not Yet Evaluated",
+    "notYetEvaluatedExplanation": "No control has a verdict yet. Connect a platform or add evidence, then evaluate — until then this stays neutral, not a failure score."
   },
   "pagination": {
     "label": "Pagination",

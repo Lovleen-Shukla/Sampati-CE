@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS entities (
     slug TEXT NOT NULL,
     industry TEXT NOT NULL DEFAULT 'Technology',
     country TEXT NOT NULL DEFAULT 'IN',
+    focus_framework TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE(org_id, slug)

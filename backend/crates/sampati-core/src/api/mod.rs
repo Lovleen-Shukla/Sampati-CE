@@ -248,6 +248,10 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         .route("/v1/users/{id}", patch(routes::auth_users::update_user))
         // Overview, Frameworks, Controls
         .route("/v1/overview", get(routes::overview::overview))
+        .route(
+            "/v1/overview/focus-framework",
+            put(routes::overview::set_focus_framework),
+        )
         .route("/v1/frameworks", get(routes::overview::list_frameworks))
         .route(
             "/v1/posture/history",

@@ -40,6 +40,9 @@ pub struct BootstrapRequest {
     pub industry: String,
     pub admin_email: String,
     pub admin_name: String,
+    /// Framework chosen during setup to headline the dashboard (#128).
+    #[serde(default)]
+    pub focus_framework: Option<String>,
     pub admin_password: String,
 }
 
@@ -324,8 +327,18 @@ pub async fn auth_status(
     let count: i64 = conn
         .query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))
         .map_err(|e| ApiError::internal(format!("Failed checking auth status: {e}")))?;
+    // Framework names only (bundled pack names are public) so the
+    // first-run setup form can offer a focus-framework picker (#128).
+    let available_frameworks: Vec<String> = conn
+        .prepare("SELECT DISTINCT framework FROM controls ORDER BY framework")
+        .and_then(|mut stmt| {
+            stmt.query_map([], |r| r.get::<_, String>(0))
+                .map(|rows| rows.filter_map(Result::ok).collect())
+        })
+        .unwrap_or_default();
     Ok(Json(json!({
         "bootstrapped": count > 0,
+        "available_frameworks": available_frameworks,
         "edition": state.extensions.edition(),
         "capabilities": state.extensions.capabilities(),
         "workspace": if state.settings.demo_workspace { "demo" } else { "primary" },
@@ -393,9 +406,30 @@ pub async fn bootstrap(
     let password_hash = hash_password_async(req.admin_password.clone())
         .await
         .map_err(ApiError::bad_request)?;
+    let focus_framework = req
+        .focus_framework
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_string);
     let user = {
         let conn = state.db.lock();
-        match bootstrap_admin_in_db_with_hash(
+        if let Some(fw) = &focus_framework {
+            let exists: bool = conn
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM controls WHERE framework = ?1)",
+                    params![fw],
+                    |r| r.get::<_, i64>(0),
+                )
+                .map(|v| v != 0)
+                .unwrap_or(false);
+            if !exists {
+                return Err(ApiError::bad_request(format!(
+                    "Unknown framework '{fw}': choose one of the installed compliance packs"
+                )));
+            }
+        }
+        let created = match bootstrap_admin_in_db_with_hash(
             &conn,
             &req.org_name,
             &req.entity_name,
@@ -409,7 +443,14 @@ pub async fn bootstrap(
                 return Err(ApiError::conflict("Instance is already bootstrapped"));
             }
             Err(e) => return Err(ApiError::bad_request(e)),
+        };
+        if let Some(fw) = &focus_framework {
+            let _ = conn.execute(
+                "UPDATE entities SET focus_framework = ?1 WHERE id = ?2",
+                params![fw, &created.default_entity_id],
+            );
         }
+        created
     };
 
     let (token, _) = create_access_token(

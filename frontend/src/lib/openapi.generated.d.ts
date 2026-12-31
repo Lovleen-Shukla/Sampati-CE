@@ -1941,6 +1941,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/overview/focus-framework": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose or clear the focus framework whose posture headlines the dashboard (admin only) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Framework name, or null to clear */
+                        framework?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Focus framework saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            focus_framework?: string | null;
+                        };
+                    };
+                };
+                /** @description Unknown or unassigned framework */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Admin role required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/plugins/catalog": {
         parameters: {
             query?: never;
@@ -3239,6 +3298,8 @@ export interface components {
             target: string;
         };
         AuthStatus: {
+            /** @description Installed framework names, for the setup focus-framework picker */
+            available_frameworks?: string[];
             bootstrapped: boolean;
             capabilities?: {
                 [key: string]: unknown;
@@ -3607,7 +3668,16 @@ export interface components {
             common_control_posture: components["schemas"]["CommonControlOverview"];
             edition: string;
             entity_name: string;
+            focus_framework: string | null;
             frameworks: components["schemas"]["FrameworkSummary"][];
+            has_evidence: boolean;
+            headline_evaluated_controls: number;
+            headline_framework: string | null;
+            headline_pass_count: number;
+            headline_posture_score: number;
+            /** @enum {string} */
+            headline_state: "not_evaluated" | "evaluated";
+            headline_total_controls: number;
             next_actions: components["schemas"]["NextAction"][];
             organization_name: string;
             overall_posture_score: number;

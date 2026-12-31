@@ -104,6 +104,17 @@ fn paths_overview_and_plugins() -> Value {
                 "responses": { "200": { "description": "Overview", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Overview" } } } } }
             }
         },
+        "/v1/overview/focus-framework": {
+            "put": {
+                "summary": "Choose or clear the focus framework whose posture headlines the dashboard (admin only)",
+                "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "framework": { "type": ["string", "null"], "description": "Framework name, or null to clear" } } } } } },
+                "responses": {
+                    "200": { "description": "Focus framework saved", "content": { "application/json": { "schema": { "type": "object", "properties": { "focus_framework": { "type": ["string", "null"] } } } } } },
+                    "400": { "description": "Unknown or unassigned framework" },
+                    "403": { "description": "Admin role required" }
+                }
+            }
+        },
         "/v1/frameworks": {
             "get": {
                 "summary": "Framework summaries",
@@ -451,7 +462,8 @@ fn schemas_identity_and_posture() -> Value {
                 "edition": { "type": "string" },
                 "capabilities": { "type": "object", "additionalProperties": true },
                 "workspace": { "type": "string", "enum": ["primary", "demo"] },
-                "demo_available": { "type": "boolean" }
+                "demo_available": { "type": "boolean" },
+                "available_frameworks": { "type": "array", "items": { "type": "string" }, "description": "Installed framework names, for the setup focus-framework picker" }
             }
         },
         "User": {
@@ -579,12 +591,20 @@ fn schemas_identity_and_posture() -> Value {
 
         "Overview": {
             "type": "object",
-            "required": ["organization_name", "entity_name", "edition", "overall_posture_score", "total_controls", "total_findings", "status_counts", "severity_counts", "plugin_counts", "frameworks", "common_control_posture", "recent_audit_events", "next_actions"],
+            "required": ["organization_name", "entity_name", "edition", "overall_posture_score", "focus_framework", "headline_framework", "headline_posture_score", "headline_pass_count", "headline_total_controls", "headline_evaluated_controls", "headline_state", "has_evidence", "total_controls", "total_findings", "status_counts", "severity_counts", "plugin_counts", "frameworks", "common_control_posture", "recent_audit_events", "next_actions"],
             "properties": {
                 "organization_name": { "type": "string" },
                 "entity_name": { "type": "string" },
                 "edition": { "type": "string" },
                 "overall_posture_score": { "type": "number" },
+                "focus_framework": { "type": ["string", "null"] },
+                "headline_framework": { "type": ["string", "null"] },
+                "headline_posture_score": { "type": "number" },
+                "headline_pass_count": { "type": "integer" },
+                "headline_total_controls": { "type": "integer" },
+                "headline_evaluated_controls": { "type": "integer" },
+                "headline_state": { "type": "string", "enum": ["not_evaluated", "evaluated"] },
+                "has_evidence": { "type": "boolean" },
                 "total_controls": { "type": "integer" },
                 "total_findings": { "type": "integer" },
                 "status_counts": { "type": "object", "additionalProperties": { "type": "integer" } },

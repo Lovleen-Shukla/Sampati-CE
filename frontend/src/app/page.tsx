@@ -31,6 +31,7 @@ import {
   type CommonControlPosture,
 } from "@/lib/common-controls";
 import { useAuth } from "@/lib/auth-context";
+import { isUnevaluated, primaryAction, setupProgress } from "@/lib/posture-state";
 import type { FirstEvidenceChecklist, Overview } from "@/lib/openapi.types";
 
 export default function OverviewPage() {
@@ -159,10 +160,44 @@ export default function OverviewPage() {
   // The demo workspace has no platform plugin on purpose; the setup checklist does not apply.
   const hasCompliance =
     data !== null && (data.total_controls > 0 || (data.plugin_counts.installed_compliance || 0) > 0);
-  const hasPlatform =
-    data !== null &&
-    ((data.plugin_counts.total || 0) > 0 || (data.plugin_counts.installed_platform || 0) > 0);
-  const needsSetup = !demo && data !== null && (!hasCompliance || !hasPlatform);
+  // Connect step is done only when a platform is actually connected and
+  // configured — merely installed does not count (#128). Older servers
+  // without connected_platform fall back to any healthy/configured instance.
+  const connectedPlatforms = data
+    ? (data.plugin_counts.connected_platform ??
+      (data.plugin_counts.healthy || 0) + (data.plugin_counts.configured || 0))
+    : 0;
+  const platformConnected = data !== null && connectedPlatforms > 0;
+  const focusChosen = Boolean(data?.focus_framework);
+  const progress = setupProgress({
+    focusChosen,
+    hasCompliance,
+    platformConnected,
+  });
+  const needsSetup = !demo && data !== null && !progress.complete;
+  const headlineUnevaluated = data
+    ? data.headline_state
+      ? data.headline_state === "not_evaluated"
+      : isUnevaluated({
+          pass: data.status_counts.pass || 0,
+          fail: data.status_counts.fail || 0,
+          partial: data.status_counts.partial || 0,
+          unknown: data.status_counts.unknown || 0,
+        })
+    : false;
+  const leadAction = primaryAction({
+    platformConnected,
+    hasEvidence: Boolean(data?.has_evidence),
+  });
+
+  const handleFocusChange = async (framework: string) => {
+    try {
+      await api.setFocusFramework(framework || null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("overview.loadFailed"));
+    }
+  };
 
   return (
     <AppShell>
@@ -181,18 +216,35 @@ export default function OverviewPage() {
           </div>
           <p className="mt-1 text-sm text-muted">{t("overview.subtitle")}</p>
         </div>
-        {hasRole("editor") && (
-          <button
-            type="button"
-            disabled={running}
-            aria-busy={running}
-            onClick={handleEvaluate}
-            className="inline-flex items-center gap-2 rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
-          >
-            <RefreshCw className={`h-4 w-4 ${running ? "animate-spin" : ""}`} aria-hidden="true" />
-            {t("overview.runEvaluation")}
-          </button>
-        )}
+        {hasRole("editor") &&
+          (data && leadAction === "connect" && !demo ? (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <Link
+                href="/plugins?tab=platform#marketplace"
+                className="inline-flex items-center gap-2 rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover"
+              >
+                <PlugZap className="h-4 w-4" aria-hidden="true" />
+                {t("overview.connectPlatformAction")}
+              </Link>
+              <Link
+                href="/evidence"
+                className="inline-flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-2.5 text-sm font-semibold text-primary shadow-sm transition hover:bg-surface-muted"
+              >
+                {t("overview.addEvidenceAction")}
+              </Link>
+            </span>
+          ) : (
+            <button
+              type="button"
+              disabled={running}
+              aria-busy={running}
+              onClick={handleEvaluate}
+              className="inline-flex items-center gap-2 rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
+            >
+              <RefreshCw className={`h-4 w-4 ${running ? "animate-spin" : ""}`} aria-hidden="true" />
+              {t("overview.runEvaluation")}
+            </button>
+          ))}
       </div>
 
       {exportNotice && (
@@ -256,7 +308,9 @@ export default function OverviewPage() {
               </div>
               <div>
                 <h2 className="text-sm font-bold tracking-tight text-white">
-                  {t("overview.setupChecklist")}
+                  {t("overview.setupChecklist")
+                    .replace("{current}", () => String(progress.currentStep))
+                    .replace("{total}", () => String(progress.totalSteps))}
                 </h2>
                 <p className="text-xs text-navy-200">
                   {t("overview.setupInstructions")}
@@ -272,16 +326,53 @@ export default function OverviewPage() {
             </Link>
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <SetupStep
-              done={true}
+              done={progress.steps[0]}
               step={t("overview.setupStepOne")}
               title={t("overview.workspaceReady")}
               desc={t("overview.organizationInitialized").replace("{organization}", () => String(data.organization_name))}
             />
             <SetupStep
-              done={hasCompliance}
+              done={progress.steps[1]}
               step={t("overview.setupStepTwo")}
+              title={t("overview.chooseFocusFramework")}
+              desc={
+                focusChosen
+                  ? t("overview.focusFrameworkChosen").replace("{framework}", () => String(data.focus_framework))
+                  : t("overview.focusFrameworkPick")
+              }
+            >
+              {hasRole("admin") && data.frameworks.length > 0 && (
+                <span className="mt-2 flex flex-wrap items-center gap-2">
+                  <label htmlFor="focus-framework" className="sr-only">
+                    {t("overview.focusFrameworkLabel")}
+                  </label>
+                  <select
+                    id="focus-framework"
+                    value={data.focus_framework || ""}
+                    onChange={(e) => handleFocusChange(e.target.value)}
+                    className="min-w-0 flex-1 rounded-lg border border-white/20 bg-navy-950 px-2 py-1.5 text-xs font-semibold text-white"
+                  >
+                    <option value="">{t("overview.focusFrameworkNone")}</option>
+                    {data.frameworks.map((fw) => (
+                      <option key={fw.framework} value={fw.framework}>
+                        {fw.framework}
+                      </option>
+                    ))}
+                  </select>
+                  <Link
+                    href="/plugins?tab=compliance#marketplace"
+                    className="text-[11px] font-semibold text-saffron-300 underline"
+                  >
+                    {t("overview.enableOtherPacks")}
+                  </Link>
+                </span>
+              )}
+            </SetupStep>
+            <SetupStep
+              done={progress.steps[2]}
+              step={t("overview.setupStepThree")}
               title={t("overview.installCompliancePack")}
               desc={
                 hasCompliance
@@ -291,12 +382,12 @@ export default function OverviewPage() {
               href="/plugins?tab=compliance#marketplace"
             />
             <SetupStep
-              done={hasPlatform}
-              step={t("overview.setupStepThree")}
+              done={progress.steps[3]}
+              step={t("overview.setupStepFour")}
               title={t("overview.connectPlatform")}
               desc={
-                hasPlatform
-                  ? t("overview.installedPlatforms").replace("{count}", () => String(data.plugin_counts.installed_platform || data.plugin_counts.total))
+                platformConnected
+                  ? t("overview.connectedPlatforms").replace("{count}", () => String(connectedPlatforms))
                   : t("overview.installAndConnect")
               }
               href="/plugins?tab=platform#marketplace"
@@ -407,12 +498,29 @@ export default function OverviewPage() {
             {ccPosture && ccPosture.total > 0 ? (
               <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
                 <div>
-                  <span className="tabular-nums text-4xl font-extrabold tracking-tight text-primary">
-                    {ccPosture.score.toFixed(0)}%
-                  </span>
-                  <span className="ml-2 text-xs font-semibold text-muted">
-                    {ccPosture.pass} {t("trend.of")} {ccPosture.total} {t("overview.commonControlsPassing")}
-                  </span>
+                  {isUnevaluated(ccPosture) ? (
+                    <>
+                      <span className="text-4xl font-extrabold tracking-tight text-muted">
+                        —
+                      </span>
+                      <span className="ml-2 text-xs font-semibold text-muted">
+                        {t("overview.notYetEvaluated")} · {ccPosture.total}{" "}
+                        {t("overview.controls")}
+                      </span>
+                      <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted">
+                        {t("overview.notYetEvaluatedNote")}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <span className="tabular-nums text-4xl font-extrabold tracking-tight text-primary">
+                        {ccPosture.score.toFixed(0)}%
+                      </span>
+                      <span className="ml-2 text-xs font-semibold text-muted">
+                        {ccPosture.pass} {t("trend.of")} {ccPosture.total} {t("overview.commonControlsPassing")}
+                      </span>
+                    </>
+                  )}
                 </div>
                 <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs font-medium">
                   <div className="flex items-center gap-1.5">
@@ -448,10 +556,18 @@ export default function OverviewPage() {
           <div className="grid gap-5 lg:grid-cols-12">
             <div className="min-w-0 rounded-2xl border border-line bg-card p-6 shadow-card lg:col-span-5">
               <PostureRing
-                score={data.overall_posture_score}
-                label={t("overview.frameworkRowPosture")}
-                passingControls={passingControls}
-                totalControls={data.total_controls}
+                score={data.headline_posture_score ?? data.overall_posture_score}
+                label={
+                  data.headline_framework
+                    ? t("overview.headlinePosture").replace(
+                        "{framework}",
+                        () => String(data.headline_framework)
+                      )
+                    : t("overview.frameworkRowPosture")
+                }
+                passingControls={data.headline_pass_count ?? passingControls}
+                totalControls={data.headline_total_controls ?? data.total_controls}
+                unevaluated={headlineUnevaluated}
               />
             </div>
 
@@ -575,7 +691,21 @@ export default function OverviewPage() {
                             </span>
                           </div>
                           <span className="tabular-nums whitespace-nowrap text-sm font-bold text-primary">
-                            {fw.posture_score.toFixed(1)}% ({fw.pass_count}/{fw.control_count} {t("overview.passingSuffix")}
+                            {isUnevaluated({
+                              pass: fw.pass_count,
+                              fail: fw.fail_count,
+                              partial: fw.partial_count,
+                              unknown: fw.unknown_count,
+                            }) ? (
+                              <span className="font-semibold text-muted">
+                                {t("overview.notYetEvaluated")} ({fw.control_count}{" "}
+                                {t("overview.controls")})
+                              </span>
+                            ) : (
+                              <>
+                                {fw.posture_score.toFixed(1)}% ({fw.pass_count}/{fw.control_count} {t("overview.passingSuffix")}
+                              </>
+                            )}
                           </span>
                         </div>
 
@@ -688,8 +818,15 @@ export default function OverviewPage() {
                 {t("overview.severityHeading")}
               </h2>
               <p className="mt-0.5 text-xs text-muted">
-                {t("overview.severityDistributionPrefix")} {data.total_findings} {t("overview.severityDistributionSuffix")}
+                {t("overview.severityHeadingNote").replace("{count}", () =>
+                  String(totalSeverity)
+                )}
               </p>
+              {totalSeverity === 0 && (
+                <p className="mt-3 rounded-xl bg-surface-muted px-3 py-2 text-xs leading-relaxed text-muted">
+                  {t("overview.severityEmpty")}
+                </p>
+              )}
 
               <div className="mt-4 space-y-3">
                 {(
@@ -779,12 +916,14 @@ function SetupStep({
   title,
   desc,
   href,
+  children,
 }: {
   done: boolean;
   step: string;
   title: string;
   desc: string;
   href?: string;
+  children?: React.ReactNode;
 }) {
   const inner = (
     <div
@@ -802,6 +941,7 @@ function SetupStep({
       </div>
       <div className="mt-1 text-xs font-bold text-white">{title}</div>
       <div className="mt-0.5 text-[11px] text-navy-200">{desc}</div>
+      {children}
     </div>
   );
   return href && !done ? <Link href={href}>{inner}</Link> : inner;

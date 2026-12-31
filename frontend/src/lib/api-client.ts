@@ -230,6 +230,7 @@ export const api = {
       industry: string;
       admin_email: string;
       admin_name: string;
+      focus_framework?: string;
       admin_password: string;
     },
     bootstrapToken?: string
@@ -292,6 +293,11 @@ export const api = {
     id: string,
     body: { role?: Role; is_active?: boolean; full_name?: string; new_password?: string }
   ) => request<User>(`/v1/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  setFocusFramework: (framework: string | null) =>
+    request<{ focus_framework: string | null }>("/v1/overview/focus-framework", {
+      method: "PUT",
+      body: JSON.stringify({ framework }),
+    }),
   overview: () => request<Overview>("/v1/overview"),
   listFrameworks: () => request<FrameworkSummary[]>("/v1/frameworks"),
   postureHistory: (range: { from: string; to: string }) =>

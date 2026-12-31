@@ -62,6 +62,7 @@ export interface AuthStatus {
   capabilities?: Record<string, unknown>;
   workspace?: "primary" | "demo";
   demo_available?: boolean;
+  available_frameworks?: string[];
 }
 
 export interface DemoSeedSummary {
@@ -170,6 +171,14 @@ export interface Overview {
   entity_name: string;
   edition: string;
   overall_posture_score: number;
+  focus_framework?: string | null;
+  headline_framework?: string | null;
+  headline_posture_score?: number;
+  headline_pass_count?: number;
+  headline_total_controls?: number;
+  headline_evaluated_controls?: number;
+  headline_state?: "not_evaluated" | "evaluated";
+  has_evidence?: boolean;
   total_controls: number;
   total_findings: number;
   status_counts: Record<string, number>;

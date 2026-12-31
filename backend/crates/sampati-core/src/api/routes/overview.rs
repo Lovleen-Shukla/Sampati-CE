@@ -9,10 +9,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::api::AppState;
-use crate::api::auth::authenticate;
+use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
 use crate::api::pagination::{MAX_LIMIT, clean, like_pattern, page_headers, resolve_page};
 use crate::api::routes::common_controls::{CommonControlOverview, overview_summary};
+use crate::core::audit::append_audit_event;
 use crate::core::first_evidence::{
     ControlEvidenceGuidance, guidance_map, load_control_definitions, tenant_evidence_state,
 };
@@ -20,6 +21,7 @@ use crate::core::posture::{
     FrameworkSummary, PostureHistory, compute_frameworks_summary_filtered, load_posture_history,
     posture_score,
 };
+use crate::core::security::Role;
 use crate::db::{AuditEventRow, ControlRow, parse_dt};
 
 #[derive(Debug, Clone, Serialize)]
@@ -37,6 +39,23 @@ pub struct OverviewOut {
     pub entity_name: String,
     pub edition: String,
     pub overall_posture_score: f64,
+    /// Framework chosen during setup to headline the dashboard (#128);
+    /// null when none was chosen yet.
+    pub focus_framework: Option<String>,
+    /// Framework the headline posture is computed over: the focus
+    /// framework when set and present, otherwise null (all frameworks).
+    pub headline_framework: Option<String>,
+    pub headline_posture_score: f64,
+    pub headline_pass_count: usize,
+    pub headline_total_controls: usize,
+    /// Controls with a real verdict (pass/fail/partial). Zero means
+    /// nothing has been evaluated yet — a neutral state, not failure.
+    pub headline_evaluated_controls: usize,
+    /// "not_evaluated" until at least one headline control has a real
+    /// verdict, then "evaluated".
+    pub headline_state: String,
+    /// Any collected or manual evidence exists for this workspace.
+    pub has_evidence: bool,
     pub total_controls: usize,
     pub total_findings: usize,
     pub status_counts: BTreeMap<String, usize>,
@@ -328,8 +347,13 @@ pub async fn overview(
         .collect();
     let total_findings = f_rows.len();
     for (st, sev) in f_rows {
+        // Severity counts are honest (#128): only real fail/partial
+        // findings count. Unknown (unevaluated) and pass findings must
+        // not inflate critical/high numbers on a fresh dashboard.
+        if st == "fail" || st == "partial" {
+            *severity_counts.entry(sev).or_insert(0) += 1;
+        }
         *status_counts.entry(st).or_insert(0) += 1;
-        *severity_counts.entry(sev).or_insert(0) += 1;
     }
 
     let overall_posture_score = posture_score(total_pass_controls, total_controls);
@@ -343,20 +367,27 @@ pub async fn overview(
         ("installed".to_string(), 0usize),
         ("installed_platform".to_string(), 0usize),
         ("installed_compliance".to_string(), 0usize),
+        // Enabled instances that are configured and not in error: a
+        // platform actually connected, not merely installed (#128).
+        ("connected_platform".to_string(), 0usize),
     ]);
     let mut p_stmt = conn
-        .prepare("SELECT status FROM plugin_instances WHERE org_id = ?1 AND entity_id = ?2")
+        .prepare(
+            "SELECT status, enabled FROM plugin_instances WHERE org_id = ?1 AND entity_id = ?2",
+        )
         .map_err(|e| ApiError::internal(format!("Failed querying plugin counts: {e}")))?;
-    let p_rows: Vec<String> = p_stmt
-        .query_map(params![&user.org_id, &user.entity_id], |r| r.get(0))
+    let p_rows: Vec<(String, i64)> = p_stmt
+        .query_map(params![&user.org_id, &user.entity_id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
         .map_err(|e| ApiError::internal(format!("Failed mapping plugin counts: {e}")))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| ApiError::internal(format!("Failed collecting plugin counts: {e}")))?;
     drop(p_stmt);
 
-    // Installed (but not yet connected) plugins count towards first-run setup:
-    // installing from the Marketplace must complete the walkthrough step even
-    // before a plugin instance is configured.
+    // Installed counts are reported for the marketplace/setup copy, but
+    // they do NOT complete the connect step (#128): only a connected,
+    // configured instance (connected_platform above) does.
     let mut i_stmt = conn
         .prepare("SELECT plugin_type, COUNT(*) FROM installed_plugins WHERE enabled = 1 GROUP BY plugin_type")
         .map_err(|e| ApiError::internal(format!("Failed querying installed plugin counts: {e}")))?;
@@ -379,7 +410,10 @@ pub async fn overview(
     }
 
     *plugin_counts.get_mut("total").unwrap() = p_rows.len();
-    for st in p_rows {
+    for (st, enabled) in p_rows {
+        if enabled != 0 && matches!(st.as_str(), "configured" | "healthy" | "partial") {
+            *plugin_counts.get_mut("connected_platform").unwrap() += 1;
+        }
         *plugin_counts.entry(st).or_insert(0) += 1;
     }
 
@@ -410,6 +444,63 @@ pub async fn overview(
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| ApiError::internal(format!("Failed collecting audit events: {e}")))?;
 
+    // Focus framework (#128): headline posture is computed over the
+    // chosen framework when one is set and present; other packs stay
+    // visible below and can be enabled any time.
+    let focus_framework: Option<String> = conn
+        .query_row(
+            "SELECT focus_framework FROM entities WHERE id = ?1",
+            params![&user.entity_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| ApiError::internal(format!("Failed reading focus framework: {e}")))?
+        .flatten()
+        .map(|v: String| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+    let headline = focus_framework
+        .as_ref()
+        .and_then(|fw| frameworks.iter().find(|f| &f.framework == fw));
+    let (
+        headline_framework,
+        headline_posture_score,
+        headline_pass_count,
+        headline_total_controls,
+        headline_evaluated_controls,
+    ) = match headline {
+        Some(fw) => (
+            Some(fw.framework.clone()),
+            fw.posture_score,
+            fw.pass_count,
+            fw.control_count,
+            fw.pass_count + fw.fail_count + fw.partial_count,
+        ),
+        None => (
+            None,
+            overall_posture_score,
+            total_pass_controls,
+            total_controls,
+            frameworks
+                .iter()
+                .map(|f| f.pass_count + f.fail_count + f.partial_count)
+                .sum(),
+        ),
+    };
+    let headline_state = if headline_evaluated_controls == 0 {
+        "not_evaluated".to_string()
+    } else {
+        "evaluated".to_string()
+    };
+    let has_evidence: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM evidence WHERE org_id = ?1 AND entity_id = ?2)
+                    OR EXISTS(SELECT 1 FROM manual_evidence_uploads WHERE org_id = ?1 AND entity_id = ?2)",
+            params![&user.org_id, &user.entity_id],
+            |r| r.get::<_, i64>(0),
+        )
+        .map(|v| v != 0)
+        .unwrap_or(false);
+
     let common_control_posture =
         overview_summary(&conn, &user.scope(), assigned.as_deref()).map_err(ApiError::internal)?;
     let next_actions = manual_expiry_next_actions(&conn, &user.org_id, &user.entity_id)?;
@@ -419,6 +510,14 @@ pub async fn overview(
         entity_name,
         edition: state.extensions.edition().to_string(),
         overall_posture_score,
+        focus_framework,
+        headline_framework,
+        headline_posture_score,
+        headline_pass_count,
+        headline_total_controls,
+        headline_evaluated_controls,
+        headline_state,
+        has_evidence,
         total_controls,
         total_findings,
         status_counts,
@@ -429,6 +528,74 @@ pub async fn overview(
         recent_audit_events,
         next_actions,
     }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FocusFrameworkRequest {
+    /// Framework name to headline, or null/empty to clear the focus.
+    pub framework: Option<String>,
+}
+
+/// PUT /v1/overview/focus-framework — choose (or clear) the framework
+/// whose posture headlines the dashboard (#128). Admin-only workspace
+/// setting; the framework must exist in the synced catalogue and, for
+/// assigned-framework workspaces, be one of the assigned frameworks.
+pub async fn set_focus_framework(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<FocusFrameworkRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Admin)?;
+    let framework = req
+        .framework
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+    let conn = state.db.lock();
+    if let Some(fw) = &framework {
+        let exists: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM controls WHERE framework = ?1)",
+                params![fw],
+                |r| r.get::<_, i64>(0),
+            )
+            .map(|v| v != 0)
+            .map_err(|e| ApiError::internal(format!("Failed checking framework: {e}")))?;
+        if !exists {
+            return Err(ApiError::bad_request(format!(
+                "Unknown framework '{fw}': choose one of the installed compliance packs"
+            )));
+        }
+        if let Some(allowed) = state
+            .extensions
+            .entity_framework_filter(&conn, &user.entity_id)
+            && !allowed.iter().any(|a| a == fw)
+        {
+            return Err(ApiError::bad_request(format!(
+                "Framework '{fw}' is not assigned to this workspace"
+            )));
+        }
+    }
+    conn.execute(
+        "UPDATE entities SET focus_framework = ?1, updated_at = ?2 WHERE id = ?3 AND org_id = ?4",
+        params![
+            framework.as_deref(),
+            crate::db::now_iso(),
+            &user.entity_id,
+            &user.org_id
+        ],
+    )
+    .map_err(|e| ApiError::internal(format!("Failed saving focus framework: {e}")))?;
+    let _ = append_audit_event(
+        &conn,
+        &user.org_id,
+        Some(&user.entity_id),
+        &user.email,
+        "overview.focus_framework",
+        framework.as_deref().unwrap_or(""),
+        json!({ "framework": framework }),
+    );
+    Ok(Json(json!({ "focus_framework": framework })))
 }
 
 pub async fn list_frameworks(
