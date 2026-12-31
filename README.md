@@ -39,14 +39,14 @@ Controls are mapped to official sources. Sampati helps you organise controls, ev
 
 Taken from a fresh install with dummy data (no platform plugins connected yet, so every control is still `unknown`).
 
-![Compliance Overview dashboard](docs/images/dashboard-overview.png)
-*Compliance Overview: overall posture, control counts by status, per-framework progress and the findings severity breakdown.*
+![Sampati Compliance Overview dashboard with the Monolith mark in the ink sidebar](docs/images/dashboard-overview.png)
+*Compliance Overview — Monolith mark in the ink sidebar, overall posture, control counts by status, per-framework progress and the findings severity breakdown.*
 
-![Plugins page listing the installed compliance packs](docs/images/compliance-plugins.png)
-*Plugins: the eight bundled compliance packs in the installed catalog, plus where platform connections are installed and configured.*
+![Sampati Plugins page listing the installed compliance packs](docs/images/compliance-plugins.png)
+*Plugins — the eight bundled compliance packs in the installed catalog, plus where platform connections are installed and configured.*
 
-![Findings table](docs/images/findings.png)
-*Findings: every evaluated control with its status, severity, owner and last-seen time, filterable by status, severity and framework.*
+![Sampati Findings table with status and severity badges](docs/images/findings.png)
+*Findings — every evaluated control with its status, severity, owner and last-seen time, filterable by status, severity and framework.*
 
 > **Modularity principle:** *Plugins do the work. The core engine and dashboard never hard-code a platform (AWS, GitHub, Zoho…) or a law (DPDP, ISO 27001, SOC 2…).*
 

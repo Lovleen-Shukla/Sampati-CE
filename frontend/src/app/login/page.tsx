@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Database, Eye, EyeOff, KeyRound, Lock, ShieldCheck } from "lucide-react";
+import { Database, Eye, EyeOff, KeyRound, Lock } from "lucide-react";
 import { ExploreDemoButton } from "@/components/DemoBanner";
+import { BrandMark } from "@/components/BrandMark";
 import { ThemeSelect } from "@/components/ThemeSelect";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
@@ -70,9 +71,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-card shadow-2xl">
         <div className="relative overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-navy-700 px-8 py-6 text-white">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-saffron-300 to-saffron-500 text-navy-950 shadow-glow ring-1 ring-saffron-200/40">
-              <ShieldCheck className="h-6 w-6" aria-hidden="true" />
-            </div>
+            <BrandMark className="h-11 w-11 shrink-0 shadow-glow" />
             <div>
               <h1 className="text-xl font-extrabold leading-none tracking-tight">
                 {t("brand.name")}
@@ -85,12 +84,12 @@ export default function LoginPage() {
 
           <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px] text-navy-100">
             <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5">
-              <Database className="h-3 w-3 text-emerald-300" aria-hidden="true" />
+              <Database className="h-3 w-3 text-saffron-300" aria-hidden="true" />
               {t("auth.embeddedStorage")}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5">
               <Lock className="h-3 w-3 text-saffron-300" aria-hidden="true" />
-              AES-256-GCM · Argon2id
+              {t("auth.encryptedAtRest")}
             </span>
           </div>
         </div>
