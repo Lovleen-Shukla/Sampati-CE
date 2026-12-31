@@ -1100,14 +1100,16 @@ fn test_pdf_generation_structure_multipage_wrapping_and_evidence() {
 }
 
 #[test]
-fn test_pdf_unicode_normalization_and_visible_notice() {
+fn test_pdf_unicode_indic_scripts_render_without_question_marks() {
+    // Hindi and the rupee sign are preserved exactly; only punctuation is
+    // transliterated, and nothing is marked with '?'.
     let (norm, count) = normalize_pdf_text("₹500 — “सुरक्षा” → ok…");
-    assert!(count > 0);
-    assert!(norm.contains("INR 500"));
+    assert_eq!(count, 0);
+    assert!(norm.contains("₹500"));
+    assert!(norm.contains("सुरक्षा"));
     assert!(norm.contains("- \""));
     assert!(norm.contains("-> ok..."));
-    // Unsupported Devanagari characters are visibly marked with '?' rather than silently dropped
-    assert!(norm.contains("??????"));
+    assert!(!norm.contains('?'));
 
     let db = Database::open_in_memory().unwrap();
     let conn = db.lock();
@@ -1134,12 +1136,18 @@ fn test_pdf_unicode_normalization_and_visible_notice() {
         generate_export(&conn, &scope_o1, "priya@acme.in", "csv", Some("DPDP"), None).unwrap();
     assert!(csv_exp.content.contains("“Verified” → ok"));
 
-    // PDF normalizes unsupported glyphs and renders a visible normalization notice
+    // PDF renders the Hindi organisation name with an embedded subsetted
+    // Devanagari font: no '?' substitution and no normalization notice.
     let rendered = render_pdf_report(&report, "report-unicode-1").unwrap();
-    assert!(rendered.normalized_char_count > 0);
+    assert_eq!(rendered.normalized_char_count, 0);
+    let raw_pdf = String::from_utf8_lossy(&rendered.bytes);
+    assert!(raw_pdf.contains("NotoSansDevanagari"));
+    assert!(raw_pdf.contains("/Identity-H"));
+    assert!(raw_pdf.contains("/ToUnicode"));
     let stream_text = extract_pdf_stream_text(&rendered.bytes);
-    assert!(stream_text.contains("Text Normalization Notice:"));
-    assert!(stream_text.contains("INR 100"));
+    assert!(!stream_text.contains("Text Normalization Notice:"));
+    assert!(!stream_text.contains("????"));
+    assert!(!stream_text.contains("INR 100"));
 }
 
 #[test]
