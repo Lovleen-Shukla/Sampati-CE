@@ -186,3 +186,84 @@ async fn plugin_archive_over_limit_returns_413() {
         .unwrap();
     assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
 }
+
+fn bootstrap_app(env: &str, token: Option<&str>) -> axum::Router {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut settings = Settings::for_test(tmp.path());
+    settings.env = env.to_string();
+    settings.bootstrap_token = token.map(str::to_string);
+    std::mem::forget(tmp);
+    let state = AppState::initialize(settings, None).unwrap();
+    build_router(state)
+}
+
+async fn try_bootstrap(app: &axum::Router, token: Option<&str>) -> StatusCode {
+    let mut builder = Request::builder()
+        .method(Method::POST)
+        .uri("/v1/auth/bootstrap")
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(token) = token {
+        builder = builder.header("x-bootstrap-token", token);
+    }
+    app.clone()
+        .oneshot(
+            builder
+                .body(Body::from(
+                    serde_json::json!({
+                        "org_name": "Acme Corp India",
+                        "entity_name": "Acme FinTech Pvt Ltd",
+                        "industry": "FinTech",
+                        "admin_email": "ciso@acme.in",
+                        "admin_name": "Asha Rao",
+                        "admin_password": "StrongAdminPassword123!"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+        .status()
+}
+
+#[tokio::test]
+async fn bootstrap_without_token_is_rejected_when_token_configured() {
+    let app = bootstrap_app("production", Some("owner-only-bootstrap-token"));
+    assert_eq!(
+        try_bootstrap(&app, None).await,
+        StatusCode::UNAUTHORIZED,
+        "first-admin creation without the token must be rejected"
+    );
+    assert_eq!(
+        try_bootstrap(&app, Some("wrong-token")).await,
+        StatusCode::UNAUTHORIZED,
+        "first-admin creation with a wrong token must be rejected"
+    );
+    assert_eq!(
+        try_bootstrap(&app, Some("owner-only-bootstrap-token")).await,
+        StatusCode::CREATED,
+        "the owner with the installer token must complete first-run"
+    );
+}
+
+#[tokio::test]
+async fn bootstrap_is_locked_in_production_without_configured_token() {
+    let app = bootstrap_app("production", None);
+    assert_eq!(
+        try_bootstrap(&app, None).await,
+        StatusCode::UNAUTHORIZED,
+        "production bootstrap must fail closed when no token is configured"
+    );
+    // Pre-setup demo controls are locked the same way.
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/v1/demo/start")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+}
