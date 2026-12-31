@@ -44,11 +44,18 @@ from the same release) is the integrity check available today.
 
 ## Backup
 
-Back up the data directory (database, evidence blobs, config) and keep
-the encryption keys (`SAMPATI_ENCRYPTION_KEYS`) separately — a backup
-without its keys cannot be restored. See
-[backup-restore.md](backup-restore.md) for the manifest format,
-integrity verification and schedule recommendations.
+Use the shipped backup command — it takes a consistent database
+snapshot (including recent WAL transactions), copies evidence blobs,
+and writes a manifest with checksums:
+
+```sh
+sampati-ce backup --out ./backups/sampati-$(date +%F)
+sampati-ce verify-backup --from ./backups/sampati-$(date +%F)
+```
+
+Keep the encryption keys (`SAMPATI_ENCRYPTION_KEYS`) separately — a
+backup without its keys cannot decrypt stored secrets. Restore,
+export and schedule guidance: [backup-restore.md](backup-restore.md).
 
 ## Release workflow file (maintainer: add this file)
 
