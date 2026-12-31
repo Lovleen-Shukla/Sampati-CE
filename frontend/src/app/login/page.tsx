@@ -15,6 +15,7 @@ export default function LoginPage() {
   const [bootstrapped, setBootstrapped] = useState<boolean | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [orgName, setOrgName] = useState("");
@@ -35,9 +36,33 @@ export default function LoginPage() {
       .catch(() => setBootstrapped(true));
   }, [user, router]);
 
+  // Strength is a hint, not a gate: the server enforces the minimum
+  // length, and a long passphrase should not be blocked for lacking a
+  // symbol. The confirmation field is what prevents lockout typos.
+  const passwordScore =
+    (password.length >= 10 ? 1 : 0) +
+    (password.length >= 14 ? 1 : 0) +
+    (/[a-z]/.test(password) && /[A-Z]/.test(password) ? 1 : 0) +
+    (/[0-9]/.test(password) ? 1 : 0) +
+    (/[^A-Za-z0-9]/.test(password) ? 1 : 0);
+  const passwordStrength =
+    password.length === 0
+      ? null
+      : passwordScore <= 1
+        ? t("auth.passwordStrengthWeak")
+        : passwordScore === 2
+          ? t("auth.passwordStrengthFair")
+          : passwordScore <= 4
+            ? t("auth.passwordStrengthGood")
+            : t("auth.passwordStrengthStrong");
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (bootstrapped === false && password !== confirmPassword) {
+      setError(t("auth.passwordMismatch"));
+      return;
+    }
     setSubmitting(true);
     try {
       const resp = bootstrapped
@@ -252,6 +277,45 @@ export default function LoginPage() {
                   </button>
                 </div>
               </div>
+
+              {bootstrapped === false && (
+                <>
+                  <p className="text-[11px] leading-relaxed text-muted">
+                    {t("auth.passwordStrengthHint")}
+                    {passwordStrength && (
+                      <span className="font-semibold text-primary">
+                        {" "}
+                        {passwordStrength}
+                      </span>
+                    )}
+                  </p>
+                  <div>
+                    <label
+                      htmlFor="confirmPassword"
+                      className="block text-xs font-semibold text-primary"
+                    >
+                      {t("auth.confirmPassword")}
+                    </label>
+                    <input
+                      id="confirmPassword"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={10}
+                      autoComplete="new-password"
+                      placeholder={t("auth.confirmPasswordPlaceholder")}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2 text-sm text-primary transition focus:border-navy-500 focus:bg-card"
+                    />
+                  </div>
+                </>
+              )}
+
+              {bootstrapped === true && (
+                <p className="text-[11px] leading-relaxed text-muted">
+                  {t("auth.forgotPasswordHint")}
+                </p>
+              )}
 
               {error && (
                 <div
