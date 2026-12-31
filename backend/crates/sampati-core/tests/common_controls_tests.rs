@@ -53,7 +53,11 @@ fn bundled_library_covers_the_eight_packs_with_final_mappings() {
     let mut by_type: BTreeMap<&str, usize> = BTreeMap::new();
     for control in &controls {
         assert_eq!(control.status, "active", "{}", control.id);
-        assert!(!control.description.contains("Expert review is pending"), "{}", control.id);
+        assert!(
+            !control.description.contains("Expert review is pending"),
+            "{}",
+            control.id
+        );
         assert!(!control.test_rule.is_empty(), "{}", control.id);
         for mapping in &control.mappings {
             *by_type.entry(mapping.mapping_type.as_str()).or_insert(0) += 1;
