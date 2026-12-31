@@ -62,6 +62,7 @@ export interface AuthStatus {
   capabilities?: Record<string, unknown>;
   workspace?: "primary" | "demo";
   demo_available?: boolean;
+  available_frameworks?: string[];
 }
 
 export interface DemoSeedSummary {
@@ -162,7 +163,6 @@ export interface PackApplicability {
   framework: string;
   framework_version: string;
   control_count: number;
-  review_status: string;
   scope: PackScope | null;
 }
 
@@ -171,6 +171,14 @@ export interface Overview {
   entity_name: string;
   edition: string;
   overall_posture_score: number;
+  focus_framework?: string | null;
+  headline_framework?: string | null;
+  headline_posture_score?: number;
+  headline_pass_count?: number;
+  headline_total_controls?: number;
+  headline_evaluated_controls?: number;
+  headline_state?: "not_evaluated" | "evaluated";
+  has_evidence?: boolean;
   total_controls: number;
   total_findings: number;
   status_counts: Record<string, number>;
@@ -178,6 +186,16 @@ export interface Overview {
   plugin_counts: Record<string, number>;
   frameworks: FrameworkSummary[];
   recent_audit_events: AuditEvent[];
+  next_actions?: NextAction[];
+}
+
+export interface NextAction {
+  kind: string;
+  title: string;
+  detail: string;
+  control_id: string;
+  expires_at: string | null;
+  days_until_expiry: number | null;
 }
 
 export interface ConfigField {
@@ -239,6 +257,73 @@ export interface PluginInstance {
   updated_at: string;
 }
 
+export interface Paged<T> {
+  items: T[];
+  /** Rows matching the filters across the whole dataset (X-Total-Count). */
+  total: number;
+  limit: number;
+  offset: number;
+  totalPages: number;
+}
+
+export interface FrameworkCount {
+  framework: string;
+  count: number;
+}
+
+export interface RequirementCoverage {
+  requirement: string;
+  control_count: number;
+  frameworks: FrameworkCount[];
+}
+
+export interface ControlsSummary {
+  total: number;
+  frameworks: FrameworkCount[];
+  requirements: RequirementCoverage[];
+  requirement_coverage: RequirementCoverage[];
+  distinct_frameworks: number;
+  distinct_requirements: number;
+  shared_requirements: number;
+  controls_on_shared_requirements: number;
+}
+
+export interface MissingEvidence {
+  evidence_type: string;
+  present: boolean;
+  route: "bundled_local_collector" | "connector" | "manual_upload" | "connector_or_manual";
+  provider: string;
+  action: string;
+  required_fields: string[];
+}
+
+export interface ControlEvidenceGuidance {
+  control_id: string;
+  framework: string;
+  mode: string;
+  missing: MissingEvidence[];
+  summary: string;
+}
+
+export interface FirstEvidenceStep {
+  id: string;
+  title: string;
+  action: string;
+  route: MissingEvidence["route"];
+  evidence_types: string[];
+  controls_affected: number;
+  done: boolean;
+}
+
+export interface FirstEvidenceChecklist {
+  framework: string | null;
+  total_controls: number;
+  manual_controls: number;
+  automated_controls: number;
+  steps: FirstEvidenceStep[];
+  enterprise_note: string;
+}
+
 export interface Control {
   id: string;
   plugin_id: string;
@@ -256,6 +341,7 @@ export interface Control {
   citations: Array<{ source: string; clause: string; excerpt?: string; reviewed_by?: string; reviewed_at?: string }>;
   remediation: string;
   owner_role_hint: string;
+  evidence_guidance?: ControlEvidenceGuidance | null;
 }
 
 export interface EvidenceRecord {
@@ -284,6 +370,7 @@ export interface ManualEvidence {
   document_ref: string;
   file_type: string;
   summary: string;
+  attestation?: string;
   content_hash: string;
   submitted_by: string;
   expires_at: string | null;
@@ -292,6 +379,7 @@ export interface ManualEvidence {
   mime_type: string | null;
   size_bytes: number | null;
   created_at: string;
+  common_control_id?: string | null;
 }
 
 export interface FindingHistory {

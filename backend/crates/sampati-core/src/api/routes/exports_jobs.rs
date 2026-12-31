@@ -211,12 +211,14 @@ pub async fn list_audit_events(
     let mut stmt = conn
         .prepare(
             "SELECT id, org_id, entity_id, actor, action, target, metadata_json, at
-             FROM audit_events WHERE org_id = ?1 ORDER BY at DESC LIMIT ?2",
+             FROM audit_events
+             WHERE org_id = ?1 AND (entity_id = ?2 OR entity_id IS NULL)
+             ORDER BY at DESC LIMIT ?3",
         )
         .map_err(|e| ApiError::internal(format!("Failed querying audit events: {e}")))?;
 
     let rows = stmt
-        .query_map(params![&user.org_id, limit], |r| {
+        .query_map(params![&user.org_id, &user.entity_id, limit], |r| {
             let meta_str: String = r.get(6)?;
             Ok(AuditEventRow {
                 id: r.get(0)?,

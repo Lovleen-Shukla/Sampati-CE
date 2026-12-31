@@ -20,8 +20,7 @@ Total: 986 raw control rows. Raw rows are not all unique controls: some
 frameworks repeat requirements across levels or split one requirement into
 several checks, and each pack labels that in its manifest.
 
-Mapped to official sources, being strengthened through independent expert
-review. Pack text is paraphrased; where a framework is licensed (for example
+Mapped to official sources. Pack text is paraphrased; where a framework is licensed (for example
 ISO/IEC 27001), the official standard remains the authoritative text. These
 packs support compliance work; they are not legal advice or certification.
 

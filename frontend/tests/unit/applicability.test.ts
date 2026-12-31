@@ -39,7 +39,6 @@ function pack(framework: string, s: PackScope | null): PackApplicability {
     framework,
     framework_version: "1",
     control_count: 10,
-    review_status: "draft_needs_legal_review",
     scope: s,
   };
 }

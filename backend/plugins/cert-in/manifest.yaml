@@ -5,7 +5,7 @@ version: 0.3.0
 plugin_type: compliance
 runtime: yaml
 entrypoint: controls
-description: CERT-In Directions 2022 control pack for Sampati. Mapped to official sources, being strengthened through independent expert review.
+description: CERT-In Directions 2022 control pack for Sampati. Mapped to official sources.
 author: VayuX Systems
 license: MIT
 framework: CERT-In

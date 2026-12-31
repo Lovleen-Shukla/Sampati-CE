@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/brand/logo-lockup-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./docs/brand/logo-lockup-light.svg">
+    <img src="./docs/brand/logo-lockup-light.svg" alt="Sampati — Compliance, Proven" width="340">
+  </picture>
+</p>
+
 # Sampati Community Edition (`sampati-ce`)
 
 [![CI](https://github.com/VayuX-Systems/Sampati-CE/actions/workflows/ci.yml/badge.svg)](https://github.com/VayuX-Systems/Sampati-CE/actions/workflows/ci.yml)
@@ -6,6 +14,7 @@
 [![Rust](https://img.shields.io/badge/Rust-core%20engine-orange.svg)](backend/)
 [![GitHub stars](https://img.shields.io/github/stars/VayuX-Systems/Sampati-CE?style=social)](https://github.com/VayuX-Systems/Sampati-CE/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/VayuX-Systems/Sampati-CE)](https://github.com/VayuX-Systems/Sampati-CE/issues)
+[![Setup manual](https://gitmanual.com/VayuX-Systems/Sampati-CE/badge.svg)](https://gitmanual.com/VayuX-Systems/Sampati-CE)
 
 **Sampati** is an open-source compliance tool by **VayuX Systems** — an India-first, local-first, open-core compliance automation platform (**`AGPL-3.0-or-later`**) built with **Rust + JavaScript/TypeScript** by [VayuX Systems LLP](https://vayuxsystems.com).
 
@@ -24,20 +33,20 @@ Eight Community Edition compliance packs ship pre-installed and are discovered o
 | Essential Eight | ASD Essential Eight |
 | IT SPDI | India's IT (SPDI) Rules |
 
-Controls are mapped to official sources and are being strengthened through independent expert review. Sampati helps you organise controls, evidence and evaluations — it is not legal advice, an audit, or a certification, and it does not by itself make an organisation compliant. Always confirm obligations against the official source text and qualified legal/compliance advice.
+Controls are mapped to official sources. Sampati helps you organise controls, evidence and evaluations — it is not legal advice, an audit, or a certification, and it does not by itself make an organisation compliant. Always confirm obligations against the official source text and qualified legal/compliance advice.
 
 ## Screenshots
 
 Taken from a fresh install with dummy data (no platform plugins connected yet, so every control is still `unknown`).
 
-![Compliance Overview dashboard](docs/images/dashboard-overview.png)
-*Compliance Overview: overall posture, control counts by status, per-framework progress and the findings severity breakdown.*
+![Sampati Compliance Overview dashboard with the Monolith mark in the ink sidebar](docs/images/dashboard-overview.png)
+*Compliance Overview — Monolith mark in the ink sidebar, overall posture, control counts by status, per-framework progress and the findings severity breakdown.*
 
-![Plugins page listing the installed compliance packs](docs/images/compliance-plugins.png)
-*Plugins: the eight bundled compliance packs in the installed catalog, plus where platform connections are installed and configured.*
+![Sampati Plugins page listing the installed compliance packs](docs/images/compliance-plugins.png)
+*Plugins — the eight bundled compliance packs in the installed catalog, plus where platform connections are installed and configured.*
 
-![Findings table](docs/images/findings.png)
-*Findings: every evaluated control with its status, severity, owner and last-seen time, filterable by status, severity and framework.*
+![Sampati Findings table with status and severity badges](docs/images/findings.png)
+*Findings — every evaluated control with its status, severity, owner and last-seen time, filterable by status, severity and framework.*
 
 > **Modularity principle:** *Plugins do the work. The core engine and dashboard never hard-code a platform (AWS, GitHub, Zoho…) or a law (DPDP, ISO 27001, SOC 2…).*
 
@@ -47,7 +56,7 @@ Taken from a fresh install with dummy data (no platform plugins connected yet, s
 
 | Repository | License | Purpose |
 |---|---|---|
-| **`Sampati-CE` (`sampati-ce`)** *(this repo)* | **`AGPL-3.0-or-later`** | Rust (`axum` + embedded SQLite + Tokio worker) core engine, `/v1` REST API, deterministic rule evaluator, Next.js 15 TypeScript dashboard, local RBAC auth (`admin`/`editor`/`viewer`), PDF/CSV/JSON audit exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
+| **`Sampati-CE` (`sampati-ce`)** *(this repo)* | **`AGPL-3.0-or-later`** | Rust (`axum` + embedded SQLite + Tokio worker) core engine, `/v1` REST API, deterministic rule evaluator, Next.js 15 TypeScript dashboard, single local admin auth (multi-user roles are Enterprise Edition), PDF/CSV/JSON audit exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
 | [`sampati-plugin-sdk`](https://github.com/VayuX-Systems/sampati-plugin-sdk) | **MIT** | Dual SDK (`@sampati/sdk` TypeScript/Node + `sampati-sdk` Rust crate), frozen v1 JSON schemas (`manifest`, `evidence`, `control`, `plugin-protocol`, `marketplace-listing`), secret redaction & resilience utilities, CLI scaffolding, and the curated commit/SHA-256 verified Plugin Marketplace. |
 | `Sampati-EE` *(private repo)* | **PCL** | Multi-entity CA/CS console, scoped auditor portal, SAML/OIDC SSO, granular RBAC, signed evidence packs, and Helm charts extending CE via [`AppExtensionHooks`](backend/crates/sampati-core/src/core/extensions.rs). |
 
@@ -76,7 +85,7 @@ flowchart LR
 - **Demo mode:** **Explore the demo** on the first-run screen (or in the sidebar once signed in) opens a separate sample workspace filled with fictional data, so you can see a posture, a failing control and an export before connecting anything. It is labelled on every page, kept in its own database, and can be reset or removed at any time.
 - **Observability (CE):** Request IDs, `/healthz` + `/readyz` health endpoints, and Prometheus `/metrics` (structured JSON log formatter and OTLP tracing export are planned).
 - **Applicability wizard:** A three-question page (**Which packs apply?**) that sorts the installed packs by how their declared scope fits your answers and shows the reasons. It is a starting point for scoping, not legal advice.
-- **Access control (CE):** Argon2id passwords, HS256 JWTs with `jti` revocation denylist, login rate limiting, CSRF `Origin` checks, and backend-enforced roles (`admin`, `editor`, `viewer`).
+- **Access control (CE):** Argon2id passwords, HS256 JWTs with `jti` revocation denylist, login rate limiting, and CSRF `Origin` checks. **Community Edition is single-admin by design** — one local admin account per instance. Multi-user access with roles (RBAC), SSO/SAML/OIDC, and auditor access live in the Enterprise Edition. There is no email password reset and no second factor in CE: a locked-out owner with server access recovers with `sampati-ce reset-admin-password`, which also revokes every existing session — see [Admin password recovery](docs/password-recovery.md).
 - **Exports (CE):** One-click framework-scoped **PDF**, neutralized **CSV** (formula-injection safe), and **JSON** compliance reports carrying resolved evidence references, SHA-256 content hashes, regulatory citations, and report-level SHA-256 checksums.
 - **Assistive AI (BYOK / Ollama):** Provider-agnostic adapter (`openai`, `anthropic`, `ollama`, or offline deterministic retrieval) with Verhoeff-checked Indian PII redaction (`GSTIN`, `PAN`, `AADHAAR`, `EMAIL`, `PHONE_IN`) before outbound prompts. AI never sets `pass` or `fail`.
 
@@ -247,6 +256,8 @@ Or run `make check-all` from the repository root.
 - **[Architecture Decision Records (`docs/adr/`)](docs/adr/)** — `ADR-0001` through `ADR-0006`
 - **[OpenAPI 3.1 Spec (`docs/openapi.json`)](docs/openapi.json)** — Generated REST API contract
 - **[Compliance Glossary — Hinglish + English (`docs/glossary-hinglish.md`)](docs/glossary-hinglish.md)** — GRC terms explained simply for Indian SMB users
+- **[Backup & Restore (`docs/backup-restore.md`)](docs/backup-restore.md)** — Consistent snapshot, verified restore and data export commands
+- **[First Evidence (`docs/first-evidence.md`)](docs/first-evidence.md)** — Bundled local collector, manual evidence and which connector each control needs
 - **[Pricing & CE vs EE (`docs/pricing.md`)](docs/pricing.md)** — Transparent pricing and edition comparison
 - **[Threat Model (`docs/threat-model.md`)](docs/threat-model.md)** — Security mitigations & local-first invariants
 - **[Contributing (`CONTRIBUTING.md`)](CONTRIBUTING.md) & [CLA (`CONTRIBUTOR_LICENSE_AGREEMENT.md`)](CONTRIBUTOR_LICENSE_AGREEMENT.md)** — DCO + one-way CLA (zero licensing rights granted to contributors)
@@ -266,3 +277,9 @@ If Sampati is useful to you, starring the repository helps other teams discover 
 ## License
 
 Sampati Community Edition is licensed under the **GNU Affero General Public License v3.0** — see [`LICENSE`](LICENSE), [`NOTICE`](NOTICE) and [`LICENSES.md`](LICENSES.md) for the full terms and third-party notices. Companion repositories may carry different licenses (see the table above).
+
+## Contributors
+
+Thanks to everyone whose pull request has been merged into this project.
+
+[![Contributors](https://contrib.rocks/image?repo=VayuX-Systems/Sampati-CE)](https://github.com/VayuX-Systems/Sampati-CE/graphs/contributors)

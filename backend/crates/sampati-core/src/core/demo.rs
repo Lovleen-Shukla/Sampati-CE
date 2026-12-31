@@ -724,6 +724,7 @@ pub fn demo_settings(primary: &Settings, paths: &DemoPaths) -> Settings {
     settings.ai_api_key = String::new();
     settings.ai_base_url = String::new();
     settings.demo_workspace = true;
+    settings.bootstrap_token = None;
     settings
 }
 
@@ -831,8 +832,8 @@ fn insert_manual_upload(
     let mut hasher = Sha256::new();
     hasher.update(format!("{}|{title}|{document_ref}|{summary}", planned.control_id).as_bytes());
     conn.execute(
-        "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, NULL, NULL, NULL, NULL, ?12)",
+        "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, attestation, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, NULL, NULL, NULL, NULL, ?13)",
         params![
             Uuid::new_v4().to_string(),
             &scope.org_id,
@@ -842,6 +843,7 @@ fn insert_manual_upload(
             &document_ref,
             &planned.file_type,
             summary,
+            "Demo data: fictional attestation for illustration only.",
             hex::encode(hasher.finalize()),
             DEMO_ACTOR,
             expires_at.to_rfc3339(),

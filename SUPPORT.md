@@ -21,7 +21,7 @@ Thanks for using **Sampati Community Edition**, the open-source compliance tool 
 
 ## Compliance packs
 
-The eight pre-installed CE packs (DPDP, CERT-In, ISO 27001, NIST CSF, CIS, GDPR, Essential Eight, IT SPDI) map controls to official sources and are being strengthened through independent expert review. Corrections backed by an official source citation are especially welcome.
+The eight pre-installed CE packs (DPDP, CERT-In, ISO 27001, NIST CSF, CIS, GDPR, Essential Eight, IT SPDI) map controls to official sources. Corrections backed by an official source citation are especially welcome.
 
 Sampati is a tool for organising controls, evidence and evaluations. It is not legal advice, an audit, or a certification. For decisions about your obligations, consult the official source text and qualified legal/compliance professionals.
 

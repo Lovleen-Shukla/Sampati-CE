@@ -4,6 +4,8 @@ import type {
   AuditEvent,
   AuthStatus,
   Control,
+  ControlsSummary,
+  Paged,
   DemoSession,
   DemoStatus,
   EvidenceRecord,
@@ -12,6 +14,7 @@ import type {
   ExportRecord,
   Finding,
   FindingDetail,
+  FirstEvidenceChecklist,
   FrameworkSummary,
   InstalledPluginRecord,
   JobRun,
@@ -40,6 +43,20 @@ import {
   type ExportAndDownloadResult,
 } from "./export-utils";
 import { demoSessionEnded, isDemoMode, leaveDemo, sessionHeaders } from "./workspace";
+import {
+  normalizeCommonControlDetail,
+  normalizeCommonControlList,
+  type CommonControlDetail,
+  type CommonControlSummary,
+} from "./common-controls";
+import {
+  normalizeReviewQueueEntry,
+  normalizeReviewQueueList,
+  type ReviewQueueEntry,
+  type ReviewQueueList,
+  type ReviewQueueStatus,
+  type ReviewResolveAction,
+} from "./review-queue";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
@@ -72,7 +89,10 @@ async function request<T>(path: string, init: RequestInit = {}, primary = false)
     ...init,
     headers,
     credentials: "include",
-    cache: "no-store",
+    // No forced no-store: the server marks sensitive responses no-store
+    // itself, and paginated list GETs are private/no-cache with an ETag,
+    // so the browser revalidates instead of re-downloading every page.
+    cache: "default",
   });
   if (!resp.ok) {
     dropEndedDemoSession(resp.status, primary);
@@ -89,6 +109,57 @@ async function request<T>(path: string, init: RequestInit = {}, primary = false)
     return undefined as T;
   }
   return resp.json() as Promise<T>;
+}
+
+/**
+ * GET one page of a server-paginated list. The body stays a plain array;
+ * the matching total travels in X-Total-Count. Against an older server
+ * without those headers the page itself is the best total available.
+ */
+async function requestPaged<T>(path: string): Promise<Paged<T>> {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(sessionHeaders(false))) {
+    headers.set(name, value);
+  }
+  const resp = await fetch(`${API_BASE}${path}`, {
+    headers,
+    credentials: "include",
+    cache: "default",
+  });
+  if (!resp.ok) {
+    dropEndedDemoSession(resp.status, false);
+    let detail = resp.statusText;
+    try {
+      const data = await resp.json();
+      detail = data.detail || detail;
+    } catch {
+      // ignore non-JSON body
+    }
+    throw new ApiError(resp.status, String(detail));
+  }
+  const items = (await resp.json()) as T[];
+  const headerInt = (name: string, fallback: number) => {
+    const raw = resp.headers.get(name);
+    const value = raw === null ? NaN : Number(raw);
+    return Number.isFinite(value) ? value : fallback;
+  };
+  const limit = headerInt("x-limit", items.length);
+  const total = headerInt("x-total-count", items.length);
+  return {
+    items,
+    total,
+    limit,
+    offset: headerInt("x-offset", 0),
+    totalPages: headerInt(
+      "x-total-pages",
+      limit > 0 ? Math.ceil(total / limit) : 0
+    ),
+  };
+}
+
+function withQuery(path: string, params?: URLSearchParams): string {
+  const query = params?.toString();
+  return query ? `${path}?${query}` : path;
 }
 
 export async function downloadWithAuth(path: string, fallbackName: string): Promise<string> {
@@ -159,6 +230,7 @@ export const api = {
       industry: string;
       admin_email: string;
       admin_name: string;
+      focus_framework?: string;
       admin_password: string;
     },
     bootstrapToken?: string
@@ -221,6 +293,11 @@ export const api = {
     id: string,
     body: { role?: Role; is_active?: boolean; full_name?: string; new_password?: string }
   ) => request<User>(`/v1/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  setFocusFramework: (framework: string | null) =>
+    request<{ focus_framework: string | null }>("/v1/overview/focus-framework", {
+      method: "PUT",
+      body: JSON.stringify({ framework }),
+    }),
   overview: () => request<Overview>("/v1/overview"),
   listFrameworks: () => request<FrameworkSummary[]>("/v1/frameworks"),
   postureHistory: (range: { from: string; to: string }) =>
@@ -228,8 +305,60 @@ export const api = {
       `/v1/posture/history?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
     ),
   applicabilityPacks: () => request<{ packs: PackApplicability[] }>("/v1/applicability/packs"),
-  listControls: (framework?: string) =>
-    request<Control[]>(`/v1/controls${framework ? `?framework=${encodeURIComponent(framework)}` : ""}`),
+  listControls: (params?: URLSearchParams) =>
+    requestPaged<Control>(withQuery("/v1/controls", params)),
+  controlsSummary: (params?: URLSearchParams) =>
+    request<ControlsSummary>(withQuery("/v1/controls/summary", params)),
+  firstEvidenceChecklist: (framework?: string) =>
+    request<FirstEvidenceChecklist>(
+      `/v1/setup/first-evidence${framework ? `?framework=${encodeURIComponent(framework)}` : ""}`
+    ),
+  collectLocalSystem: () =>
+    request<{
+      collector: string;
+      scope: string;
+      records: Array<{ evidence_type: string; resource_id: string }>;
+      evaluation: { evaluated_controls: number; pass: number; fail: number; partial: number; unknown: number };
+      note: string;
+    }>("/v1/setup/local-collector/collect", { method: "POST" }),
+  // Common control layer. Same /v1 convention as every other route here;
+  // responses are normalized so alternate envelope/field spellings and a
+  // not-yet-deployed backend (404) degrade gracefully in the UI.
+  listCommonControls: async (): Promise<CommonControlSummary[]> =>
+    normalizeCommonControlList(await request<unknown>("/v1/common-controls")),
+  /** Raw list payload, for row-level mapping data when the API includes it. */
+  listCommonControlsRaw: () => request<unknown>("/v1/common-controls"),
+  getCommonControl: async (id: string): Promise<CommonControlDetail | null> =>
+    normalizeCommonControlDetail(
+      await request<unknown>(`/v1/common-controls/${encodeURIComponent(id)}`),
+      id
+    ),
+  // Auto-mapping review queue: uncertain plugin-control matches waiting for
+  // a human. Resolving is admin-only on the server; the UI also hides the
+  // actions from non-admins instead of letting them fail.
+  listReviewQueue: async (status?: ReviewQueueStatus): Promise<ReviewQueueList> =>
+    normalizeReviewQueueList(
+      await request<unknown>(
+        `/v1/common-controls/review-queue${status ? `?status=${encodeURIComponent(status)}` : ""}`
+      )
+    ),
+  resolveReviewQueueEntry: async (
+    id: string,
+    action: ReviewResolveAction,
+    commonControlId?: string
+  ): Promise<ReviewQueueEntry | null> =>
+    normalizeReviewQueueEntry(
+      await request<unknown>(
+        `/v1/common-controls/review-queue/${encodeURIComponent(id)}/resolve`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            action,
+            ...(commonControlId ? { common_control_id: commonControlId } : {}),
+          }),
+        }
+      )
+    ),
   pluginCatalog: () =>
     request<{
       plugins: PluginManifest[];
@@ -315,20 +444,24 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ field_name, new_value }),
     }),
-  listEvidence: () => request<EvidenceRecord[]>("/v1/evidence"),
-  listManualEvidence: () => request<ManualEvidence[]>("/v1/evidence/manual"),
+  listEvidence: (params?: URLSearchParams) =>
+    requestPaged<EvidenceRecord>(withQuery("/v1/evidence", params)),
+  listManualEvidence: (params?: URLSearchParams) =>
+    requestPaged<ManualEvidence>(withQuery("/v1/evidence/manual", params)),
   createManualEvidence: (body: {
     control_id: string;
+    framework?: string;
     title: string;
     document_ref: string;
     file_type: string;
     summary: string;
-    expires_at?: string;
+    attestation: string;
+    expires_at: string;
   }) => request<ManualEvidence>("/v1/evidence/manual", { method: "POST", body: JSON.stringify(body) }),
   uploadManualEvidence: (formData: FormData) =>
     request<ManualEvidence>("/v1/evidence/manual/upload", { method: "POST", body: formData }),
-  listFindings: (params: URLSearchParams) =>
-    request<Finding[]>(`/v1/findings${params.toString() ? `?${params.toString()}` : ""}`),
+  listFindings: (params?: URLSearchParams) =>
+    requestPaged<Finding>(withQuery("/v1/findings", params)),
   getFinding: (id: string) => request<FindingDetail>(`/v1/findings/${id}`),
   updateFinding: (id: string, body: { owner_user_id?: string | null; triage_note?: string }) =>
     request<Finding>(`/v1/findings/${id}`, { method: "PATCH", body: JSON.stringify(body) }),

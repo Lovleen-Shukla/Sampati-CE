@@ -104,6 +104,17 @@ fn paths_overview_and_plugins() -> Value {
                 "responses": { "200": { "description": "Overview", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Overview" } } } } }
             }
         },
+        "/v1/overview/focus-framework": {
+            "put": {
+                "summary": "Choose or clear the focus framework whose posture headlines the dashboard (admin only)",
+                "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "framework": { "type": ["string", "null"], "description": "Framework name, or null to clear" } } } } } },
+                "responses": {
+                    "200": { "description": "Focus framework saved", "content": { "application/json": { "schema": { "type": "object", "properties": { "focus_framework": { "type": ["string", "null"] } } } } } },
+                    "400": { "description": "Unknown or unassigned framework" },
+                    "403": { "description": "Admin role required" }
+                }
+            }
+        },
         "/v1/frameworks": {
             "get": {
                 "summary": "Framework summaries",
@@ -126,9 +137,16 @@ fn paths_overview_and_plugins() -> Value {
         },
         "/v1/controls": {
             "get": {
-                "summary": "List compliance controls",
-                "parameters": [{ "name": "framework", "in": "query", "required": false, "schema": { "type": "string" } }],
-                "responses": { "200": { "description": "Controls", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Control" } } } } } }
+                "summary": "List compliance controls (one page; filters and search apply across the whole catalogue before paging)",
+                "parameters": [{"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "category", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "requirement", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Evidence requirement; empty selects controls with none"}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..100", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of controls; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Control" } } } } } }
+            }
+        },
+        "/v1/controls/summary": {
+            "get": {
+                "summary": "Controls aggregates (totals, framework counts, evidence-requirement coverage) for the same filters as GET /v1/controls",
+                "parameters": [{"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "category", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "requirement", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}],
+                "responses": { "200": { "description": "Controls summary", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlsSummary" } } } } }
             }
         },
         "/v1/controls/{control_id}": {
@@ -136,6 +154,58 @@ fn paths_overview_and_plugins() -> Value {
                 "summary": "Get control by ID",
                 "parameters": [{ "name": "control_id", "in": "path", "required": true, "schema": { "type": "string" } }],
                 "responses": { "200": { "description": "Control", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Control" } } } } }
+            }
+        },
+
+        "/v1/controls/{control_id}/evidence-guidance": {
+            "get": {
+                "summary": "Which evidence is missing for a control and what provides it (unevaluated is unknown, not failing)",
+                "parameters": [{ "name": "control_id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Evidence guidance", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlEvidenceGuidance" } } } } }
+            }
+        },
+        "/v1/setup/first-evidence": {
+            "get": {
+                "summary": "Guided first-evidence setup checklist for a framework: bundled local collector, manual uploads, then the specific connector per evidence type",
+                "parameters": [{ "name": "framework", "in": "query", "required": false, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "First-evidence checklist", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FirstEvidenceChecklist" } } } } }
+            }
+        },
+        "/v1/setup/local-collector/collect": {
+            "post": {
+                "summary": "Run the bundled local-system reference collector (single-host detected facts), persist evidence and re-evaluate",
+                "responses": { "200": { "description": "Collected records and evaluation counts" } }
+            }
+        },
+        "/v1/common-controls": {
+            "get": {
+                "summary": "List common controls with status, coverage and posture",
+                "parameters": [
+                    { "name": "category", "in": "query", "required": false, "schema": { "type": "string" } },
+                    { "name": "status", "in": "query", "required": false, "schema": { "type": "string", "enum": ["pass", "fail", "partial", "unknown"] } },
+                    { "name": "framework", "in": "query", "required": false, "schema": { "type": "string" } },
+                    { "name": "q", "in": "query", "required": false, "description": "Search id and title", "schema": { "type": "string" } }
+                ],
+                "responses": {
+                    "200": { "description": "Common controls", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommonControlList" } } } },
+                    "400": { "description": "Invalid status filter" }
+                }
+            }
+        },
+        "/v1/common-controls/posture": {
+            "get": {
+                "summary": "Overall common-control posture plus per-framework coverage and posture",
+                "responses": { "200": { "description": "Common control posture", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommonControlPostureResponse" } } } } }
+            }
+        },
+        "/v1/common-controls/{id}": {
+            "get": {
+                "summary": "Get one common control with its mapped framework requirements",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": {
+                    "200": { "description": "Common control detail", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommonControlDetail" } } } },
+                    "404": { "description": "Common control not found" }
+                }
             }
         },
         "/v1/marketplace": {
@@ -251,8 +321,9 @@ fn paths_evidence_findings_ai() -> Value {
     json!({
         "/v1/evidence": {
             "get": {
-                "summary": "List immutable evidence records",
-                "responses": { "200": { "description": "Evidence", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/EvidenceRecord" } } } } } }
+                "summary": "List immutable evidence records (one page; filtering happens before the limit, older evidence is reachable via offset/page)",
+                "parameters": [{"name": "evidence_type", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "resource_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "collection_status", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..500", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of evidence; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/EvidenceRecord" } } } } } }
             }
         },
         "/v1/evidence/{id}": {
@@ -264,17 +335,18 @@ fn paths_evidence_findings_ai() -> Value {
         },
         "/v1/evidence/manual": {
             "get": {
-                "summary": "List manual evidence attestations and uploads",
-                "responses": { "200": { "description": "Manual evidence", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ManualEvidence" } } } } } }
+                "summary": "List manual evidence attestations and uploads (one page)",
+                "parameters": [{"name": "control_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "common_control_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..500", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of manual evidence; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ManualEvidence" } } } } } }
             },
             "post": {
-                "summary": "Create manual attestation record (editor)",
+                "summary": "Create manual attestation record (editor). Attestation and a future expiry (max one year, or the control review interval) are required; the control must exist in the stated framework and accept manual evidence",
                 "responses": { "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManualEvidence" } } } } }
             }
         },
         "/v1/evidence/manual/upload": {
             "post": {
-                "summary": "Upload manual evidence file with SHA-256 verification (editor)",
+                "summary": "Upload manual evidence file with SHA-256 verification (editor). Form fields attestation and expires_at are required, as for the JSON create",
                 "responses": { "201": { "description": "Uploaded", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManualEvidence" } } } } }
             }
         },
@@ -287,8 +359,9 @@ fn paths_evidence_findings_ai() -> Value {
         },
         "/v1/findings": {
             "get": {
-                "summary": "List filtered compliance findings",
-                "responses": { "200": { "description": "Findings", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Finding" } } } } } }
+                "summary": "List filtered compliance findings (one page; filters, search and sort apply across the whole dataset before paging)",
+                "parameters": [{"name": "status", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "owner_user_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..100", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of findings; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Finding" } } } } }, "400": { "description": "Invalid sort, order or page" } }
             }
         },
         "/v1/findings/evaluate": {
@@ -389,7 +462,8 @@ fn schemas_identity_and_posture() -> Value {
                 "edition": { "type": "string" },
                 "capabilities": { "type": "object", "additionalProperties": true },
                 "workspace": { "type": "string", "enum": ["primary", "demo"] },
-                "demo_available": { "type": "boolean" }
+                "demo_available": { "type": "boolean" },
+                "available_frameworks": { "type": "array", "items": { "type": "string" }, "description": "Installed framework names, for the setup focus-framework picker" }
             }
         },
         "User": {
@@ -497,14 +571,13 @@ fn schemas_identity_and_posture() -> Value {
         },
         "PackApplicability": {
             "type": "object",
-            "required": ["plugin_id", "name", "framework", "framework_version", "control_count", "review_status", "scope"],
+            "required": ["plugin_id", "name", "framework", "framework_version", "control_count", "scope"],
             "properties": {
                 "plugin_id": { "type": "string" },
                 "name": { "type": "string" },
                 "framework": { "type": "string" },
                 "framework_version": { "type": "string" },
                 "control_count": { "type": "integer" },
-                "review_status": { "type": "string" },
                 "scope": { "oneOf": [{ "$ref": "#/components/schemas/PackScope" }, { "type": "null" }] }
             }
         },
@@ -515,21 +588,178 @@ fn schemas_identity_and_posture() -> Value {
                 "packs": { "type": "array", "items": { "$ref": "#/components/schemas/PackApplicability" } }
             }
         },
+
         "Overview": {
             "type": "object",
-            "required": ["organization_name", "entity_name", "edition", "overall_posture_score", "total_controls", "total_findings", "status_counts", "severity_counts", "plugin_counts", "frameworks", "recent_audit_events"],
+            "required": ["organization_name", "entity_name", "edition", "overall_posture_score", "focus_framework", "headline_framework", "headline_posture_score", "headline_pass_count", "headline_total_controls", "headline_evaluated_controls", "headline_state", "has_evidence", "total_controls", "total_findings", "status_counts", "severity_counts", "plugin_counts", "frameworks", "common_control_posture", "recent_audit_events", "next_actions"],
             "properties": {
                 "organization_name": { "type": "string" },
                 "entity_name": { "type": "string" },
                 "edition": { "type": "string" },
                 "overall_posture_score": { "type": "number" },
+                "focus_framework": { "type": ["string", "null"] },
+                "headline_framework": { "type": ["string", "null"] },
+                "headline_posture_score": { "type": "number" },
+                "headline_pass_count": { "type": "integer" },
+                "headline_total_controls": { "type": "integer" },
+                "headline_evaluated_controls": { "type": "integer" },
+                "headline_state": { "type": "string", "enum": ["not_evaluated", "evaluated"] },
+                "has_evidence": { "type": "boolean" },
                 "total_controls": { "type": "integer" },
                 "total_findings": { "type": "integer" },
                 "status_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
                 "severity_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
                 "plugin_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
                 "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkSummary" } },
-                "recent_audit_events": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } }
+                "common_control_posture": { "$ref": "#/components/schemas/CommonControlOverview" },
+                "recent_audit_events": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } },
+                "next_actions": { "type": "array", "items": { "$ref": "#/components/schemas/NextAction" } }
+            }
+        },
+        "NextAction": {
+            "type": "object",
+            "required": ["kind", "title", "detail", "control_id", "expires_at", "days_until_expiry"],
+            "properties": {
+                "kind": { "type": "string" },
+                "title": { "type": "string" },
+                "detail": { "type": "string" },
+                "control_id": { "type": "string" },
+                "expires_at": { "type": ["string", "null"] },
+                "days_until_expiry": { "type": ["integer", "null"] }
+            }
+        }
+    })
+}
+
+fn schemas_common_controls() -> Value {
+    json!({
+        "CommonControlSummary": {
+            "type": "object",
+            "required": ["id", "title", "category", "description", "evidence_types", "owner_role_hint", "review_interval_days", "version", "definition_status", "status", "reason", "evidence_ids", "last_seen", "mapped_control_count", "covers_count", "framework_count", "frameworks", "mapping_type_counts", "evidence_freshness", "manual_evidence", "mapped_controls"],
+            "properties": {
+                "id": { "type": "string" },
+                "title": { "type": "string" },
+                "category": { "type": "string" },
+                "description": { "type": "string" },
+                "evidence_types": { "type": "array", "items": { "type": "string" } },
+                "owner_role_hint": { "type": "string" },
+                "review_interval_days": { "type": "integer" },
+                "version": { "type": "integer" },
+                "definition_status": { "type": "string", "enum": ["active", "deprecated"] },
+                "status": { "type": "string", "enum": ["pass", "fail", "partial", "unknown"] },
+                "reason": { "type": "string" },
+                "evidence_ids": { "type": "array", "items": { "type": "string" } },
+                "last_seen": { "type": ["string", "null"] },
+                "mapped_control_count": { "type": "integer" },
+                "covers_count": { "type": "integer" },
+                "framework_count": { "type": "integer" },
+                "frameworks": { "type": "array", "items": { "type": "string" } },
+                "mapping_type_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
+                "evidence_freshness": { "type": ["object", "null"], "additionalProperties": true },
+                "manual_evidence": { "type": ["object", "null"], "additionalProperties": true },
+                "mapped_controls": { "type": "array", "items": { "$ref": "#/components/schemas/MappedControl" } }
+            }
+        },
+        "CommonControlPosture": {
+            "type": "object",
+            "required": ["total", "pass_count", "fail_count", "partial_count", "unknown_count", "posture_score"],
+            "properties": {
+                "total": { "type": "integer" },
+                "pass_count": { "type": "integer" },
+                "fail_count": { "type": "integer" },
+                "partial_count": { "type": "integer" },
+                "unknown_count": { "type": "integer" },
+                "posture_score": { "type": "number" }
+            }
+        },
+        "CommonControlCoverage": {
+            "type": "object",
+            "required": ["total_controls", "mapped_controls", "unmapped_controls", "coverage_percent", "common_controls", "mappings", "mappings_by_type"],
+            "properties": {
+                "total_controls": { "type": "integer" },
+                "mapped_controls": { "type": "integer" },
+                "unmapped_controls": { "type": "integer" },
+                "coverage_percent": { "type": "number" },
+                "common_controls": { "type": "integer" },
+                "mappings": { "type": "integer" },
+                "mappings_by_type": { "type": "object", "additionalProperties": { "type": "integer" } },
+            }
+        },
+        "FrameworkCoverage": {
+            "type": "object",
+            "required": ["framework", "framework_version", "total_controls", "mapped_controls", "unmapped_controls", "coverage_percent", "pass_count", "fail_count", "partial_count", "unknown_count", "posture_score"],
+            "properties": {
+                "framework": { "type": "string" },
+                "framework_version": { "type": "string" },
+                "total_controls": { "type": "integer" },
+                "mapped_controls": { "type": "integer" },
+                "unmapped_controls": { "type": "integer" },
+                "coverage_percent": { "type": "number" },
+                "pass_count": { "type": "integer" },
+                "fail_count": { "type": "integer" },
+                "partial_count": { "type": "integer" },
+                "unknown_count": { "type": "integer" },
+                "posture_score": { "type": "number" }
+            }
+        },
+        "CommonControlList": {
+            "type": "object",
+            "required": ["common_controls", "posture", "coverage"],
+            "properties": {
+                "common_controls": { "type": "array", "items": { "$ref": "#/components/schemas/CommonControlSummary" } },
+                "posture": { "$ref": "#/components/schemas/CommonControlPosture" },
+                "coverage": { "$ref": "#/components/schemas/CommonControlCoverage" }
+            }
+        },
+        "MappedControl": {
+            "type": "object",
+            "required": ["pack", "framework", "framework_version", "control_id", "title", "severity", "mapping_type", "confidence", "source", "delta", "finding_status", "status"],
+            "properties": {
+                "pack": { "type": "string" },
+                "framework": { "type": "string" },
+                "framework_version": { "type": "string" },
+                "control_id": { "type": "string" },
+                "title": { "type": ["string", "null"] },
+                "severity": { "type": ["string", "null"] },
+                "mapping_type": { "type": "string", "enum": ["equivalent", "subset", "superset", "related"] },
+                "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+                "source": { "type": "string" },
+                "delta": { "type": ["object", "null"], "additionalProperties": true },
+                "finding_status": { "type": ["string", "null"], "enum": ["pass", "fail", "partial", "unknown", null] },
+                "status": { "type": ["string", "null"], "enum": ["pass", "fail", "partial", "unknown", null] }
+            }
+        },
+        "CommonControlDetail": {
+            "type": "object",
+            "required": ["common_control", "mapped_controls", "coverage"],
+            "properties": {
+                "common_control": { "$ref": "#/components/schemas/CommonControlSummary" },
+                "mapped_controls": { "type": "array", "items": { "$ref": "#/components/schemas/MappedControl" } },
+                "coverage": { "$ref": "#/components/schemas/CommonControlCoverage" }
+            }
+        },
+        "CommonControlPostureResponse": {
+            "type": "object",
+            "required": ["overall", "frameworks", "coverage"],
+            "properties": {
+                "overall": { "$ref": "#/components/schemas/CommonControlPosture" },
+                "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkCoverage" } },
+                "coverage": { "$ref": "#/components/schemas/CommonControlCoverage" }
+            }
+        },
+        "CommonControlOverview": {
+            "type": "object",
+            "required": ["total", "pass_count", "fail_count", "partial_count", "unknown_count", "posture_score", "mapped_controls", "total_controls", "coverage_percent"],
+            "properties": {
+                "total": { "type": "integer" },
+                "pass_count": { "type": "integer" },
+                "fail_count": { "type": "integer" },
+                "partial_count": { "type": "integer" },
+                "unknown_count": { "type": "integer" },
+                "posture_score": { "type": "number" },
+                "mapped_controls": { "type": "integer" },
+                "total_controls": { "type": "integer" },
+                "coverage_percent": { "type": "number" }
             }
         }
     })
@@ -559,6 +789,34 @@ fn schemas_plugins_and_findings() -> Value {
                 "updated_at": { "type": "string" }
             }
         },
+        "ControlsSummary": {
+            "type": "object",
+            "required": ["total", "frameworks", "requirements", "requirement_coverage", "distinct_frameworks", "distinct_requirements", "shared_requirements", "controls_on_shared_requirements"],
+            "properties": {
+                "total": { "type": "integer" },
+                "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkCount" } },
+                "requirements": { "type": "array", "items": { "$ref": "#/components/schemas/RequirementCoverage" } },
+                "requirement_coverage": { "type": "array", "items": { "$ref": "#/components/schemas/RequirementCoverage" } },
+                "distinct_frameworks": { "type": "integer" },
+                "distinct_requirements": { "type": "integer" },
+                "shared_requirements": { "type": "integer" },
+                "controls_on_shared_requirements": { "type": "integer" }
+            }
+        },
+        "FrameworkCount": {
+            "type": "object",
+            "required": ["framework", "count"],
+            "properties": { "framework": { "type": "string" }, "count": { "type": "integer" } }
+        },
+        "RequirementCoverage": {
+            "type": "object",
+            "required": ["requirement", "control_count", "frameworks"],
+            "properties": {
+                "requirement": { "type": "string" },
+                "control_count": { "type": "integer" },
+                "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkCount" } }
+            }
+        },
         "Control": {
             "type": "object",
             "required": ["id", "plugin_id", "control_id", "framework", "framework_version", "title", "description", "category", "severity", "requires", "max_evidence_age_hours", "rule", "citations", "remediation", "owner_role_hint"],
@@ -578,7 +836,51 @@ fn schemas_plugins_and_findings() -> Value {
                 "manual_evidence": { "type": ["object", "null"] },
                 "citations": { "type": "array", "items": { "type": "object" } },
                 "remediation": { "type": "string" },
-                "owner_role_hint": { "type": "string" }
+                "owner_role_hint": { "type": "string" },
+                "evidence_guidance": { "anyOf": [{ "$ref": "#/components/schemas/ControlEvidenceGuidance" }, { "type": "null" }] }
+            }
+        },
+        "MissingEvidence": {
+            "type": "object",
+            "required": ["evidence_type", "present", "route", "provider", "action", "required_fields"],
+            "properties": {
+                "evidence_type": { "type": "string" },
+                "present": { "type": "boolean" },
+                "route": { "type": "string", "enum": ["bundled_local_collector", "connector", "manual_upload", "connector_or_manual"] },
+                "provider": { "type": "string" },
+                "action": { "type": "string" },
+                "required_fields": { "type": "array", "items": { "type": "string" } }
+            }
+        },
+        "ControlEvidenceGuidance": {
+            "type": "object",
+            "required": ["control_id", "framework", "mode", "missing", "summary"],
+            "properties": {
+                "control_id": { "type": "string" },
+                "framework": { "type": "string" },
+                "mode": { "type": "string", "enum": ["manual", "automated"] },
+                "missing": { "type": "array", "items": { "$ref": "#/components/schemas/MissingEvidence" } },
+                "summary": { "type": "string" }
+            }
+        },
+        "FirstEvidenceChecklist": {
+            "type": "object",
+            "required": ["framework", "total_controls", "manual_controls", "automated_controls", "steps", "enterprise_note"],
+            "properties": {
+                "framework": { "type": ["string", "null"] },
+                "total_controls": { "type": "integer" },
+                "manual_controls": { "type": "integer" },
+                "automated_controls": { "type": "integer" },
+                "steps": { "type": "array", "items": { "type": "object", "required": ["id", "title", "action", "route", "evidence_types", "controls_affected", "done"], "properties": {
+                    "id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "action": { "type": "string" },
+                    "route": { "type": "string", "enum": ["bundled_local_collector", "connector", "manual_upload", "connector_or_manual"] },
+                    "evidence_types": { "type": "array", "items": { "type": "string" } },
+                    "controls_affected": { "type": "integer" },
+                    "done": { "type": "boolean" }
+                } } },
+                "enterprise_note": { "type": "string" }
             }
         },
         "EvidenceRecord": {
@@ -605,14 +907,16 @@ fn schemas_plugins_and_findings() -> Value {
         },
         "ManualEvidence": {
             "type": "object",
-            "required": ["id", "control_id", "title", "document_ref", "file_type", "summary", "content_hash", "submitted_by", "created_at"],
+            "required": ["id", "control_id", "common_control_id", "title", "document_ref", "file_type", "summary", "attestation", "content_hash", "submitted_by", "created_at"],
             "properties": {
                 "id": { "type": "string" },
                 "control_id": { "type": "string" },
+                "common_control_id": { "type": ["string", "null"] },
                 "title": { "type": "string" },
                 "document_ref": { "type": "string" },
                 "file_type": { "type": "string" },
                 "summary": { "type": "string" },
+                "attestation": { "type": "string" },
                 "content_hash": { "type": "string" },
                 "submitted_by": { "type": "string" },
                 "expires_at": { "type": ["string", "null"] },
@@ -848,6 +1152,7 @@ pub fn generate_openapi_spec() -> Value {
 
     let mut schemas = Map::new();
     insert_all(&mut schemas, schemas_identity_and_posture());
+    insert_all(&mut schemas, schemas_common_controls());
     insert_all(&mut schemas, schemas_plugins_and_findings());
     insert_all(&mut schemas, schemas_exports_jobs_ai());
     insert_all(&mut schemas, schemas_demo());

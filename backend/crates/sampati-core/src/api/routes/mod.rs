@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod auth_users;
+pub mod common_controls;
 pub mod demo;
 pub mod evidence;
 pub mod exports_jobs;
@@ -8,4 +9,5 @@ pub mod health;
 pub mod overview;
 pub mod plugins;
 pub mod public;
+pub mod setup;
 pub mod webhooks;

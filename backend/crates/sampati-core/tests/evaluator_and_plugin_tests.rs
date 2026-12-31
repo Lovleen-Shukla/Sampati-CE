@@ -210,10 +210,12 @@ async fn test_manual_control_expiry_and_submission() {
     let expired = ManualEvidenceRow {
         id: "m1".to_string(),
         control_id: "MAN-1".to_string(),
+        common_control_id: None,
         title: "IR Policy".to_string(),
         document_ref: "doc://1".to_string(),
         file_type: "pdf".to_string(),
         summary: "v1".to_string(),
+        attestation: "I attest this policy is current.".to_string(),
         content_hash: "abc".to_string(),
         submitted_by: "admin@acme.in".to_string(),
         expires_at: Some(now - Duration::days(1)),
@@ -239,10 +241,12 @@ async fn test_manual_control_expiry_and_submission() {
     let active = ManualEvidenceRow {
         id: "m2".to_string(),
         control_id: "MAN-1".to_string(),
+        common_control_id: None,
         title: "IR Policy 2026".to_string(),
         document_ref: "doc://2".to_string(),
         file_type: "pdf".to_string(),
         summary: "Signed".to_string(),
+        attestation: "I attest this policy is current and signed.".to_string(),
         content_hash: "def".to_string(),
         submitted_by: "admin@acme.in".to_string(),
         expires_at: Some(now + Duration::days(90)),
@@ -988,6 +992,7 @@ fn test_enriched_csv_columns_and_formula_neutralization_on_new_fields() {
             "citations",
             "evidence_hashes",
             "evidence_refs",
+            "pass_basis",
         ]
     );
 

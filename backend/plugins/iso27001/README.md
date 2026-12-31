@@ -1,6 +1,6 @@
 # ISO/IEC 27001:2022 ISMS Control Pack (incl. Amendment 1:2024) (Sampati)
 
-**Draft for legal/expert (lawyer/CA/auditor) review. Not legal advice, not certification/assessment advice, and not a substitute for the official framework text.**
+**Not legal advice, not certification/assessment advice, and not a substitute for the official framework text.**
 
 - Files: `manifest.yaml` (v0.3.0) + `controls/controls.yaml`
 - **Count: 129 controls (68 yaml-rule, 61 manual-evidence). Before this audit: 119.**

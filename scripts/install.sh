@@ -240,6 +240,24 @@ apply_api_port_override() {
   ok "Updated SAMPATI_API_PORT in existing .env: ${current} -> ${wanted} (secrets untouched)"
 }
 
+ensure_api_key_digest_secret() {
+  local env_file="$1"
+  local current jwt_secret digest_secret
+  current="$(read_env_val "$env_file" "SAMPATI_API_KEY_DIGEST_SECRET" "")"
+  current="${current%\'}"
+  current="${current#\'}"
+  if [ -n "$current" ]; then
+    return 0
+  fi
+  jwt_secret="$(read_env_val "$env_file" "SAMPATI_JWT_SECRET" "")"
+  digest_secret="$(gen_base64_secret 48)"
+  while [ "$digest_secret" = "$jwt_secret" ]; do
+    digest_secret="$(gen_base64_secret 48)"
+  done
+  set_env_val "$env_file" "SAMPATI_API_KEY_DIGEST_SECRET" "$digest_secret"
+  ok "Added missing SAMPATI_API_KEY_DIGEST_SECRET to existing .env (other secrets untouched)"
+}
+
 write_env_file() {
   local env_file="$1"
   local keep_existing="false"
@@ -256,6 +274,7 @@ write_env_file() {
 
   if [ "$keep_existing" = "true" ]; then
     ok "Preserving existing .env configuration (secrets untouched)"
+    ensure_api_key_digest_secret "$env_file"
     apply_api_port_override "$env_file"
     return 0
   fi
@@ -318,12 +337,17 @@ write_env_file() {
 
   local enc_keys=""
   local jwt_secret=""
+  local api_key_digest_secret=""
   local bootstrap_token=""
-  if prompt_yn "Auto-generate strong AES-256-GCM encryption key, JWT signing secret, and bootstrap token?" "y"; then
+  if prompt_yn "Auto-generate strong AES-256-GCM encryption key, JWT signing secret, API key digest secret, and bootstrap token?" "y"; then
     enc_keys="v1:$(gen_base64_secret 32)"
     jwt_secret="$(gen_base64_secret 48)"
+    api_key_digest_secret="$(gen_base64_secret 48)"
+    while [ "$api_key_digest_secret" = "$jwt_secret" ]; do
+      api_key_digest_secret="$(gen_base64_secret 48)"
+    done
     bootstrap_token="$(gen_base64_secret 24)"
-    ok "Generated fresh AES-256-GCM key, 48-byte JWT signing secret, and first-run bootstrap token"
+    ok "Generated fresh AES-256-GCM key, JWT signing secret, API key digest secret, and bootstrap token"
   else
     while [ -z "$enc_keys" ]; do
       enc_keys="$(prompt_secret "Enter SAMPATI_ENCRYPTION_KEYS (format: v1:<32-byte-secret>)")"
@@ -332,6 +356,14 @@ write_env_file() {
       jwt_secret="$(prompt_secret "Enter SAMPATI_JWT_SECRET (minimum 32 characters)")"
       if [ "${#jwt_secret}" -lt 32 ]; then
         warn "JWT secret must be at least 32 characters."
+      fi
+    done
+    while [ "${#api_key_digest_secret}" -lt 32 ] || [ "$api_key_digest_secret" = "$jwt_secret" ]; do
+      api_key_digest_secret="$(prompt_secret "Enter SAMPATI_API_KEY_DIGEST_SECRET (minimum 32 characters, different from JWT secret)")"
+      if [ "${#api_key_digest_secret}" -lt 32 ]; then
+        warn "API key digest secret must be at least 32 characters."
+      elif [ "$api_key_digest_secret" = "$jwt_secret" ]; then
+        warn "API key digest secret must differ from SAMPATI_JWT_SECRET."
       fi
     done
     while [ "${#bootstrap_token}" -lt 16 ]; do
@@ -431,9 +463,10 @@ SAMPATI_USE_CADDY=${use_caddy}
 SAMPATI_INTERNAL_API_URL=${internal_api_url}
 SAMPATI_VERSION=${VERSION}
 
-# Cryptographic Keys (AES-256-GCM + HS256 JWT)
+# Cryptographic Keys (AES-256-GCM + HS256 JWT + API key HMAC)
 SAMPATI_ENCRYPTION_KEYS=${enc_keys}
 SAMPATI_JWT_SECRET=${jwt_secret}
+SAMPATI_API_KEY_DIGEST_SECRET=${api_key_digest_secret}
 SAMPATI_JWT_EXPIRE_MINUTES=480
 SAMPATI_BOOTSTRAP_TOKEN=${bootstrap_token}
 
@@ -469,6 +502,38 @@ ensure_docker_compose() {
   if ! docker compose version >/dev/null 2>&1; then
     fail "Docker Compose v2 plugin ('docker compose') is required."
   fi
+}
+
+wait_for_docker_health() {
+  local env_file="$1"
+  local compose_file="$2"
+  local profile_args="$3"
+  local svc cid status state health ready i
+
+  info "Waiting for Docker services to become healthy..."
+  for svc in core frontend; do
+    ready="false"
+    for i in $(seq 1 45); do
+      # shellcheck disable=SC2086
+      cid="$(docker compose --env-file "$env_file" -f "$compose_file" $profile_args ps -q "$svc" 2>/dev/null | head -n 1 || true)"
+      if [ -n "$cid" ]; then
+        status="$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid" 2>/dev/null || true)"
+        state="${status%% *}"
+        health="${status#* }"
+        if [ "$state" = "exited" ] || [ "$state" = "dead" ] || [ "$health" = "unhealthy" ]; then
+          fail "${svc} failed to start cleanly (state=${state}, health=${health}). Check logs: docker compose --env-file ${env_file} -f ${compose_file} logs ${svc}"
+        fi
+        if [ "$state" = "running" ] && [ "$health" = "healthy" ]; then
+          ready="true"
+          break
+        fi
+      fi
+      sleep 2
+    done
+    if [ "$ready" != "true" ]; then
+      fail "${svc} did not become healthy in time. Check logs: docker compose --env-file ${env_file} -f ${compose_file} logs ${svc}"
+    fi
+  done
 }
 
 install_docker() {
@@ -569,6 +634,8 @@ install_docker() {
     docker compose --env-file "$env_file" -f "$active_compose_file" $compose_profile_args up --build -d
   fi
 
+  wait_for_docker_health "$env_file" "$active_compose_file" "$compose_profile_args"
+
   local domain web_port scheme_hint="http"
   domain="$(read_env_val "$env_file" "SAMPATI_DOMAIN" "localhost")"
   web_port="$(read_env_val "$env_file" "SAMPATI_WEB_PORT" "3000")"
@@ -639,6 +706,40 @@ is_running() {
   [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
 }
 
+wait_core_ready() {
+  local api_port="$1"
+  local i=0
+  while [ "$i" -lt 40 ]; do
+    if node -e "fetch('http://127.0.0.1:' + process.argv[1] + '/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" "$api_port" 2>/dev/null; then
+      return 0
+    fi
+    sleep 0.25
+    i=$((i + 1))
+  done
+  echo "ERROR: core API did not become healthy on 127.0.0.1:${api_port}. Check ${LOG_DIR}/core.log" >&2
+  return 1
+}
+
+wait_web_ready() {
+  local web_port="$1"
+  local i=0
+  while [ "$i" -lt 40 ]; do
+    if node -e "fetch('http://127.0.0.1:' + process.argv[1] + '/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" "$web_port" 2>/dev/null; then
+      return 0
+    fi
+    sleep 0.25
+    i=$((i + 1))
+  done
+  echo "ERROR: web dashboard did not become ready on 127.0.0.1:${web_port}. Check ${LOG_DIR}/web.log" >&2
+  return 1
+}
+
+wait_ready() {
+  load_env
+  wait_core_ready "${SAMPATI_API_PORT:-8000}"
+  wait_web_ready "${SAMPATI_WEB_PORT:-3000}"
+}
+
 start_services() {
   load_env
   cd "${APP_DIR}"
@@ -650,29 +751,13 @@ start_services() {
     nohup "${APP_DIR}/bin/sampati-ce" serve </dev/null >>"${LOG_DIR}/core.log" 2>&1 &
     echo $! >"${PID_DIR}/core.pid"
   fi
-
-  local i=0
-  while [ "$i" -lt 40 ]; do
-    if node -e "fetch('http://127.0.0.1:' + process.argv[1] + '/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" "$api_port" 2>/dev/null; then
-      break
-    fi
-    sleep 0.25
-    i=$((i + 1))
-  done
+  wait_core_ready "$api_port"
 
   if ! is_running "${PID_DIR}/web.pid"; then
     PORT="$web_port" HOSTNAME="0.0.0.0" nohup node "${APP_DIR}/web/server.js" </dev/null >>"${LOG_DIR}/web.log" 2>&1 &
     echo $! >"${PID_DIR}/web.pid"
   fi
-
-  i=0
-  while [ "$i" -lt 40 ]; do
-    if node -e "fetch('http://127.0.0.1:' + process.argv[1] + '/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))" "$web_port" 2>/dev/null; then
-      break
-    fi
-    sleep 0.25
-    i=$((i + 1))
-  done
+  wait_web_ready "$web_port"
 
   echo "Sampati CE started (API 127.0.0.1:${api_port}, Dashboard 0.0.0.0:${web_port})"
 }
@@ -733,6 +818,7 @@ backup_data() {
 
 case "${1:-status}" in
   start) start_services ;;
+  wait) wait_ready ;;
   stop) stop_services ;;
   restart) stop_services; start_services ;;
   foreground) foreground_services ;;
@@ -868,7 +954,9 @@ EOF
   fi
 
   if [ "$SKIP_START" = "false" ]; then
-    if ! systemctl is-active --quiet sampati.service 2>/dev/null; then
+    if systemctl is-active --quiet sampati.service 2>/dev/null; then
+      "${INSTALL_DIR}/bin/sampati-ctl" wait
+    else
       "${INSTALL_DIR}/bin/sampati-ctl" start
     fi
   fi

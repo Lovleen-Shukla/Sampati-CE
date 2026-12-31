@@ -1,6 +1,6 @@
 # Sampati DPDP Pack
 
-- **Label:** obligation-level draft / legal-review-needed. Not legal advice. **Not complete/certified; do not market as complete.**
+- **Label:** obligation-level. Not legal advice. **Not complete/certified; do not market as complete.**
 - **Controls:** 78 (40 yaml-rule, 38 manual-evidence) in `controls/controls.yaml` (`controls:` wrapper, per-control `schema_version: 1.0.0`)
 - **Framework/version:** DPDP — Act 2023; Rules 2025 (core from 2027-05-13)
 - **Applicability:** conditional duties state applicability in the description; category/SDF/entity-conditional duties use manual evidence (incl. non-applicability declaration) until the schema supports machine-readable `applies_when`. Do not evaluate conditional controls as universal.

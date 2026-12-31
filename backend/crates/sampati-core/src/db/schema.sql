@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS entities (
     slug TEXT NOT NULL,
     industry TEXT NOT NULL DEFAULT 'Technology',
     country TEXT NOT NULL DEFAULT 'IN',
+    focus_framework TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE(org_id, slug)
@@ -34,6 +35,7 @@ CREATE TABLE IF NOT EXISTS users (
     role TEXT NOT NULL DEFAULT 'viewer',
     is_active INTEGER NOT NULL DEFAULT 1,
     sso_subject TEXT,
+    token_version INTEGER NOT NULL DEFAULT 0,
     last_login_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -96,6 +98,7 @@ CREATE TABLE IF NOT EXISTS evidence (
 CREATE INDEX IF NOT EXISTS ix_evidence_tenant_type ON evidence(org_id, entity_id, evidence_type);
 CREATE INDEX IF NOT EXISTS ix_evidence_resource ON evidence(org_id, entity_id, resource_id);
 CREATE INDEX IF NOT EXISTS ix_evidence_collected_at ON evidence(collected_at);
+CREATE INDEX IF NOT EXISTS ix_evidence_tenant_collected ON evidence(org_id, entity_id, collected_at DESC, id DESC);
 
 CREATE TRIGGER IF NOT EXISTS trg_evidence_no_update
 BEFORE UPDATE ON evidence
@@ -118,6 +121,7 @@ CREATE TABLE IF NOT EXISTS manual_evidence_uploads (
     document_ref TEXT NOT NULL,
     file_type TEXT NOT NULL DEFAULT 'pdf',
     summary TEXT NOT NULL DEFAULT '',
+    attestation TEXT NOT NULL DEFAULT '',
     content_hash TEXT NOT NULL,
     submitted_by TEXT NOT NULL,
     expires_at TEXT,
@@ -128,6 +132,7 @@ CREATE TABLE IF NOT EXISTS manual_evidence_uploads (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_control ON manual_evidence_uploads(org_id, entity_id, control_id);
+CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_created ON manual_evidence_uploads(org_id, entity_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS controls (
     id TEXT PRIMARY KEY,
@@ -151,6 +156,7 @@ CREATE TABLE IF NOT EXISTS controls (
     UNIQUE(framework, framework_version, control_id)
 );
 CREATE INDEX IF NOT EXISTS ix_controls_framework ON controls(framework);
+CREATE INDEX IF NOT EXISTS ix_controls_framework_control ON controls(framework, control_id, id);
 
 CREATE TABLE IF NOT EXISTS findings (
     id TEXT PRIMARY KEY,
@@ -177,6 +183,8 @@ CREATE TABLE IF NOT EXISTS findings (
 );
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_status ON findings(org_id, entity_id, status);
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_framework ON findings(org_id, entity_id, framework);
+CREATE INDEX IF NOT EXISTS ix_findings_tenant_severity ON findings(org_id, entity_id, severity, control_id);
+CREATE INDEX IF NOT EXISTS ix_findings_tenant_last_seen ON findings(org_id, entity_id, last_seen DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS finding_history (
     id TEXT PRIMARY KEY,
@@ -321,3 +329,173 @@ CREATE TABLE IF NOT EXISTS installed_plugins (
     verified_by TEXT,
     verified_at TEXT
 );
+
+-- Marketplace versions revoked in the registry. Synced on every successful
+-- registry fetch and checked before collection, so an already-installed
+-- revoked version stops running, not just stops installing.
+CREATE TABLE IF NOT EXISTS revoked_plugin_versions (
+    plugin_id TEXT NOT NULL,
+    version TEXT NOT NULL,
+    notes TEXT,
+    synced_at TEXT NOT NULL,
+    PRIMARY KEY (plugin_id, version)
+);
+
+-- Common control layer: real controls defined once, framework requirements
+-- mapped to them. Additive only; framework rows in `controls`/`findings`
+-- remain the audit truth and keep their shape. Definitions and mappings are
+-- reference data synced from the bundled data files (source_bundle).
+CREATE TABLE IF NOT EXISTS common_controls (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    description TEXT NOT NULL,
+    evidence_types TEXT NOT NULL DEFAULT '[]',
+    test TEXT NOT NULL DEFAULT '{}',
+    manual_evidence TEXT,
+    owner_role_hint TEXT NOT NULL DEFAULT 'admin',
+    review_interval_days INTEGER NOT NULL DEFAULT 365,
+    version INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'active',
+    source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_common_controls_category ON common_controls(category);
+
+CREATE TABLE IF NOT EXISTS control_mappings (
+    id TEXT PRIMARY KEY,
+    pack TEXT NOT NULL DEFAULT '',
+    framework TEXT NOT NULL,
+    framework_version TEXT NOT NULL DEFAULT '',
+    control_id TEXT NOT NULL,
+    common_control_id TEXT NOT NULL REFERENCES common_controls(id) ON DELETE CASCADE,
+    mapping_type TEXT NOT NULL DEFAULT 'related',
+    delta TEXT,
+    confidence TEXT NOT NULL DEFAULT 'low',
+    review_status TEXT NOT NULL DEFAULT 'final',
+    source TEXT NOT NULL DEFAULT '',
+    source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(framework, framework_version, control_id, common_control_id)
+);
+CREATE INDEX IF NOT EXISTS ix_control_mappings_control ON control_mappings(framework, control_id);
+CREATE INDEX IF NOT EXISTS ix_control_mappings_common ON control_mappings(common_control_id);
+
+-- One finding per tenant, common control and resource, mirroring `findings`
+-- but keyed by common control. Framework-row status derived from these is
+-- still materialised into `findings` so posture/exports keep working.
+CREATE TABLE IF NOT EXISTS common_control_findings (
+    id TEXT PRIMARY KEY,
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    common_control_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'unknown',
+    reason TEXT NOT NULL,
+    evidence_ids TEXT NOT NULL DEFAULT '[]',
+    details TEXT NOT NULL DEFAULT '{}',
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(org_id, entity_id, common_control_id, resource_id)
+);
+CREATE INDEX IF NOT EXISTS ix_cc_findings_tenant_status ON common_control_findings(org_id, entity_id, status);
+
+-- Plugin auto-mapping review queue: incoming plugin controls whose match
+-- against the common control catalogue is uncertain. Strong text matches
+-- also get a suggested `related` mapping (never auto-pass); weak/ambiguous
+-- matches get no mapping at all until a human resolves the queue entry.
+CREATE TABLE IF NOT EXISTS common_control_review_queue (
+    id TEXT PRIMARY KEY,
+    plugin_id TEXT NOT NULL,
+    pack TEXT NOT NULL DEFAULT '',
+    framework TEXT NOT NULL,
+    framework_version TEXT NOT NULL DEFAULT '',
+    control_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    keywords TEXT NOT NULL DEFAULT '[]',
+    evidence_types TEXT NOT NULL DEFAULT '[]',
+    declared_common_control_id TEXT,
+    candidates TEXT NOT NULL DEFAULT '[]',
+    best_score REAL NOT NULL DEFAULT 0,
+    reason TEXT NOT NULL DEFAULT 'weak_match',
+    status TEXT NOT NULL DEFAULT 'pending',
+    resolved_common_control_id TEXT,
+    resolved_by TEXT,
+    resolved_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(plugin_id, framework, framework_version, control_id)
+);
+CREATE INDEX IF NOT EXISTS ix_cc_review_queue_status ON common_control_review_queue(status);
+
+-- Provenance/reuse ledger: which plugin brought (or later reused) each
+-- catalogue control, so a plugin's contributions can be audited and a
+-- second plugin needing the same control reuses it instead of duplicating.
+CREATE TABLE IF NOT EXISTS common_control_plugin_sources (
+    common_control_id TEXT NOT NULL REFERENCES common_controls(id) ON DELETE CASCADE,
+    plugin_id TEXT NOT NULL,
+    source_control_id TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    PRIMARY KEY(common_control_id, plugin_id, source_control_id)
+);
+CREATE INDEX IF NOT EXISTS ix_cc_plugin_sources_plugin ON common_control_plugin_sources(plugin_id);
+
+-- Citation architecture: framework metadata + clause citations.
+-- Sampati ships its own common-control wording plus factual citation IDs
+-- (for example ISO/IEC 27001:2022 A.5.15). verbatim_text is allowed only
+-- for public-domain / verified open-licence frameworks and is enforced in
+-- code (core::citation::validate_clause_text); proprietary frameworks are
+-- citation-only and customers use their own licensed copy.
+CREATE TABLE IF NOT EXISTS framework_metadata (
+    framework TEXT PRIMARY KEY,
+    pack TEXT,
+    standard_version TEXT NOT NULL,
+    last_reviewed_at TEXT,
+    official_source_url TEXT,
+    is_public_domain INTEGER NOT NULL DEFAULT 0,
+    license_type TEXT NOT NULL DEFAULT 'pending_verification',
+    tier TEXT NOT NULL DEFAULT 'ee',
+    source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS framework_clauses (
+    framework TEXT NOT NULL,
+    standard_version TEXT NOT NULL DEFAULT '',
+    clause_id TEXT NOT NULL,
+    verbatim_text TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(framework, standard_version, clause_id)
+);
+CREATE INDEX IF NOT EXISTS ix_framework_clauses_framework ON framework_clauses(framework);
+
+-- Logical control_clause_mappings: common_controls <-> framework clauses.
+-- Physically this is the existing control_mappings table (its control_id
+-- is the pack's clause citation); the view gives EE and future code one
+-- vocabulary without duplicating mapping data.
+CREATE VIEW IF NOT EXISTS control_clause_mappings AS
+SELECT
+    id,
+    pack,
+    framework,
+    framework_version,
+    control_id AS clause_id,
+    common_control_id,
+    mapping_type,
+    delta,
+    confidence,
+    source,
+    source_bundle,
+    created_at,
+    updated_at
+FROM control_mappings;

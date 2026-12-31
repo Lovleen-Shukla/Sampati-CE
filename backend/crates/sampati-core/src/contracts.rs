@@ -13,6 +13,8 @@ pub const PROTOCOL_VERSION: &str = "1.0.0";
 const MANIFEST_SCHEMA_JSON: &str = include_str!("../schemas/plugin-manifest.v1.schema.json");
 const EVIDENCE_SCHEMA_JSON: &str = include_str!("../schemas/evidence-record.v1.schema.json");
 const CONTROL_SCHEMA_JSON: &str = include_str!("../schemas/control-definition.v1.schema.json");
+const COMMON_CONTROL_SCHEMA_JSON: &str = include_str!("../schemas/common-control.v1.schema.json");
+const CONTROL_MAPPING_SCHEMA_JSON: &str = include_str!("../schemas/control-mapping.v1.schema.json");
 
 pub type MapValue = BTreeMap<String, Value>;
 
@@ -208,12 +210,67 @@ pub struct PluginManifest {
     pub provides_evidence_types: Vec<String>,
     #[serde(default)]
     pub requires_evidence_types: Vec<String>,
+    /// Common controls this plugin's evidence can satisfy, by stable ID
+    /// (for example "IAM-07"). Optional; auto-mapping treats each entry as
+    /// an exact-ID declaration. Omitted while empty so older consumers see
+    /// no change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provides_common_controls: Vec<String>,
+    /// The plugin's declared control list. Auto-mapping matches each entry
+    /// against the common control catalogue on install/sync: exact IDs map
+    /// directly, strong text matches become suggested `related` mappings
+    /// awaiting human confirmation (never auto-pass), weak matches wait in
+    /// the review queue, and
+    /// genuinely unique controls are added to the catalogue with this
+    /// plugin recorded as their source. Optional; omitted while empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provides_controls: Vec<DeclaredPluginControl>,
+    /// Compliance packs only: relative path inside the plugin directory to
+    /// the file mapping this pack's control_id values to common controls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mapping_file: Option<String>,
+    /// Version range of the common-control definition set this plugin
+    /// declares against (for example ">=1.0.0"). Optional.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub common_controls_version: Option<String>,
     #[serde(default)]
     pub framework: Option<String>,
     #[serde(default)]
     pub framework_version: Option<String>,
     #[serde(default)]
     pub config_schema: Vec<ConfigField>,
+}
+
+/// One control a plugin declares in `provides_controls`. `id` is
+/// plugin-local; `common_control_id` is the author's exact assertion of
+/// which catalogue control this is, when they know it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DeclaredPluginControl {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub common_control_id: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub category: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evidence_types: Vec<String>,
+}
+
+/// Catalogue common-control ID format: category prefix + number, for
+/// example "IAM-07". Same pattern the SDK manifest schema enforces.
+pub fn is_common_control_id(id: &str) -> bool {
+    let Some((prefix, number)) = id.split_once('-') else {
+        return false;
+    };
+    (2..=4).contains(&prefix.len())
+        && prefix.chars().all(|c| c.is_ascii_uppercase())
+        && number.len() >= 2
+        && number.chars().all(|c| c.is_ascii_digit())
+        && id.len() <= 12
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -252,6 +309,25 @@ pub enum EvaluationStatus {
 }
 
 impl EvaluationStatus {
+    pub fn from_str_lossy(s: &str) -> Self {
+        match s {
+            "pass" => Self::Pass,
+            "fail" => Self::Fail,
+            "partial" => Self::Partial,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// Derivation precedence: fail > unknown > partial > pass. Higher is worse.
+    pub fn precedence_rank(&self) -> u8 {
+        match self {
+            Self::Pass => 0,
+            Self::Partial => 1,
+            Self::Unknown => 2,
+            Self::Fail => 3,
+        }
+    }
+
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Pass => "pass",
@@ -506,6 +582,135 @@ pub struct ProtocolResponse {
     pub result: Option<Value>,
 }
 
+/// How a framework requirement relates to a common control.
+///
+/// - `equivalent`: satisfying the common control satisfies the requirement.
+/// - `subset`: the requirement demands less than the common control, so a
+///   common-control pass also passes the requirement.
+/// - `superset`: the requirement demands more; a common-control pass alone
+///   is only partial until the mapping delta also passes.
+/// - `related`: informational only; never auto-passes.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MappingType {
+    Equivalent,
+    Subset,
+    Superset,
+    Related,
+}
+
+impl MappingType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Equivalent => "equivalent",
+            Self::Subset => "subset",
+            Self::Superset => "superset",
+            Self::Related => "related",
+        }
+    }
+
+    pub fn from_str_lossy(s: &str) -> Self {
+        match s {
+            "equivalent" => Self::Equivalent,
+            "subset" => Self::Subset,
+            "superset" => Self::Superset,
+            _ => Self::Related,
+        }
+    }
+
+    /// Whether a common-control result may be inherited by the requirement.
+    pub fn inherits(&self) -> bool {
+        matches!(self, Self::Equivalent | Self::Subset)
+    }
+}
+
+fn default_review_interval_days() -> u32 {
+    365
+}
+fn default_definition_version() -> u32 {
+    1
+}
+fn default_definition_status() -> String {
+    "active".to_string()
+}
+fn default_manual_test() -> RuleSpec {
+    RuleSpec {
+        engine: RuleEngine::Manual,
+        quantifier: "all".to_string(),
+        all_of: vec![],
+        any_of: vec![],
+        none_of: vec![],
+        check_function: None,
+        params: MapValue::new(),
+    }
+}
+
+/// One real-world control, defined once and mapped to many framework
+/// requirements. Definitions ship as versioned data, not code.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CommonControlDefinition {
+    pub id: String,
+    pub title: String,
+    #[serde(default = "default_category")]
+    pub category: String,
+    pub description: String,
+    #[serde(default)]
+    pub evidence_types: Vec<String>,
+    #[serde(default = "default_manual_test")]
+    pub test: RuleSpec,
+    #[serde(default)]
+    pub manual_evidence: Option<ManualEvidenceSpec>,
+    #[serde(default = "default_owner_role")]
+    pub owner_role_hint: String,
+    #[serde(default = "default_review_interval_days")]
+    pub review_interval_days: u32,
+    #[serde(default = "default_definition_version")]
+    pub version: u32,
+    /// `active` or `deprecated` (legacy `draft` data is normalised to
+    /// `active` on load).
+    #[serde(default = "default_definition_status")]
+    pub status: String,
+}
+
+/// The framework-specific extra a `superset` requirement demands beyond the
+/// common control. `evaluation: direct_row` means the delta is the
+/// requirement's own direct evaluation; `rule`/`manual` carry their own spec.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MappingDelta {
+    pub description: String,
+    #[serde(default = "default_delta_evaluation")]
+    pub evaluation: String,
+    #[serde(default)]
+    pub test: Option<RuleSpec>,
+    #[serde(default)]
+    pub manual_evidence: Option<ManualEvidenceSpec>,
+}
+
+fn default_delta_evaluation() -> String {
+    "direct_row".to_string()
+}
+
+/// One framework requirement mapped to one common control. A requirement may
+/// map to several common controls; a common control maps to many requirements.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ControlMappingDefinition {
+    #[serde(default)]
+    pub pack: String,
+    #[serde(default)]
+    pub framework: String,
+    #[serde(default)]
+    pub framework_version: String,
+    pub control_id: String,
+    pub common_control_id: String,
+    pub mapping_type: MappingType,
+    #[serde(default)]
+    pub delta: Option<MappingDelta>,
+    /// `high`, `medium` or `low` mapping confidence, shown to the user.
+    pub confidence: String,
+    #[serde(default)]
+    pub source: String,
+}
+
 fn canonicalize_json(val: &Value) -> Value {
     match val {
         Value::Object(map) => {
@@ -570,6 +775,58 @@ pub fn validate_manifest(val: &Value) -> Result<PluginManifest, String> {
     if manifest.plugin_type == PluginType::Compliance && manifest.framework.is_none() {
         return Err("Compliance plugin manifest must declare 'framework'".to_string());
     }
+    let mut declared_ids = std::collections::HashSet::new();
+    for control in &manifest.provides_controls {
+        if control.id.trim().is_empty() || control.title.trim().is_empty() {
+            return Err("provides_controls entries need a non-empty 'id' and 'title'".to_string());
+        }
+        if !declared_ids.insert(control.id.as_str()) {
+            return Err(format!(
+                "provides_controls declares control id '{}' more than once",
+                control.id
+            ));
+        }
+        if let Some(cc_id) = &control.common_control_id
+            && !is_common_control_id(cc_id)
+        {
+            return Err(format!(
+                "provides_controls entry '{}' declares common_control_id '{cc_id}', which is not a catalogue ID like 'IAM-07'",
+                control.id
+            ));
+        }
+    }
+    let mut seen_cc = std::collections::HashSet::new();
+    for cc_id in &manifest.provides_common_controls {
+        if !is_common_control_id(cc_id) {
+            return Err(format!(
+                "provides_common_controls entry '{cc_id}' is not a catalogue ID like 'IAM-07'"
+            ));
+        }
+        if !seen_cc.insert(cc_id.as_str()) {
+            return Err(format!(
+                "provides_common_controls declares '{cc_id}' more than once"
+            ));
+        }
+    }
+    if let Some(mapping_file) = &manifest.mapping_file {
+        if manifest.plugin_type != PluginType::Compliance {
+            return Err(
+                "mapping_file: only compliance packs can declare a mapping_file, because it maps the pack's own controls to common controls"
+                    .to_string(),
+            );
+        }
+        let path = std::path::Path::new(mapping_file);
+        if mapping_file.trim().is_empty()
+            || path.is_absolute()
+            || path
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            return Err(format!(
+                "mapping_file '{mapping_file}' must be a relative path inside the plugin directory"
+            ));
+        }
+    }
     Ok(manifest)
 }
 
@@ -581,4 +838,14 @@ pub fn validate_control(val: &Value) -> Result<ControlDefinition, String> {
 pub fn validate_evidence(val: &Value) -> Result<EvidenceRecord, String> {
     validate_schema(EVIDENCE_SCHEMA_JSON, val)?;
     serde_json::from_value(val.clone()).map_err(|e| format!("Invalid evidence record: {e}"))
+}
+
+pub fn validate_common_control(val: &Value) -> Result<CommonControlDefinition, String> {
+    validate_schema(COMMON_CONTROL_SCHEMA_JSON, val)?;
+    serde_json::from_value(val.clone()).map_err(|e| format!("Invalid common control: {e}"))
+}
+
+pub fn validate_control_mapping(val: &Value) -> Result<ControlMappingDefinition, String> {
+    validate_schema(CONTROL_MAPPING_SCHEMA_JSON, val)?;
+    serde_json::from_value(val.clone()).map_err(|e| format!("Invalid control mapping: {e}"))
 }

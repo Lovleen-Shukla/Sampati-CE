@@ -3,6 +3,7 @@ pub mod demo;
 pub mod error;
 pub mod middleware;
 pub mod openapi;
+pub mod pagination;
 pub mod routes;
 
 use std::sync::{Arc, RwLock};
@@ -79,6 +80,8 @@ impl AppState {
         {
             let conn = db.lock();
             sync_installed_plugins_table(&settings.plugins_dir, &conn, &registry)?;
+            crate::core::common_controls::sync_bundle(&conn)?;
+            crate::core::citation::seed_framework_metadata(&conn)?;
             reconcile_compliance_plugins(&conn, &registry)?;
         }
 
@@ -245,6 +248,10 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         .route("/v1/users/{id}", patch(routes::auth_users::update_user))
         // Overview, Frameworks, Controls
         .route("/v1/overview", get(routes::overview::overview))
+        .route(
+            "/v1/overview/focus-framework",
+            put(routes::overview::set_focus_framework),
+        )
         .route("/v1/frameworks", get(routes::overview::list_frameworks))
         .route(
             "/v1/posture/history",
@@ -252,8 +259,50 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         )
         .route("/v1/controls", get(routes::overview::list_controls))
         .route(
+            "/v1/controls/summary",
+            get(routes::overview::controls_summary),
+        )
+        .route(
             "/v1/controls/{control_id}",
             get(routes::overview::get_control),
+        )
+        .route(
+            "/v1/controls/{control_id}/evidence-guidance",
+            get(routes::setup::control_evidence_guidance),
+        )
+        // Guided first evidence: checklist + bundled local collector
+        .route(
+            "/v1/setup/first-evidence",
+            get(routes::setup::first_evidence_checklist),
+        )
+        .route(
+            "/v1/setup/local-collector/collect",
+            post(routes::setup::collect_local),
+        )
+        // Common control layer
+        .route(
+            "/v1/common-controls",
+            get(routes::common_controls::list_common_controls),
+        )
+        .route(
+            "/v1/common-controls/posture",
+            get(routes::common_controls::common_control_posture),
+        )
+        .route(
+            "/v1/common-controls/review-queue",
+            get(routes::common_controls::list_review_queue_handler),
+        )
+        .route(
+            "/v1/common-controls/review-queue/{id}/resolve",
+            post(routes::common_controls::resolve_review_queue_handler),
+        )
+        .route(
+            "/v1/common-controls/{id}",
+            get(routes::common_controls::get_common_control),
+        )
+        .route(
+            "/v1/frameworks/metadata",
+            get(routes::common_controls::list_framework_metadata_handler),
         )
         // Marketplace & Plugins
         .route("/v1/marketplace", get(routes::plugins::marketplace_index))

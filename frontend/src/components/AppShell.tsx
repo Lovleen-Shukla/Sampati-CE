@@ -1,33 +1,37 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpenCheck,
   Compass,
-  Database,
   Download,
   FileCheck2,
   LayoutDashboard,
+  Layers,
   Lock,
   LogOut,
   Menu,
   PlugZap,
   Settings,
   ShieldAlert,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { DemoBanner, DemoGuide, ExploreDemoButton } from "@/components/DemoBanner";
+import { EnterpriseUpgradeLink } from "@/components/EnterpriseUpgrade";
+import { BrandMark } from "@/components/BrandMark";
+import { ThemeSelect } from "@/components/ThemeSelect";
 import { t } from "@/i18n";
 import { CATALOGUE_LOCALES, LOCALE_COOKIE, currentLocale } from "@/i18n/locale";
+import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 
 const NAV_ITEMS = [
   { href: "/", labelKey: "nav.overview", icon: LayoutDashboard },
   { href: "/findings", labelKey: "nav.findings", icon: ShieldAlert },
+  { href: "/common-controls", labelKey: "nav.commonControls", icon: Layers },
   { href: "/controls", labelKey: "nav.controls", icon: BookOpenCheck },
   { href: "/applicability", labelKey: "nav.applicability", icon: Compass },
   { href: "/plugins", labelKey: "nav.plugins", icon: PlugZap },
@@ -47,6 +51,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading, logout, demo } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [entityName, setEntityName] = useState<string | null>(null);
+
+  // Community Edition is single-entity: the Active client switcher at
+  // the top of the sidebar is frozen on this entity. Enterprise Edition
+  // injects its client list into this same control (ee-nav.js) and
+  // enables switching between clients under one license.
+  useEffect(() => {
+    let cancelled = false;
+    api.overview()
+      .then((data) => { if (!cancelled) setEntityName(data.entity_name); })
+      .catch(() => { if (!cancelled) setEntityName(null); });
+    return () => { cancelled = true; };
+  }, []);
   const mobileDrawerRef = useDialogFocus(mobileOpen, () => setMobileOpen(false));
 
   if (loading || !user) {
@@ -54,16 +71,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="surface-ambient flex min-h-screen flex-col items-center justify-center bg-[#f3f6fb] px-4 text-navy-700"
+        className="surface-ambient flex min-h-screen flex-col items-center justify-center bg-surface px-4 text-primary"
       >
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-900 text-saffron-400 shadow-md ring-1 ring-navy-700">
-          <ShieldCheck className="h-6 w-6 animate-pulse" aria-hidden="true" />
-        </div>
-        <div className="mt-3 text-sm font-semibold tracking-tight text-navy-900">
+        <BrandMark className="h-11 w-11 animate-pulse shadow-md" tone="auto" />
+        <div className="mt-3 text-sm font-semibold tracking-tight text-primary">
           {t("brand.name")}
         </div>
-        <div className="mt-1 text-xs text-slate-600">
-          {loading ? "Verifying session..." : "Redirecting to sign in..."}
+        <div className="mt-1 text-xs text-muted">
+          {loading ? t("appShell.verifyingSession") : t("appShell.redirectingToSignIn")}
         </div>
       </div>
     );
@@ -74,9 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="border-b border-white/10 px-5 py-5">
         <div className="flex items-center justify-between">
           <Link href="/" className="group flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-saffron-300 to-saffron-500 text-navy-950 shadow-glow ring-1 ring-saffron-200/40 transition group-hover:scale-105">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            </div>
+            <BrandMark className="h-10 w-10 shrink-0 shadow-glow transition group-hover:scale-105" />
             <div>
               <div className="text-lg font-extrabold leading-none tracking-tight text-white">
                 {t("brand.name")}
@@ -85,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {t("brand.edition")}
               </div>
               {demo && (
-                <div className="ml-1.5 mt-1.5 inline-flex items-center rounded bg-violet-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
+                <div className="ml-1.5 mt-1.5 inline-flex items-center rounded bg-saffron-400 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
                   {t("demo.badge")}
                 </div>
               )}
@@ -94,22 +107,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            aria-label="Close navigation menu"
+            aria-label={t("appShell.closeNavigationMenu")}
             className="rounded-lg p-1.5 text-navy-200 hover:bg-white/10 lg:hidden"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-200">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" aria-hidden="true" />
-          <Database className="h-3 w-3 text-emerald-300" aria-hidden="true" />
-          <span className="truncate">Local-first SQLite WAL</span>
-          <Lock className="ml-auto h-3 w-3 text-emerald-300/80" aria-hidden="true" />
+        <div className="mt-4" data-ee-client-wrap>
+          <label htmlFor="active-client-select" className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-navy-300">
+            {t("appShell.activeClient")}
+          </label>
+          <div className="relative">
+            <select
+              id="active-client-select"
+              data-ee-client-select
+              disabled
+              title={t("appShell.singleEntityHint")}
+              className="w-full appearance-none truncate rounded-lg border border-white/15 bg-white/5 px-2.5 py-2 pr-8 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-90"
+            >
+              <option value="">{entityName ?? t("appShell.loadingClient")}</option>
+            </select>
+            <Lock className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-navy-300" data-ee-client-lock aria-hidden="true" />
+          </div>
+          {/* Visible on every screen size, not hover-only: the disabled
+              switcher must never be a dead end. */}
+          <p className="mt-1.5 text-[11px] leading-snug text-navy-300">
+            {t("appShell.singleEntityHint")}{" "}
+            <EnterpriseUpgradeLink
+              surface="client-switcher"
+              className="inline-flex items-center gap-1 font-bold text-saffron-300 hover:underline"
+            />
+          </p>
         </div>
       </div>
 
-      <nav aria-label="Primary navigation" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav aria-label={t("appShell.primaryNavigation")} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV_ITEMS.map(({ href, labelKey, icon: Icon }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (
@@ -121,7 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className={`group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
                 active
                   ? "bg-white/12 font-semibold text-white shadow-sm ring-1 ring-saffron-400/40"
-                  : "text-navy-200 hover:bg-white/5 hover:text-white"
+                  : "text-navy-200 hover:bg-white/10 hover:text-white"
               }`}
             >
               {active && (
@@ -144,7 +177,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="border-t border-white/10 bg-black/20 p-4">
         <div className="mb-3 flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-700 text-xs font-bold text-saffron-300 ring-1 ring-white/15">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-saffron-300 ring-1 ring-white/15">
             {initialsFrom(user.full_name)}
           </div>
           <div className="min-w-0 flex-1">
@@ -159,6 +192,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="mb-2 empty:hidden">
           <ExploreDemoButton variant="dark" />
+        </div>
+        <div className="mb-2">
+          <ThemeSelect />
         </div>
         <div className="mb-2">
           <label htmlFor="locale-select" className="mb-1 block text-[11px] font-medium text-navy-200">
@@ -192,7 +228,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="surface-ambient flex min-h-screen flex-col bg-[#f3f6fb] lg:flex-row">
+    <div className="surface-ambient flex min-h-screen flex-col bg-surface lg:flex-row">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-saffron-400 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-950"
@@ -202,12 +238,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-navy-950/95 px-4 py-3 text-white backdrop-blur-md lg:hidden">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-saffron-400 text-navy-950">
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-          </div>
+          <BrandMark className="h-8 w-8 shrink-0" />
           <span className="font-bold tracking-tight">{t("brand.name")}</span>
           {demo && (
-            <span className="rounded bg-violet-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
+            <span className="rounded bg-saffron-400 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
               {t("demo.badge")}
             </span>
           )}
@@ -215,7 +249,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          aria-label="Open navigation menu"
+          aria-label={t("appShell.openNavigationMenu")}
           aria-expanded={mobileOpen}
           aria-controls="mobile-nav-drawer"
           className="rounded-lg p-1.5 text-navy-100 hover:bg-white/10"
@@ -230,14 +264,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ref={mobileDrawerRef}
           role="dialog"
           aria-modal="true"
-          aria-label="Navigation menu"
+          aria-label={t("appShell.navigationMenu")}
           tabIndex={-1}
           className="fixed inset-0 z-50 flex lg:hidden"
         >
           <div className="h-full w-72 shrink-0 shadow-2xl">{sidebarContent}</div>
           <button
             type="button"
-            aria-label="Dismiss navigation"
+            aria-label={t("appShell.dismissNavigation")}
             className="flex-1 bg-navy-950/60 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
@@ -246,7 +280,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <aside
         className="hidden w-64 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen"
-        aria-label="Primary navigation"
+        aria-label={t("appShell.primaryNavigation")}
       >
         {sidebarContent}
       </aside>

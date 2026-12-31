@@ -9,11 +9,17 @@ use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
 use crate::core::security::Role;
 
-pub async fn healthz() -> Json<Value> {
+pub async fn healthz(State(state): State<AppState>) -> Json<Value> {
+    // Edition comes from the extension hooks, so Enterprise reports
+    // "enterprise" here instead of a hard-coded Community label.
     Json(json!({
         "status": "ok",
-        "service": "sampati-ce",
-        "edition": "community",
+        "service": if state.extensions.edition() == "enterprise" {
+            "sampati-ee"
+        } else {
+            "sampati-ce"
+        },
+        "edition": state.extensions.edition(),
     }))
 }
 

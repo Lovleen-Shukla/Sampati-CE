@@ -191,9 +191,35 @@ export function mappedFrameworks(
     .filter((entry) => entry.frameworks.length > 0);
 }
 
-/** `data_inventory` -> `Data inventory`, for display only. */
-export function requirementLabel(requirement: string): string {
-  if (requirement === NO_REQUIREMENT) return "No evidence requirement declared";
+/** `data_inventory` -> `Data inventory`; the caller supplies the translated fallback. */
+export function requirementLabel(requirement: string, noRequirementLabel: string): string {
+  if (requirement === NO_REQUIREMENT) return noRequirementLabel;
   const words = requirement.replace(/[_-]+/g, " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Requirement coverage as reported by GET /v1/controls/summary. */
+export interface RequirementCoverageLike {
+  requirement: string;
+  control_count: number;
+  frameworks: FrameworkCount[];
+}
+
+/**
+ * Same answer as mappedFrameworks, but from server-side requirement
+ * coverage instead of every synced control, so the controls page never
+ * has to download the whole catalogue to draw its badges.
+ */
+export function mappedFrameworksFromCoverage(
+  control: Control,
+  coverage: RequirementCoverageLike[]
+): Array<{ requirement: string; frameworks: FrameworkCount[] }> {
+  const wanted = new Set((control.requires ?? []).map((r) => r.trim()).filter(Boolean));
+  return coverage
+    .filter((g) => wanted.has(g.requirement))
+    .map((g) => ({
+      requirement: g.requirement,
+      frameworks: g.frameworks.filter((f) => f.framework !== control.framework),
+    }))
+    .filter((entry) => entry.frameworks.length > 0);
 }

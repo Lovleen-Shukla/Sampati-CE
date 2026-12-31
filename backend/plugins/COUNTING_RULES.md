@@ -87,6 +87,5 @@ Notes on the rows that need them:
   quoted as the size of the law.
 
 Pack text is paraphrased and mapped to official sources. These packs
-support compliance work; they are not legal advice or certification, and
-independent expert review is still strengthening them. See
+support compliance work; they are not legal advice or certification. See
 `GAPS_AND_NEXT_STEPS.md` for what remains open per pack.

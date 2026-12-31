@@ -1,11 +1,13 @@
 // Run with: npm run test:unit
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import {
   NO_REQUIREMENT,
   groupByRequirement,
   mappedFrameworks,
+  mappedFrameworksFromCoverage,
   requirementLabel,
   searchControls,
   summarizeMapping,
@@ -194,8 +196,35 @@ describe("mappedFrameworks", () => {
 });
 
 describe("requirementLabel", () => {
+  const fallback = JSON.parse(
+    readFileSync(new URL("../../src/i18n/en.json", import.meta.url), "utf8"),
+  ).controls.noEvidenceRequirement;
+
   it("turns an evidence type into a readable label", () => {
-    assert.equal(requirementLabel("data_inventory"), "Data inventory");
-    assert.equal(requirementLabel(NO_REQUIREMENT), "No evidence requirement declared");
+    assert.equal(requirementLabel("data_inventory", fallback), "Data inventory");
+    assert.equal(requirementLabel(NO_REQUIREMENT, fallback), "No evidence requirement declared");
+  });
+
+  it("uses the supplied fallback literally without changing evidence type labels", () => {
+    const translated = "$& {requirement} fallback";
+    assert.equal(requirementLabel(NO_REQUIREMENT, translated), translated);
+    assert.equal(requirementLabel("data_inventory", translated), "Data inventory");
+  });
+});
+
+describe("mappedFrameworksFromCoverage", () => {
+  it("matches mappedFrameworks using server coverage instead of all controls", () => {
+    const groups = groupByRequirement(controls);
+    const coverage = groups.map((g) => ({
+      requirement: g.requirement,
+      control_count: g.controls.length,
+      frameworks: g.frameworks,
+    }));
+    for (const c of controls) {
+      assert.deepEqual(
+        mappedFrameworksFromCoverage(c, coverage),
+        mappedFrameworks(c, groups)
+      );
+    }
   });
 });

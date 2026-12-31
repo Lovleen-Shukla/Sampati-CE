@@ -25,8 +25,14 @@ import { PostureRing } from "@/components/PostureRing";
 import { PostureTrend } from "@/components/PostureTrend";
 import { t } from "@/i18n";
 import { api, exportAndDownload } from "@/lib/api-client";
+import {
+  commonControlPosture,
+  overviewCommonControlPosture,
+  type CommonControlPosture,
+} from "@/lib/common-controls";
 import { useAuth } from "@/lib/auth-context";
-import type { Overview } from "@/lib/openapi.types";
+import { isUnevaluated, primaryAction, setupProgress } from "@/lib/posture-state";
+import type { FirstEvidenceChecklist, Overview } from "@/lib/openapi.types";
 
 export default function OverviewPage() {
   const { hasRole, demo } = useAuth();
@@ -36,20 +42,65 @@ export default function OverviewPage() {
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Common-control posture is a separate headline number: counted once per
+  // real control, never blended with the per-framework posture below.
+  const [ccPosture, setCcPosture] = useState<CommonControlPosture | null>(null);
+  const [ccUnavailable, setCcUnavailable] = useState(false);
+  const [checklist, setChecklist] = useState<FirstEvidenceChecklist | null>(null);
+  const [collectingLocal, setCollectingLocal] = useState(false);
+  const [localNotice, setLocalNotice] = useState<string | null>(null);
   const exportInFlightRef = useRef(false);
 
   const load = async () => {
     try {
       setError(null);
-      setData(await api.overview());
+      const overview = await api.overview();
+      setData(overview);
+      const embedded = overviewCommonControlPosture(overview);
+      if (embedded) {
+        setCcPosture(embedded);
+        setCcUnavailable(false);
+      } else {
+        // Older servers do not embed it in the overview payload; derive the
+        // same headline from the common-controls list. If that endpoint is
+        // absent too, the headline degrades to a plain note.
+        try {
+          setCcPosture(commonControlPosture(await api.listCommonControls()));
+          setCcUnavailable(false);
+        } catch {
+          setCcPosture(null);
+          setCcUnavailable(true);
+        }
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load overview");
+      setError(err instanceof Error ? err.message : t("overview.loadFailed"));
     }
   };
 
   useEffect(() => {
     load();
+    // Guided first evidence (#123); older servers simply have no panel.
+    api.firstEvidenceChecklist().then(setChecklist).catch(() => setChecklist(null));
   }, []);
+
+  const handleCollectLocal = async () => {
+    setCollectingLocal(true);
+    setError(null);
+    try {
+      const result = await api.collectLocalSystem();
+      setLocalNotice(
+        t("overview.localCollectorDone")
+          .replace("{pass}", () => String(result.evaluation.pass))
+          .replace("{unknown}", () => String(result.evaluation.unknown))
+      );
+      await load();
+      api.firstEvidenceChecklist().then(setChecklist).catch(() => undefined);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("overview.evaluationFailed"));
+    } finally {
+      setCollectingLocal(false);
+    }
+  };
 
   const handleEvaluate = async () => {
     setRunning(true);
@@ -59,7 +110,7 @@ export default function OverviewPage() {
       await load();
       setTrendRefresh((n) => n + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Evaluation failed");
+      setError(err instanceof Error ? err.message : t("overview.evaluationFailed"));
     } finally {
       setRunning(false);
     }
@@ -75,10 +126,24 @@ export default function OverviewPage() {
     try {
       const { record, filename } = await exportAndDownload({ format, framework });
       setExportNotice(
-        `Downloaded ${filename} (${record.row_count} ${record.row_count === 1 ? "row" : "rows"} · SHA-256: ${record.checksum.slice(0, 12)}...)`
+        t("exports.downloadNotice").replace(/\{(filename|count|rows|checksum)\}/g, (_, name: string) => {
+          const values: Record<string, string> = {
+            filename: String(filename),
+            count: String(record.row_count),
+            rows: String(record.row_count === 1 ? t("exports.row") : t("exports.rows")),
+            checksum: String(record.checksum.slice(0, 12)),
+          };
+          return values[name];
+        })
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Failed to export ${framework} ${format.toUpperCase()}`);
+      setError(err instanceof Error ? err.message : t("overview.exportFailed").replace(/\{(framework|format)\}/g, (_, name: string) => {
+        const values: Record<string, string> = {
+          framework: String(framework),
+          format: String(format.toUpperCase()),
+        };
+        return values[name];
+      }));
     } finally {
       exportInFlightRef.current = false;
       setExportingKey(null);
@@ -95,49 +160,100 @@ export default function OverviewPage() {
   // The demo workspace has no platform plugin on purpose; the setup checklist does not apply.
   const hasCompliance =
     data !== null && (data.total_controls > 0 || (data.plugin_counts.installed_compliance || 0) > 0);
-  const hasPlatform =
-    data !== null &&
-    ((data.plugin_counts.total || 0) > 0 || (data.plugin_counts.installed_platform || 0) > 0);
-  const needsSetup = !demo && data !== null && (!hasCompliance || !hasPlatform);
+  // Connect step is done only when a platform is actually connected and
+  // configured — merely installed does not count (#128). Older servers
+  // without connected_platform fall back to any healthy/configured instance.
+  const connectedPlatforms = data
+    ? (data.plugin_counts.connected_platform ??
+      (data.plugin_counts.healthy || 0) + (data.plugin_counts.configured || 0))
+    : 0;
+  const platformConnected = data !== null && connectedPlatforms > 0;
+  const focusChosen = Boolean(data?.focus_framework);
+  const progress = setupProgress({
+    focusChosen,
+    hasCompliance,
+    platformConnected,
+  });
+  const needsSetup = !demo && data !== null && !progress.complete;
+  const headlineUnevaluated = data
+    ? data.headline_state
+      ? data.headline_state === "not_evaluated"
+      : isUnevaluated({
+          pass: data.status_counts.pass || 0,
+          fail: data.status_counts.fail || 0,
+          partial: data.status_counts.partial || 0,
+          unknown: data.status_counts.unknown || 0,
+        })
+    : false;
+  const leadAction = primaryAction({
+    platformConnected,
+    hasEvidence: Boolean(data?.has_evidence),
+  });
+
+  const handleFocusChange = async (framework: string) => {
+    try {
+      await api.setFocusFramework(framework || null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("overview.loadFailed"));
+    }
+  };
 
   return (
     <AppShell>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-navy-900">
+            <h1 className="text-2xl font-extrabold tracking-tight text-primary">
               {t("overview.title")}
             </h1>
             {data && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-navy-200 bg-white px-3 py-0.5 text-xs font-semibold text-navy-700 shadow-2xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-0.5 text-xs font-semibold text-primary shadow-2xs">
                 <span className="h-1.5 w-1.5 rounded-full bg-saffron-400" aria-hidden="true" />
                 {data.organization_name} · {data.entity_name}
               </span>
             )}
           </div>
-          <p className="mt-1 text-sm text-slate-600">{t("overview.subtitle")}</p>
+          <p className="mt-1 text-sm text-muted">{t("overview.subtitle")}</p>
         </div>
-        {hasRole("editor") && (
-          <button
-            type="button"
-            disabled={running}
-            aria-busy={running}
-            onClick={handleEvaluate}
-            className="inline-flex items-center gap-2 rounded-xl bg-navy-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-700 disabled:opacity-60"
-          >
-            <RefreshCw className={`h-4 w-4 ${running ? "animate-spin" : ""}`} aria-hidden="true" />
-            {t("overview.runEvaluation")}
-          </button>
-        )}
+        {hasRole("editor") &&
+          (data && leadAction === "connect" && !demo ? (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <Link
+                href="/plugins?tab=platform#marketplace"
+                className="inline-flex items-center gap-2 rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover"
+              >
+                <PlugZap className="h-4 w-4" aria-hidden="true" />
+                {t("overview.connectPlatformAction")}
+              </Link>
+              <Link
+                href="/evidence"
+                className="inline-flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-2.5 text-sm font-semibold text-primary shadow-sm transition hover:bg-surface-muted"
+              >
+                {t("overview.addEvidenceAction")}
+              </Link>
+            </span>
+          ) : (
+            <button
+              type="button"
+              disabled={running}
+              aria-busy={running}
+              onClick={handleEvaluate}
+              className="inline-flex items-center gap-2 rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
+            >
+              <RefreshCw className={`h-4 w-4 ${running ? "animate-spin" : ""}`} aria-hidden="true" />
+              {t("overview.runEvaluation")}
+            </button>
+          ))}
       </div>
 
       {exportNotice && (
         <div
           role="status"
           aria-live="polite"
-          className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          className="mt-4 flex items-center gap-2 rounded-xl border border-success-line bg-success-soft px-4 py-3 text-sm text-success-strong"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-success-strong" aria-hidden="true" />
           <span>{exportNotice}</span>
         </div>
       )}
@@ -145,14 +261,46 @@ export default function OverviewPage() {
       {error && (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="mt-4 rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-strong"
         >
           {error}
         </div>
       )}
 
+      {data && data.next_actions && data.next_actions.length > 0 && (
+        <section
+          aria-label={t("overview.nextActions")}
+          className="mt-5 rounded-2xl border border-warning-line bg-warning-soft p-5 shadow-card"
+        >
+          <h2 className="flex items-center gap-2 text-sm font-bold tracking-tight text-warning-strong">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            {t("overview.nextActions")}
+          </h2>
+          <ul className="mt-3 space-y-2">
+            {data.next_actions.map((action) => (
+              <li
+                key={`${action.kind}-${action.control_id}`}
+                className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-card px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-primary">{action.title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted">{action.detail}</p>
+                </div>
+                <Link
+                  href="/evidence"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-surface-strong"
+                >
+                  {t("evidence.manualTab")}
+                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {needsSetup && (
-        <section className="mt-5 rounded-2xl border border-saffron-300/80 bg-gradient-to-r from-navy-900 via-navy-800 to-navy-900 p-5 text-white shadow-card">
+        <section className="mt-5 rounded-2xl border border-accent-line/80 bg-gradient-to-r from-navy-900 via-navy-800 to-navy-900 p-5 text-white shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-saffron-400 text-navy-950">
@@ -160,10 +308,12 @@ export default function OverviewPage() {
               </div>
               <div>
                 <h2 className="text-sm font-bold tracking-tight text-white">
-                  First-Run Setup Checklist · Step 2 of 2
+                  {t("overview.setupChecklist")
+                    .replace("{current}", () => String(progress.currentStep))
+                    .replace("{total}", () => String(progress.totalSteps))}
                 </h2>
                 <p className="text-xs text-navy-200">
-                  Install your Compliance &amp; Platform plugins from the UI — persisted across restarts until manually removed.
+                  {t("overview.setupInstructions")}
                 </p>
               </div>
             </div>
@@ -171,37 +321,74 @@ export default function OverviewPage() {
               href="/plugins#marketplace"
               className="inline-flex items-center gap-1.5 rounded-xl bg-saffron-400 px-3.5 py-2 text-xs font-bold text-navy-950 shadow-sm transition hover:bg-saffron-300"
             >
-              Open Marketplace
+              {t("overview.openMarketplace")}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <SetupStep
-              done={true}
-              step="Step 1"
-              title="Workspace & Admin Ready"
-              desc={`${data.organization_name} initialized`}
+              done={progress.steps[0]}
+              step={t("overview.setupStepOne")}
+              title={t("overview.workspaceReady")}
+              desc={t("overview.organizationInitialized").replace("{organization}", () => String(data.organization_name))}
             />
             <SetupStep
-              done={hasCompliance}
-              step="Step 2"
-              title="Install Compliance Pack"
+              done={progress.steps[1]}
+              step={t("overview.setupStepTwo")}
+              title={t("overview.chooseFocusFramework")}
+              desc={
+                focusChosen
+                  ? t("overview.focusFrameworkChosen").replace("{framework}", () => String(data.focus_framework))
+                  : t("overview.focusFrameworkPick")
+              }
+            >
+              {hasRole("admin") && data.frameworks.length > 0 && (
+                <span className="mt-2 flex flex-wrap items-center gap-2">
+                  <label htmlFor="focus-framework" className="sr-only">
+                    {t("overview.focusFrameworkLabel")}
+                  </label>
+                  <select
+                    id="focus-framework"
+                    value={data.focus_framework || ""}
+                    onChange={(e) => handleFocusChange(e.target.value)}
+                    className="min-w-0 flex-1 rounded-lg border border-white/20 bg-navy-950 px-2 py-1.5 text-xs font-semibold text-white"
+                  >
+                    <option value="">{t("overview.focusFrameworkNone")}</option>
+                    {data.frameworks.map((fw) => (
+                      <option key={fw.framework} value={fw.framework}>
+                        {fw.framework}
+                      </option>
+                    ))}
+                  </select>
+                  <Link
+                    href="/plugins?tab=compliance#marketplace"
+                    className="text-[11px] font-semibold text-saffron-300 underline"
+                  >
+                    {t("overview.enableOtherPacks")}
+                  </Link>
+                </span>
+              )}
+            </SetupStep>
+            <SetupStep
+              done={progress.steps[2]}
+              step={t("overview.setupStepThree")}
+              title={t("overview.installCompliancePack")}
               desc={
                 hasCompliance
-                  ? `${data.total_controls} control(s) active`
-                  : "Install from the Marketplace"
+                  ? t("overview.activeControls").replace("{count}", () => String(data.total_controls))
+                  : t("overview.installFromMarketplace")
               }
               href="/plugins?tab=compliance#marketplace"
             />
             <SetupStep
-              done={hasPlatform}
-              step="Step 3"
-              title="Install & Connect Platform"
+              done={progress.steps[3]}
+              step={t("overview.setupStepFour")}
+              title={t("overview.connectPlatform")}
               desc={
-                hasPlatform
-                  ? `${data.plugin_counts.installed_platform || data.plugin_counts.total} platform plugin(s) installed`
-                  : "Install from the Marketplace & connect"
+                platformConnected
+                  ? t("overview.connectedPlatforms").replace("{count}", () => String(connectedPlatforms))
+                  : t("overview.installAndConnect")
               }
               href="/plugins?tab=platform#marketplace"
             />
@@ -209,13 +396,77 @@ export default function OverviewPage() {
         </section>
       )}
 
+      {!demo && data && checklist && (needsSetup || passingControls === 0) && (
+        <section className="mt-5 rounded-2xl border border-line bg-card p-5 shadow-card">
+          <h2 className="text-sm font-bold tracking-tight text-primary">
+            {t("overview.firstEvidenceTitle")}
+          </h2>
+          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted">
+            {t("overview.firstEvidenceIntro")}
+          </p>
+          {localNotice && (
+            <p role="status" className="mt-3 rounded-xl border border-success-line bg-success-soft px-3 py-2 text-xs text-success-strong">
+              {localNotice}
+            </p>
+          )}
+          <ol className="mt-4 space-y-3">
+            {checklist.steps.slice(0, 6).map((step) => (
+              <li key={step.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-surface-muted p-3">
+                <div className="min-w-0 max-w-3xl">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-primary">
+                    {step.title}
+                    <span className="rounded-full bg-surface-muted px-2 py-0.5 font-medium text-primary">
+                      {t("overview.controlsAffected").replace("{count}", () => String(step.controls_affected))}
+                    </span>
+                    {step.done && (
+                      <span className="rounded-full bg-success-soft px-2 py-0.5 font-medium text-success-strong">
+                        {t("overview.stepDone")}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">{step.action}</p>
+                </div>
+                {step.id === "bundled-local-collector" && hasRole("editor") && (
+                  <button
+                    type="button"
+                    disabled={collectingLocal}
+                    aria-busy={collectingLocal}
+                    onClick={handleCollectLocal}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-action px-3.5 py-2 text-xs font-bold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
+                  >
+                    {collectingLocal ? t("overview.collectingLocal") : t("overview.runLocalCollector")}
+                  </button>
+                )}
+                {step.id === "manual-evidence" && (
+                  <Link
+                    href="/evidence"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3.5 py-2 text-xs font-bold text-primary shadow-sm transition hover:bg-surface-muted"
+                  >
+                    {t("overview.uploadManualEvidence")}
+                  </Link>
+                )}
+                {step.route === "connector" && !step.done && (
+                  <Link
+                    href="/plugins#marketplace"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3.5 py-2 text-xs font-bold text-primary shadow-sm transition hover:bg-surface-muted"
+                  >
+                    {t("overview.openMarketplace")}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+          <p className="mt-3 text-[11px] leading-relaxed text-muted">{checklist.enterprise_note}</p>
+        </section>
+      )}
+
       {!data && !error && (
         <div role="status" aria-live="polite" className="mt-6 grid gap-5 lg:grid-cols-12">
-          <span className="sr-only">Loading compliance overview...</span>
-          <div className="h-44 animate-pulse rounded-2xl bg-white lg:col-span-5" />
+          <span className="sr-only">{t("overview.loading")}</span>
+          <div className="h-44 animate-pulse rounded-2xl bg-card lg:col-span-5" />
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:col-span-7">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="h-24 animate-pulse rounded-2xl bg-white" />
+              <div key={i} className="h-24 animate-pulse rounded-2xl bg-card" />
             ))}
           </div>
         </div>
@@ -223,68 +474,155 @@ export default function OverviewPage() {
 
       {data && (
         <div className="mt-6 space-y-6">
+          <section
+            aria-label={t("overview.commonControlPosture")}
+            className="rounded-2xl border border-line border-l-4 border-l-saffron-400 bg-card p-6 shadow-card"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold tracking-tight text-primary">
+                  {t("overview.commonControlPosture")}
+                </h2>
+                <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
+                  {t("overview.commonControlPostureNote")}
+                </p>
+              </div>
+              <Link
+                href="/common-controls"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-surface-strong"
+              >
+                {t("overview.viewCommonControls")}
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+            {ccPosture && ccPosture.total > 0 ? (
+              <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
+                <div>
+                  {isUnevaluated(ccPosture) ? (
+                    <>
+                      <span className="text-4xl font-extrabold tracking-tight text-muted">
+                        —
+                      </span>
+                      <span className="ml-2 text-xs font-semibold text-muted">
+                        {t("overview.notYetEvaluated")} · {ccPosture.total}{" "}
+                        {t("overview.controls")}
+                      </span>
+                      <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted">
+                        {t("overview.notYetEvaluatedNote")}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <span className="tabular-nums text-4xl font-extrabold tracking-tight text-primary">
+                        {ccPosture.score.toFixed(0)}%
+                      </span>
+                      <span className="ml-2 text-xs font-semibold text-muted">
+                        {ccPosture.pass} {t("trend.of")} {ccPosture.total} {t("overview.commonControlsPassing")}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs font-medium">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                    <dt className="text-success-strong">{t("status.pass")}</dt>
+                    <dd className="tabular-nums font-bold text-primary">{ccPosture.pass}</dd>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
+                    <dt className="text-danger-strong">{t("status.fail")}</dt>
+                    <dd className="tabular-nums font-bold text-primary">{ccPosture.fail}</dd>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
+                    <dt className="text-warning-strong">{t("status.partial")}</dt>
+                    <dd className="tabular-nums font-bold text-primary">{ccPosture.partial}</dd>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-faint" aria-hidden="true" />
+                    <dt className="text-muted">{t("status.unknown")}</dt>
+                    <dd className="tabular-nums font-bold text-primary">{ccPosture.unknown}</dd>
+                  </div>
+                </dl>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-muted">
+                {ccUnavailable
+                  ? t("overview.commonControlsUnavailable")
+                  : t("commonControls.empty")}
+              </p>
+            )}
+          </section>
           <div className="grid gap-5 lg:grid-cols-12">
-            <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-5">
+            <div className="min-w-0 rounded-2xl border border-line bg-card p-6 shadow-card lg:col-span-5">
               <PostureRing
-                score={data.overall_posture_score}
-                label={t("overview.postureScore")}
-                passingControls={passingControls}
-                totalControls={data.total_controls}
+                score={data.headline_posture_score ?? data.overall_posture_score}
+                label={
+                  data.headline_framework
+                    ? t("overview.headlinePosture").replace(
+                        "{framework}",
+                        () => String(data.headline_framework)
+                      )
+                    : t("overview.frameworkRowPosture")
+                }
+                passingControls={data.headline_pass_count ?? passingControls}
+                totalControls={data.headline_total_controls ?? data.total_controls}
+                unevaluated={headlineUnevaluated}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 lg:col-span-7">
               <MetricCard
-                label="Controls"
+                label={t("overview.controls")}
                 value={data.total_controls}
                 tone="navy"
                 icon={<Layers className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/controls"
               />
               <MetricCard
-                label="Passing"
+                label={t("overview.passing")}
                 value={data.status_counts.pass || 0}
                 tone="emerald"
                 icon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/findings?status=pass"
               />
               <MetricCard
-                label="Failing"
+                label={t("overview.failing")}
                 value={data.status_counts.fail || 0}
                 tone="red"
                 icon={<ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/findings?status=fail"
               />
               <MetricCard
-                label="Unknown"
+                label={t("status.unknown")}
                 value={data.status_counts.unknown || 0}
                 tone="slate"
                 icon={<HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/findings?status=unknown"
               />
               <MetricCard
-                label="Partial"
+                label={t("status.partial")}
                 value={data.status_counts.partial || 0}
                 tone="amber"
                 icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/findings?status=partial"
               />
               <MetricCard
-                label="Platforms"
+                label={t("overview.platforms")}
                 value={data.plugin_counts.total || 0}
                 tone="navy"
                 icon={<PlugZap className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/plugins"
               />
               <MetricCard
-                label="Healthy"
+                label={t("overview.healthy")}
                 value={data.plugin_counts.healthy || 0}
                 tone="emerald"
                 icon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
                 href="/plugins"
               />
               <MetricCard
-                label="Degraded"
+                label={t("overview.degraded")}
                 value={
                   (data.plugin_counts.degraded || 0) +
                   (data.plugin_counts.partial || 0) +
@@ -305,30 +643,30 @@ export default function OverviewPage() {
           )}
 
           <div className="grid gap-6 lg:grid-cols-12">
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-7">
+            <section className="rounded-2xl border border-line bg-card p-6 shadow-card lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-bold tracking-tight text-navy-900">
+                  <h2 className="text-base font-bold tracking-tight text-primary">
                     {t("overview.frameworks")}
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Control pass ratio across synced compliance packs
+                  <p className="mt-0.5 text-xs text-muted">
+                    {t("overview.frameworkProgressNote")}
                   </p>
                 </div>
                 <Link
                   href="/findings"
-                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700 transition hover:bg-navy-100"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-surface-strong"
                 >
-                  View findings
+                  {t("overview.viewFindings")}
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
 
               {data.frameworks.length === 0 ? (
-                <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-500">
+                <div className="mt-4 rounded-xl border border-dashed border-line bg-surface-muted p-5 text-sm text-muted">
                   {t("overview.noFrameworks")}{" "}
-                  <Link href="/plugins?tab=compliance#marketplace" className="font-semibold text-navy-700 underline">
-                    Install compliance plugin →
+                  <Link href="/plugins?tab=compliance#marketplace" className="font-semibold text-primary underline">
+                    {t("overview.installCompliancePlugin")}
                   </Link>
                 </div>
               ) : (
@@ -343,72 +681,96 @@ export default function OverviewPage() {
                     return (
                       <div
                         key={fw.framework}
-                        className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 transition hover:border-navy-200 hover:bg-white"
+                        className="rounded-xl border border-line bg-surface-muted p-4 transition hover:border-line hover:bg-card"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-navy-900">{fw.framework}</span>
-                            <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">
+                            <span className="font-bold text-primary">{fw.framework}</span>
+                            <span className="rounded bg-surface-strong px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted">
                               v{fw.framework_version}
                             </span>
                           </div>
-                          <span className="tabular-nums whitespace-nowrap text-sm font-bold text-navy-800">
-                            {fw.posture_score.toFixed(1)}% ({fw.pass_count}/{fw.control_count} passing)
+                          <span className="tabular-nums whitespace-nowrap text-sm font-bold text-primary">
+                            {isUnevaluated({
+                              pass: fw.pass_count,
+                              fail: fw.fail_count,
+                              partial: fw.partial_count,
+                              unknown: fw.unknown_count,
+                            }) ? (
+                              <span className="font-semibold text-muted">
+                                {t("overview.notYetEvaluated")} ({fw.control_count}{" "}
+                                {t("overview.controls")})
+                              </span>
+                            ) : (
+                              <>
+                                {fw.posture_score.toFixed(1)}% ({fw.pass_count}/{fw.control_count} {t("overview.passingSuffix")}
+                              </>
+                            )}
                           </span>
                         </div>
 
                         <div
                           role="img"
-                          aria-label={`${fw.framework} control breakdown: ${fw.pass_count} pass, ${fw.fail_count} fail, ${fw.partial_count} partial, ${fw.unknown_count} unknown out of ${fw.control_count} controls`}
-                          className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200"
+                          aria-label={t("overview.frameworkBreakdown").replace(/\{(framework|pass|fail|partial|unknown|total)\}/g, (_, name: string) => {
+                            const values: Record<string, string> = {
+                              framework: String(fw.framework),
+                              pass: String(fw.pass_count),
+                              fail: String(fw.fail_count),
+                              partial: String(fw.partial_count),
+                              unknown: String(fw.unknown_count),
+                              total: String(fw.control_count),
+                            };
+                            return values[name];
+                          })}
+                          className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-surface-strong"
                         >
                           {pPct > 0 && (
                             <div
                               className="h-full bg-emerald-500 transition-all"
                               style={{ width: `${pPct}%` }}
-                              title={`Pass: ${fw.pass_count}`}
+                              title={t("overview.passCount").replace("{count}", () => String(fw.pass_count))}
                             />
                           )}
                           {fPct > 0 && (
                             <div
                               className="h-full bg-rose-500 transition-all"
                               style={{ width: `${fPct}%` }}
-                              title={`Fail: ${fw.fail_count}`}
+                              title={t("overview.failCount").replace("{count}", () => String(fw.fail_count))}
                             />
                           )}
                           {parPct > 0 && (
                             <div
                               className="h-full bg-amber-400 transition-all"
                               style={{ width: `${parPct}%` }}
-                              title={`Partial: ${fw.partial_count}`}
+                              title={t("overview.partialCount").replace("{count}", () => String(fw.partial_count))}
                             />
                           )}
                           {uPct > 0 && (
                             <div
-                              className="h-full bg-slate-400 transition-all"
+                              className="h-full bg-faint transition-all"
                               style={{ width: `${uPct}%` }}
-                              title={`Unknown: ${fw.unknown_count}`}
+                              title={t("overview.unknownCount").replace("{count}", () => String(fw.unknown_count))}
                             />
                           )}
                         </div>
 
                         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
                           <div className="flex flex-wrap gap-3">
-                            <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                            <span className="inline-flex items-center gap-1.5 text-success-strong">
                               <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                              Pass: <strong className="tabular-nums">{fw.pass_count}</strong>
+                              {t("overview.passLabel")} <strong className="tabular-nums">{fw.pass_count}</strong>
                             </span>
-                            <span className="inline-flex items-center gap-1.5 text-rose-700">
+                            <span className="inline-flex items-center gap-1.5 text-danger-strong">
                               <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
-                              Fail: <strong className="tabular-nums">{fw.fail_count}</strong>
+                              {t("overview.failLabel")} <strong className="tabular-nums">{fw.fail_count}</strong>
                             </span>
-                            <span className="inline-flex items-center gap-1.5 text-amber-700">
+                            <span className="inline-flex items-center gap-1.5 text-warning-strong">
                               <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
-                              Partial: <strong className="tabular-nums">{fw.partial_count}</strong>
+                              {t("overview.partialLabel")} <strong className="tabular-nums">{fw.partial_count}</strong>
                             </span>
-                            <span className="inline-flex items-center gap-1.5 text-slate-600">
-                              <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
-                              Unknown: <strong className="tabular-nums">{fw.unknown_count}</strong>
+                            <span className="inline-flex items-center gap-1.5 text-muted">
+                              <span className="h-2 w-2 rounded-full bg-faint" aria-hidden="true" />
+                              {t("overview.unknownLabel")} <strong className="tabular-nums">{fw.unknown_count}</strong>
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5">
@@ -416,14 +778,14 @@ export default function OverviewPage() {
                               type="button"
                               disabled={exportingKey !== null}
                               aria-busy={exportingKey === `${fw.framework}:pdf`}
-                              aria-label={`Export ${fw.framework} audit report as PDF`}
+                              aria-label={t("overview.exportPdfLabel").replace("{framework}", () => String(fw.framework))}
                               onClick={() => handleFrameworkExport(fw.framework, "pdf")}
-                              className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2 py-1 text-[11px] font-semibold text-navy-700 transition hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-1 disabled:opacity-60"
+                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2 py-1 text-[11px] font-semibold text-primary transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-1 disabled:opacity-60"
                             >
                               {exportingKey === `${fw.framework}:pdf` ? (
                                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                               ) : (
-                                <FileText className="h-3 w-3 text-rose-600" aria-hidden="true" />
+                                <FileText className="h-3 w-3 text-danger-strong" aria-hidden="true" />
                               )}
                               PDF
                             </button>
@@ -431,14 +793,14 @@ export default function OverviewPage() {
                               type="button"
                               disabled={exportingKey !== null}
                               aria-busy={exportingKey === `${fw.framework}:csv`}
-                              aria-label={`Export ${fw.framework} audit report as CSV`}
+                              aria-label={t("overview.exportCsvLabel").replace("{framework}", () => String(fw.framework))}
                               onClick={() => handleFrameworkExport(fw.framework, "csv")}
-                              className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-white px-2 py-1 text-[11px] font-semibold text-navy-700 transition hover:bg-navy-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 focus-visible:ring-offset-1 disabled:opacity-60"
+                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2 py-1 text-[11px] font-semibold text-primary transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-1 disabled:opacity-60"
                             >
                               {exportingKey === `${fw.framework}:csv` ? (
                                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                               ) : (
-                                <FileSpreadsheet className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+                                <FileSpreadsheet className="h-3 w-3 text-success-strong" aria-hidden="true" />
                               )}
                               CSV
                             </button>
@@ -451,21 +813,28 @@ export default function OverviewPage() {
               )}
             </section>
 
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card lg:col-span-5">
-              <h2 className="text-base font-bold tracking-tight text-navy-900">
-                Findings severity breakdown
+            <section className="rounded-2xl border border-line bg-card p-6 shadow-card lg:col-span-5">
+              <h2 className="text-base font-bold tracking-tight text-primary">
+                {t("overview.severityHeading")}
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Distribution across {data.total_findings} evaluated resource check(s)
+              <p className="mt-0.5 text-xs text-muted">
+                {t("overview.severityHeadingNote").replace("{count}", () =>
+                  String(totalSeverity)
+                )}
               </p>
+              {totalSeverity === 0 && (
+                <p className="mt-3 rounded-xl bg-surface-muted px-3 py-2 text-xs leading-relaxed text-muted">
+                  {t("overview.severityEmpty")}
+                </p>
+              )}
 
               <div className="mt-4 space-y-3">
                 {(
                   [
-                    { key: "critical", label: "Critical", bar: "bg-rose-700", pill: "text-rose-800 bg-rose-50" },
-                    { key: "high", label: "High", bar: "bg-saffron-500", pill: "text-saffron-700 bg-saffron-50" },
-                    { key: "medium", label: "Medium", bar: "bg-navy-500", pill: "text-navy-700 bg-navy-50" },
-                    { key: "low", label: "Low", bar: "bg-slate-400", pill: "text-slate-700 bg-slate-100" },
+                    { key: "critical", label: t("findings.severity.critical"), bar: "bg-rose-700", pill: "text-danger-strong bg-danger-soft" },
+                    { key: "high", label: t("findings.severity.high"), bar: "bg-saffron-500", pill: "text-accent-strong bg-accent-soft" },
+                    { key: "medium", label: t("findings.severity.medium"), bar: "bg-faint", pill: "text-primary bg-surface-muted" },
+                    { key: "low", label: t("findings.severity.low"), bar: "bg-faint", pill: "text-primary bg-surface-muted" },
                   ] as const
                 ).map((item) => {
                   const count = data.severity_counts[item.key] || 0;
@@ -474,13 +843,13 @@ export default function OverviewPage() {
                     <Link
                       key={item.key}
                       href={`/findings?severity=${item.key}`}
-                      className="block rounded-lg p-1.5 transition hover:bg-slate-50"
+                      className="block rounded-lg p-1.5 transition hover:bg-surface-muted"
                     >
                       <div className="flex items-center justify-between text-xs font-semibold">
                         <span className={`rounded px-2 py-0.5 ${item.pill}`}>{item.label}</span>
-                        <span className="tabular-nums text-navy-900">{count}</span>
+                        <span className="tabular-nums text-primary">{count}</span>
                       </div>
-                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-muted">
                         <div
                           className={`h-full rounded-full ${item.bar} transition-all duration-500`}
                           style={{ width: `${pct}%` }}
@@ -493,41 +862,41 @@ export default function OverviewPage() {
             </section>
           </div>
 
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card">
+          <section className="rounded-2xl border border-line bg-card p-6 shadow-card">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold tracking-tight text-navy-900">
+                <h2 className="text-base font-bold tracking-tight text-primary">
                   {t("overview.recentActivity")}
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Append-only SQLite trigger-protected security trail
+                <p className="mt-0.5 text-xs text-muted">
+                  {t("overview.auditTrailNote")}
                 </p>
               </div>
               <Link
                 href="/settings"
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-700 transition hover:bg-navy-100"
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-surface-strong"
               >
-                Full audit log
+                {t("overview.fullAuditLog")}
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
             {data.recent_audit_events.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-500">No audit events recorded yet.</p>
+              <p className="mt-3 text-xs text-muted">{t("overview.noAuditEvents")}</p>
             ) : (
-              <ul className="mt-3 divide-y divide-slate-100">
+              <ul className="mt-3 divide-y divide-line">
                 {data.recent_audit_events.map((ev) => (
                   <li
                     key={ev.id}
                     className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <code className="rounded-md border border-navy-200/70 bg-navy-50 px-2 py-0.5 font-mono font-semibold text-navy-700">
+                      <code className="rounded-md border border-line/70 bg-surface-muted px-2 py-0.5 font-mono font-semibold text-primary">
                         {ev.action}
                       </code>
-                      <span className="text-slate-500">by</span>
-                      <span className="font-medium text-navy-900">{ev.actor}</span>
+                      <span className="text-muted">{t("reviewQueue.resolvedBy")}</span>
+                      <span className="font-medium text-primary">{ev.actor}</span>
                     </div>
-                    <span className="tabular-nums text-slate-500">
+                    <span className="tabular-nums text-muted">
                       {formatDateTime(currentLocale(), ev.at)}
                     </span>
                   </li>
@@ -547,12 +916,14 @@ function SetupStep({
   title,
   desc,
   href,
+  children,
 }: {
   done: boolean;
   step: string;
   title: string;
   desc: string;
   href?: string;
+  children?: React.ReactNode;
 }) {
   const inner = (
     <div
@@ -570,6 +941,7 @@ function SetupStep({
       </div>
       <div className="mt-1 text-xs font-bold text-white">{title}</div>
       <div className="mt-0.5 text-[11px] text-navy-200">{desc}</div>
+      {children}
     </div>
   );
   return href && !done ? <Link href={href}>{inner}</Link> : inner;
@@ -589,23 +961,23 @@ function MetricCard({
   href: string;
 }) {
   const styles = {
-    navy: "border-t-navy-600 text-navy-900 [&_.kpi-icon]:bg-navy-50 [&_.kpi-icon]:text-navy-700",
+    navy: "border-t-navy-600 text-primary [&_.kpi-icon]:bg-surface-muted [&_.kpi-icon]:text-primary",
     emerald:
-      "border-t-emerald-500 text-emerald-900 [&_.kpi-icon]:bg-emerald-50 [&_.kpi-icon]:text-emerald-700",
-    red: "border-t-rose-500 text-rose-900 [&_.kpi-icon]:bg-rose-50 [&_.kpi-icon]:text-rose-700",
+      "border-t-emerald-500 text-success-strong [&_.kpi-icon]:bg-success-soft [&_.kpi-icon]:text-success-strong",
+    red: "border-t-rose-500 text-danger-strong [&_.kpi-icon]:bg-danger-soft [&_.kpi-icon]:text-danger-strong",
     amber:
-      "border-t-saffron-400 text-amber-900 [&_.kpi-icon]:bg-saffron-50 [&_.kpi-icon]:text-saffron-600",
+      "border-t-saffron-400 text-warning-strong [&_.kpi-icon]:bg-accent-soft [&_.kpi-icon]:text-accent-strong",
     slate:
-      "border-t-slate-400 text-slate-900 [&_.kpi-icon]:bg-slate-100 [&_.kpi-icon]:text-slate-600",
+      "border-t-slate-400 text-primary [&_.kpi-icon]:bg-surface-muted [&_.kpi-icon]:text-muted",
   }[tone];
 
   return (
     <Link
       href={href}
-      className={`group flex flex-col justify-between rounded-2xl border border-slate-200/80 border-t-4 bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-card-hover ${styles}`}
+      className={`group flex flex-col justify-between rounded-2xl border border-line border-t-4 bg-card p-4 shadow-card transition hover:-translate-y-0.5 hover:shadow-card-hover ${styles}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase leading-tight tracking-wide text-slate-500">
+        <span className="text-[11px] font-bold uppercase leading-tight tracking-wide text-muted">
           {label}
         </span>
         <div className="kpi-icon flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition group-hover:scale-105">

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, FlaskConical, LogOut, RotateCcw, Trash2, X } from "lucide-react";
+import { EnterpriseUpgradeLink } from "@/components/EnterpriseUpgrade";
 import { t } from "@/i18n";
 import { useAuth } from "@/lib/auth-context";
 import { DEMO_GUIDE_KEY } from "@/lib/workspace";
@@ -22,7 +23,7 @@ export function DemoBanner() {
     try {
       await action();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Demo action failed");
+      setError(err instanceof Error ? err.message : t("demo.actionFailed"));
       setBusy(false);
     }
   };
@@ -32,15 +33,15 @@ export function DemoBanner() {
       role="region"
       aria-label={t("demo.bannerTitle")}
       data-testid="demo-banner"
-      className="z-20 border-b border-violet-900 bg-violet-700 px-4 py-2.5 text-white sm:px-8 lg:sticky lg:top-0"
+      className="z-20 border-b-2 border-saffron-400 bg-navy-900 px-4 py-2.5 text-white sm:px-8 lg:sticky lg:top-0"
     >
       <div className="mx-auto flex max-w-6xl flex-col items-stretch gap-x-4 gap-y-2 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="flex w-full min-w-0 flex-1 items-start gap-2.5">
-          <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded bg-white px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-violet-800">
+          <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded bg-saffron-400 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
             <FlaskConical className="h-3 w-3" aria-hidden="true" />
             {t("demo.badge")}
           </span>
-          <p className="min-w-0 flex-1 text-xs leading-relaxed text-violet-50">
+          <p className="min-w-0 flex-1 text-xs leading-relaxed text-navy-100">
             <span className="font-bold text-white">{t("demo.bannerTitle")}.</span>{" "}
             {t("demo.bannerBody")}
           </p>
@@ -72,7 +73,7 @@ export function DemoBanner() {
             type="button"
             disabled={busy}
             onClick={exitDemo}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-violet-800 transition hover:bg-violet-50 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-paper px-2.5 py-1 text-xs font-bold text-ink transition hover:bg-navy-200 disabled:opacity-60"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             {t("demo.exit")}
@@ -90,7 +91,7 @@ export function DemoBanner() {
 
 /** The three stops of the demo: posture, a failing control, the export. */
 export function DemoGuide() {
-  const { demo } = useAuth();
+  const { demo, exitDemo } = useAuth();
   const [dismissed, setDismissed] = useState(true);
 
   useEffect(() => {
@@ -108,47 +109,66 @@ export function DemoGuide() {
     <section
       aria-label={t("demo.guideTitle")}
       data-testid="demo-guide"
-      className="mb-6 rounded-2xl border border-violet-200 bg-violet-50 p-4"
+      className="mb-6 rounded-2xl border border-accent-line bg-accent-soft p-4"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold tracking-tight text-violet-900">{t("demo.guideTitle")}</h2>
+        <h2 className="text-sm font-bold tracking-tight text-accent-strong">{t("demo.guideTitle")}</h2>
         <button
           type="button"
           onClick={dismiss}
-          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-violet-800 hover:bg-violet-100"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent-strong hover:bg-accent-soft"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
           {t("demo.guideDismiss")}
         </button>
       </div>
       <ol className="mt-3 grid gap-3 md:grid-cols-3">
-        <li className="rounded-xl border border-violet-200 bg-white p-3">
-          <div className="text-xs font-bold text-navy-900">{t("demo.guidePostureTitle")}</div>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">{t("demo.guidePostureBody")}</p>
+        <li className="rounded-xl border border-accent-line bg-card p-3">
+          <div className="text-xs font-bold text-primary">{t("demo.guidePostureTitle")}</div>
+          <p className="mt-1 text-xs leading-relaxed text-muted">{t("demo.guidePostureBody")}</p>
         </li>
-        <li className="rounded-xl border border-violet-200 bg-white p-3">
-          <div className="text-xs font-bold text-navy-900">{t("demo.guideFailingTitle")}</div>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">{t("demo.guideFailingBody")}</p>
+        <li className="rounded-xl border border-accent-line bg-card p-3">
+          <div className="text-xs font-bold text-primary">{t("demo.guideFailingTitle")}</div>
+          <p className="mt-1 text-xs leading-relaxed text-muted">{t("demo.guideFailingBody")}</p>
           <Link
             href="/findings?status=fail"
-            className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-violet-800 hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-accent-strong hover:underline"
           >
             {t("demo.guideFailingLink")}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </li>
-        <li className="rounded-xl border border-violet-200 bg-white p-3">
-          <div className="text-xs font-bold text-navy-900">{t("demo.guideExportTitle")}</div>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">{t("demo.guideExportBody")}</p>
+        <li className="rounded-xl border border-accent-line bg-card p-3">
+          <div className="text-xs font-bold text-primary">{t("demo.guideExportTitle")}</div>
+          <p className="mt-1 text-xs leading-relaxed text-muted">{t("demo.guideExportBody")}</p>
           <Link
             href="/exports"
-            className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-violet-800 hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-accent-strong hover:underline"
           >
             {t("demo.guideExportLink")}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </li>
       </ol>
+      {/* Post-demo conversion: one quiet step, dismissible with the guide,
+          never a repeated prompt. */}
+      <div className="mt-3 flex flex-col gap-2 rounded-xl border border-line bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs leading-relaxed text-muted">
+          <strong className="text-primary">{t("enterprise.demoTitle")}</strong>{" "}
+          {t("enterprise.demoBody")}
+        </p>
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={exitDemo}
+            className="inline-flex items-center gap-1 text-xs font-bold text-accent-strong hover:underline"
+          >
+            {t("enterprise.demoCreateWorkspace")}
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <EnterpriseUpgradeLink surface="demo" />
+        </div>
+      </div>
     </section>
   );
 }
@@ -173,7 +193,7 @@ export function ExploreDemoButton({
     try {
       await enterDemo(bootstrapToken);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not start the demo");
+      setError(err instanceof Error ? err.message : t("demo.startFailed"));
       setBusy(false);
     }
   };
@@ -188,22 +208,22 @@ export function ExploreDemoButton({
         data-testid="explore-demo"
         className={
           dark
-            ? "flex w-full items-center justify-center gap-2 rounded-xl border border-violet-300/40 bg-violet-500/20 px-3 py-2 text-xs font-semibold text-violet-100 transition hover:bg-violet-500/30 disabled:opacity-60"
-            : "flex w-full items-center justify-center gap-2 rounded-xl border border-violet-300 bg-violet-50 px-4 py-2.5 text-sm font-semibold text-violet-800 transition hover:bg-violet-100 disabled:opacity-60"
+            ? "flex w-full items-center justify-center gap-2 rounded-xl border border-saffron-400/40 bg-saffron-400/15 px-3 py-2 text-xs font-semibold text-saffron-200 transition hover:bg-saffron-400/25 disabled:opacity-60"
+            : "flex w-full items-center justify-center gap-2 rounded-xl border border-accent-line bg-accent-soft px-4 py-2.5 text-sm font-semibold text-accent-strong transition hover:bg-accent-soft disabled:opacity-60"
         }
       >
         <FlaskConical className="h-4 w-4" aria-hidden="true" />
         {busy ? t("demo.starting") : t("demo.explore")}
       </button>
       {!dark && (
-        <p className="mt-1.5 text-center text-[11px] leading-relaxed text-slate-500">
+        <p className="mt-1.5 text-center text-[11px] leading-relaxed text-muted">
           {t("demo.exploreHint")}
         </p>
       )}
       {error && (
         <div
           role="alert"
-          className={`mt-1.5 text-[11px] font-medium ${dark ? "text-rose-200" : "text-rose-700"}`}
+          className={`mt-1.5 text-[11px] font-medium ${dark ? "text-rose-200" : "text-danger-strong"}`}
         >
           {error}
         </div>

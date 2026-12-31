@@ -64,7 +64,7 @@ impl Database {
         })
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 2;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 8;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -98,6 +98,153 @@ impl Database {
             conn.execute_batch("COMMIT;")
                 .map_err(|e| format!("Failed committing integration migration: {e}"))?;
         }
+        if current < 3 {
+            conn.execute_batch("BEGIN IMMEDIATE;")
+                .map_err(|e| format!("Failed starting common-control migration: {e}"))?;
+            let result = Self::migrate_manual_evidence_common_control(conn).and_then(|()| {
+                conn.execute_batch("PRAGMA user_version = 3;")
+                    .map_err(|e| format!("Failed updating SQLite user_version to 3: {e}"))
+            });
+            match result {
+                Ok(()) => {
+                    conn.execute_batch("COMMIT;")
+                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
+                }
+                Err(err) => {
+                    let _ = conn.execute_batch("ROLLBACK;");
+                    return Err(err);
+                }
+            }
+        }
+        if current < 4 {
+            // Auto-mapping tables (review queue + plugin provenance) ship in
+            // schema.sql as CREATE TABLE IF NOT EXISTS, which already ran
+            // above; this step only records the version.
+            conn.execute_batch("PRAGMA user_version = 4;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 4: {e}"))?;
+        }
+        if current < 5 {
+            // Citation-architecture tables (framework metadata + clauses)
+            // ship in schema.sql as CREATE TABLE IF NOT EXISTS, which
+            // already ran above; this step only records the version.
+            conn.execute_batch("PRAGMA user_version = 5;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 5: {e}"))?;
+        }
+        if current < 6 {
+            // users.token_version: session generation bumped on password
+            // reset/change so every older session is revoked at once.
+            Self::migrate_users_token_version(conn)?;
+            conn.execute_batch("PRAGMA user_version = 6;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 6: {e}"))?;
+        }
+        if current < 7 {
+            // revoked_plugin_versions ships in schema.sql as CREATE TABLE IF
+            // NOT EXISTS, which already ran above; record the version only.
+            conn.execute_batch("PRAGMA user_version = 7;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 7: {e}"))?;
+        }
+        if current < 7 {
+            // manual_evidence_uploads.attestation: the uploader's statement
+            // that the document is what it claims to be. Legacy rows keep
+            // '' and therefore no longer pass a control on upload alone.
+            Self::migrate_manual_evidence_attestation(conn)?;
+            conn.execute_batch("PRAGMA user_version = 7;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 7: {e}"))?;
+        }
+        if current < 8 {
+            // entities.focus_framework: the framework chosen during setup
+            // whose posture headlines the dashboard (issue #128). NULL
+            // means no focus chosen; headline falls back to all frameworks.
+            Self::migrate_entities_focus_framework(conn)?;
+            conn.execute_batch("PRAGMA user_version = 8;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 8: {e}"))?;
+        }
+        Ok(())
+    }
+
+    fn migrate_entities_focus_framework(conn: &Connection) -> Result<(), String> {
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(entities)")
+            .map_err(|e| format!("Failed inspecting entities columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing entities columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(stmt);
+        if !existing.contains("focus_framework") {
+            conn.execute("ALTER TABLE entities ADD COLUMN focus_framework TEXT", [])
+                .map_err(|e| format!("Failed adding entities.focus_framework: {e}"))?;
+        }
+        Ok(())
+    }
+
+    fn migrate_manual_evidence_attestation(conn: &Connection) -> Result<(), String> {
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(manual_evidence_uploads)")
+            .map_err(|e| format!("Failed inspecting manual_evidence_uploads columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing manual_evidence_uploads columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(stmt);
+        if !existing.contains("attestation") {
+            conn.execute(
+                "ALTER TABLE manual_evidence_uploads ADD COLUMN attestation TEXT NOT NULL DEFAULT ''",
+                [],
+            )
+            .map_err(|e| format!("Failed adding attestation to manual_evidence_uploads: {e}"))?;
+        }
+        Ok(())
+    }
+
+    fn migrate_users_token_version(conn: &Connection) -> Result<(), String> {
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(users)")
+            .map_err(|e| format!("Failed inspecting users columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing users columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(stmt);
+        if !existing.contains("token_version") {
+            conn.execute(
+                "ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0",
+                [],
+            )
+            .map_err(|e| format!("Failed adding token_version to users: {e}"))?;
+        }
+        Ok(())
+    }
+
+    /// Manual evidence may be uploaded once against a common control instead
+    /// of (or as well as) a single framework requirement.
+    fn migrate_manual_evidence_common_control(conn: &Connection) -> Result<(), String> {
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(manual_evidence_uploads)")
+            .map_err(|e| format!("Failed inspecting manual_evidence_uploads columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing manual_evidence_uploads columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(stmt);
+        if !existing.contains("common_control_id") {
+            conn.execute(
+                "ALTER TABLE manual_evidence_uploads ADD COLUMN common_control_id TEXT",
+                [],
+            )
+            .map_err(|e| {
+                format!("Failed adding common_control_id to manual_evidence_uploads: {e}")
+            })?;
+        }
+        conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_common
+             ON manual_evidence_uploads(org_id, entity_id, common_control_id);",
+        )
+        .map_err(|e| format!("Failed indexing manual evidence common control: {e}"))?;
         Ok(())
     }
 
@@ -233,10 +380,18 @@ pub struct EvidenceRow {
 pub struct ManualEvidenceRow {
     pub id: String,
     pub control_id: String,
+    /// Set when the upload was made against a common control; the same
+    /// evidence is then reused for every mapped framework requirement.
+    #[serde(default)]
+    pub common_control_id: Option<String>,
     pub title: String,
     pub document_ref: String,
     pub file_type: String,
     pub summary: String,
+    /// Uploader's attestation statement. Empty on rows created before
+    /// attestation was required; such rows never pass a control.
+    #[serde(default)]
+    pub attestation: String,
     pub content_hash: String,
     pub submitted_by: String,
     pub expires_at: Option<DateTime<Utc>>,

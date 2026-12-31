@@ -134,10 +134,39 @@ function Write-Utf8NoBom([string]$Path, [string]$Content) {
     [System.IO.File]::WriteAllText($Path, $lf, $utf8NoBom)
 }
 
+function Set-EnvValue([string]$EnvPath, [string]$Key, [string]$Value) {
+    $lines = if (Test-Path $EnvPath) { @(Get-Content -Path $EnvPath) } else { @() }
+    $prefix = "$Key="
+    $updated = $false
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if (-not $updated -and $lines[$i].StartsWith($prefix)) {
+            $lines[$i] = "$prefix$Value"
+            $updated = $true
+        }
+    }
+    if (-not $updated) {
+        $lines += "$prefix$Value"
+    }
+    Write-Utf8NoBom $EnvPath (($lines -join "`n") + "`n")
+}
+
+function Ensure-ApiKeyDigestSecret([string]$EnvPath) {
+    $current = Read-EnvValue $EnvPath "SAMPATI_API_KEY_DIGEST_SECRET" ""
+    if (-not [string]::IsNullOrWhiteSpace($current)) { return }
+    $jwtSecret = Read-EnvValue $EnvPath "SAMPATI_JWT_SECRET" ""
+    $digestSecret = New-RandomBase64Secret 48
+    while ($digestSecret -eq $jwtSecret) {
+        $digestSecret = New-RandomBase64Secret 48
+    }
+    Set-EnvValue $EnvPath "SAMPATI_API_KEY_DIGEST_SECRET" $digestSecret
+    Write-Ok "Added missing SAMPATI_API_KEY_DIGEST_SECRET to existing .env (other secrets untouched)"
+}
+
 function Write-EnvFile([string]$EnvFile, [string]$InstallRoot, [string]$SelectedMode) {
     if (Test-Path $EnvFile) {
         if (Read-PromptYesNo "Existing configuration found at $EnvFile. Keep existing secrets and settings?" $true) {
             Write-Ok "Preserving existing .env configuration (secrets untouched)"
+            Ensure-ApiKeyDigestSecret $EnvFile
             return
         }
     }
@@ -180,12 +209,17 @@ function Write-EnvFile([string]$EnvFile, [string]$InstallRoot, [string]$Selected
 
     $encKeys = ""
     $jwtSecret = ""
+    $apiKeyDigestSecret = ""
     $bootstrapToken = ""
-    if (Read-PromptYesNo "Auto-generate strong AES-256-GCM encryption key, JWT signing secret, and bootstrap token?" $true) {
+    if (Read-PromptYesNo "Auto-generate strong AES-256-GCM encryption key, JWT signing secret, API key digest secret, and bootstrap token?" $true) {
         $encKeys = "v1:" + (New-RandomBase64Secret 32)
         $jwtSecret = New-RandomBase64Secret 48
+        $apiKeyDigestSecret = New-RandomBase64Secret 48
+        while ($apiKeyDigestSecret -eq $jwtSecret) {
+            $apiKeyDigestSecret = New-RandomBase64Secret 48
+        }
         $bootstrapToken = New-RandomBase64Secret 24
-        Write-Ok "Generated fresh AES-256-GCM key, 48-byte JWT signing secret, and first-run bootstrap token"
+        Write-Ok "Generated fresh AES-256-GCM key, JWT signing secret, API key digest secret, and bootstrap token"
     } else {
         while ([string]::IsNullOrWhiteSpace($encKeys)) {
             $encKeys = Read-PromptSecret "Enter SAMPATI_ENCRYPTION_KEYS (format: v1:<32-byte-secret>)"
@@ -193,6 +227,11 @@ function Write-EnvFile([string]$EnvFile, [string]$InstallRoot, [string]$Selected
         while ($jwtSecret.Length -lt 32) {
             $jwtSecret = Read-PromptSecret "Enter SAMPATI_JWT_SECRET (minimum 32 characters)"
             if ($jwtSecret.Length -lt 32) { Write-Warn "JWT secret must be at least 32 characters." }
+        }
+        while ($apiKeyDigestSecret.Length -lt 32 -or $apiKeyDigestSecret -eq $jwtSecret) {
+            $apiKeyDigestSecret = Read-PromptSecret "Enter SAMPATI_API_KEY_DIGEST_SECRET (minimum 32 characters, different from JWT secret)"
+            if ($apiKeyDigestSecret.Length -lt 32) { Write-Warn "API key digest secret must be at least 32 characters." }
+            elseif ($apiKeyDigestSecret -eq $jwtSecret) { Write-Warn "API key digest secret must differ from SAMPATI_JWT_SECRET." }
         }
         while ($bootstrapToken.Length -lt 16) {
             $bootstrapToken = Read-PromptSecret "Enter SAMPATI_BOOTSTRAP_TOKEN (minimum 16 characters)"
@@ -278,9 +317,10 @@ SAMPATI_USE_CADDY=$useCaddy
 SAMPATI_INTERNAL_API_URL=$internalApiUrl
 SAMPATI_VERSION=$Version
 
-# Cryptographic Keys (AES-256-GCM + HS256 JWT)
+# Cryptographic Keys (AES-256-GCM + HS256 JWT + API key HMAC)
 SAMPATI_ENCRYPTION_KEYS=$encKeys
 SAMPATI_JWT_SECRET=$jwtSecret
+SAMPATI_API_KEY_DIGEST_SECRET=$apiKeyDigestSecret
 SAMPATI_JWT_EXPIRE_MINUTES=480
 SAMPATI_BOOTSTRAP_TOKEN=$bootstrapToken
 
@@ -325,6 +365,35 @@ function Assert-DockerCompose {
     }
 }
 
+function Wait-DockerHealth([string]$EnvFile, [string]$ComposeFile, [string[]]$ProfileArgs) {
+    Write-Info "Waiting for Docker services to become healthy..."
+    foreach ($svc in @("core", "frontend")) {
+        $ready = $false
+        for ($i = 0; $i -lt 45; $i++) {
+            $cid = (& docker compose --env-file $EnvFile -f $ComposeFile @ProfileArgs ps -q $svc 2>$null | Select-Object -First 1)
+            if ($cid) {
+                $status = (& docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' $cid 2>$null)
+                if ($status) {
+                    $parts = $status.Trim() -split " ", 2
+                    $state = $parts[0]
+                    $health = if ($parts.Count -gt 1) { $parts[1] } else { "none" }
+                    if ($state -eq "exited" -or $state -eq "dead" -or $health -eq "unhealthy") {
+                        Stop-Fail "$svc failed to start cleanly (state=$state, health=$health). Check logs: docker compose --env-file `"$EnvFile`" -f `"$ComposeFile`" logs $svc"
+                    }
+                    if ($state -eq "running" -and $health -eq "healthy") {
+                        $ready = $true
+                        break
+                    }
+                }
+            }
+            Start-Sleep -Seconds 2
+        }
+        if (-not $ready) {
+            Stop-Fail "$svc did not become healthy in time. Check logs: docker compose --env-file `"$EnvFile`" -f `"$ComposeFile`" logs $svc"
+        }
+    }
+}
+
 function Install-DockerMode {
     Assert-DockerCompose
     $localRepo = Find-LocalRepo
@@ -351,14 +420,17 @@ function Install-DockerMode {
     $activeCompose = ""
 
     if ($srcMode -eq "pull") {
-        $composeFile = if ($localRepo -and (Test-Path (Join-Path $localRepo "compose.prod.yml"))) {
+        $useLocalCompose = $localRepo -and (Test-Path (Join-Path $localRepo "compose.prod.yml"))
+        $composeFile = if ($useLocalCompose) {
             Join-Path $localRepo "compose.prod.yml"
         } else {
             Join-Path $targetDir "compose.prod.yml"
         }
-        if (-not (Test-Path $composeFile)) {
+        if (-not $useLocalCompose) {
             Write-Info "Downloading compose.prod.yml into $targetDir..."
-            Invoke-WebRequest -UseBasicParsing -Uri "$RawBaseUrl/compose.prod.yml" -OutFile $composeFile
+            $tmpCompose = "$composeFile.tmp"
+            Invoke-WebRequest -UseBasicParsing -Uri "$RawBaseUrl/compose.prod.yml" -OutFile $tmpCompose
+            Move-Item -Force $tmpCompose $composeFile
         }
         $activeCompose = $composeFile
         if ($SkipStart) {
@@ -407,6 +479,8 @@ function Install-DockerMode {
         & docker compose --env-file $envFile -f $activeCompose @profileArgs up --build -d
         if ($LASTEXITCODE -ne 0) { Stop-Fail "docker compose up --build failed." }
     }
+
+    Wait-DockerHealth $envFile $activeCompose $profileArgs
 
     $domain = Read-EnvValue $envFile "SAMPATI_DOMAIN" "localhost"
     $webPort = Read-EnvValue $envFile "SAMPATI_WEB_PORT" "3000"
@@ -475,20 +549,24 @@ function Start-Sampati {
         `$pCore = Start-Process -FilePath (Join-Path `$AppDir "bin\sampati-ce.exe") -ArgumentList "serve" -WorkingDirectory `$AppDir -RedirectStandardOutput (Join-Path `$LogDir "core.log") -RedirectStandardError (Join-Path `$LogDir "core.err.log") -WindowStyle Hidden -PassThru
         Set-Content -Path (Join-Path `$RunDir "core.pid") -Value `$pCore.Id
     }
+    `$coreReady = `$false
     for (`$i = 0; `$i -lt 40; `$i++) {
-        try { if ((Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:`$apiPort/healthz" -TimeoutSec 1).StatusCode -eq 200) { break } } catch {}
+        try { if ((Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:`$apiPort/healthz" -TimeoutSec 1).StatusCode -eq 200) { `$coreReady = `$true; break } } catch {}
         Start-Sleep -Milliseconds 250
     }
+    if (-not `$coreReady) { throw "core API did not become healthy on 127.0.0.1:`$apiPort. Check `$LogDir\core.err.log" }
     if (-not (Test-PidRunning (Join-Path `$RunDir "web.pid"))) {
         [Environment]::SetEnvironmentVariable("PORT", `$webPort, "Process")
         [Environment]::SetEnvironmentVariable("HOSTNAME", "0.0.0.0", "Process")
         `$pWeb = Start-Process -FilePath "node" -ArgumentList (Join-Path `$AppDir "web\server.js") -WorkingDirectory `$AppDir -RedirectStandardOutput (Join-Path `$LogDir "web.log") -RedirectStandardError (Join-Path `$LogDir "web.err.log") -WindowStyle Hidden -PassThru
         Set-Content -Path (Join-Path `$RunDir "web.pid") -Value `$pWeb.Id
     }
+    `$webReady = `$false
     for (`$i = 0; `$i -lt 40; `$i++) {
-        try { if ((Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:`$webPort/login" -TimeoutSec 1).StatusCode -lt 500) { break } } catch {}
+        try { if ((Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:`$webPort/login" -TimeoutSec 1).StatusCode -eq 200) { `$webReady = `$true; break } } catch {}
         Start-Sleep -Milliseconds 250
     }
+    if (-not `$webReady) { throw "web dashboard did not become ready on 127.0.0.1:`$webPort. Check `$LogDir\web.err.log" }
     Write-Host "Sampati CE started (API 127.0.0.1:`$apiPort, Dashboard 0.0.0.0:`$webPort)"
 }
 
@@ -634,6 +712,7 @@ function Install-NativeMode {
 
     if (-not $SkipStart) {
         & (Join-Path $targetDir "bin\sampati-ctl.cmd") start
+        if ($LASTEXITCODE -ne 0) { Stop-Fail "Native services failed to start cleanly. Check logs in $targetDir\logs." }
     }
 
     $domain = Read-EnvValue $envFile "SAMPATI_DOMAIN" "localhost"
