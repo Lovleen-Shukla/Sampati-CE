@@ -13,6 +13,7 @@ services:
       SAMPATI_MARKETPLACE_INDEX_URL: ${SAMPATI_MARKETPLACE_INDEX_URL:-https://raw.githubusercontent.com/VayuX-Systems/sampati-plugin-sdk/main/marketplace/registry.json}
       SAMPATI_ENCRYPTION_KEYS: ${SAMPATI_ENCRYPTION_KEYS:?Set SAMPATI_ENCRYPTION_KEYS in .env}
       SAMPATI_JWT_SECRET: ${SAMPATI_JWT_SECRET:?Set SAMPATI_JWT_SECRET in .env (>=32 chars)}
+      SAMPATI_API_KEY_DIGEST_SECRET: ${SAMPATI_API_KEY_DIGEST_SECRET:?Set SAMPATI_API_KEY_DIGEST_SECRET in .env (>=32 chars)}
       SAMPATI_JWT_EXPIRE_MINUTES: ${SAMPATI_JWT_EXPIRE_MINUTES:-480}
       SAMPATI_CORS_ORIGINS: ${SAMPATI_CORS_ORIGINS:-http://localhost:3000}
       SAMPATI_AUTH_COOKIE_SECURE: ${SAMPATI_AUTH_COOKIE_SECURE:-false}
@@ -42,6 +43,11 @@ services:
       SAMPATI_INTERNAL_API_URL: http://core:8000
     ports:
       - "${SAMPATI_WEB_LISTEN:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
   caddy:
