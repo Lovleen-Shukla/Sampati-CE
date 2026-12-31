@@ -191,9 +191,9 @@ export function mappedFrameworks(
     .filter((entry) => entry.frameworks.length > 0);
 }
 
-/** `data_inventory` -> `Data inventory`, for display only. */
-export function requirementLabel(requirement: string): string {
-  if (requirement === NO_REQUIREMENT) return "No evidence requirement declared";
+/** `data_inventory` -> `Data inventory`; the caller supplies the translated fallback. */
+export function requirementLabel(requirement: string, noRequirementLabel: string): string {
+  if (requirement === NO_REQUIREMENT) return noRequirementLabel;
   const words = requirement.replace(/[_-]+/g, " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

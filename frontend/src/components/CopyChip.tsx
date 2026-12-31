@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { t } from "@/i18n";
 
 export function CopyChip({
   value,
@@ -28,8 +29,8 @@ export function CopyChip({
   };
 
   const accessibleLabel = copied
-    ? `Copied ${value}`
-    : `Copy ${prefix ? `${prefix}` : ""}${value}`;
+    ? t("copyChip.copiedLabel").replace("{value}", () => String(value))
+    : t("copyChip.copyLabel").replace("{value}", () => String((prefix ? `${prefix}` : "") + value));
 
   return (
     <>
@@ -37,7 +38,7 @@ export function CopyChip({
         type="button"
         onClick={handleCopy}
         aria-label={accessibleLabel}
-        title={`Copy ${value}`}
+        title={t("copyChip.copyLabel").replace("{value}", () => String(value))}
         className={`inline-flex items-center gap-1.5 rounded-md border border-slate-200/90 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700 transition hover:border-navy-300 hover:bg-navy-50 hover:text-navy-800 ${className}`}
       >
         {prefix && <span className="text-slate-600">{prefix}</span>}
@@ -49,7 +50,7 @@ export function CopyChip({
         )}
       </button>
       <span className="sr-only" aria-live="polite">
-        {copied ? "Copied to clipboard" : ""}
+        {copied ? t("copyChip.copiedToClipboard") : ""}
       </span>
     </>
   );

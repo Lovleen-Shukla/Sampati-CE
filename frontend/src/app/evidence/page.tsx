@@ -56,7 +56,7 @@ export default function EvidencePage() {
       const defaultCtrl = ctrls.find((x) => x.manual_evidence !== null) || ctrls[0];
       if (defaultCtrl && !controlId) setControlId(defaultCtrl.control_id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load evidence");
+      setError(err instanceof Error ? err.message : t("evidence.loadFailed"));
     }
   };
 
@@ -86,7 +86,13 @@ export default function EvidencePage() {
         setUploadFile(null);
         if (fileInputRef.current) fileInputRef.current.value = "";
         await load();
-        setMessage(`Uploaded '${uploadedName}' (SHA-256 verified) and re-evaluated ${controlId}.`);
+        setMessage(t("evidence.uploadedNotice").replace(/\{(filename|controlId)\}/g, (_, name: string) => {
+          const values: Record<string, string> = {
+            filename: String(uploadedName),
+            controlId: String(controlId),
+          };
+          return values[name];
+        }));
       } else {
         await api.createManualEvidence({
           control_id: controlId,
@@ -101,10 +107,10 @@ export default function EvidencePage() {
         setSummary("");
         setExpiresAt("");
         await load();
-        setMessage(`Recorded manual evidence for ${controlId} and re-evaluated control.`);
+        setMessage(t("evidence.recordedNotice").replace("{controlId}", () => String(controlId)));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to record manual evidence");
+      setError(err instanceof Error ? err.message : t("evidence.recordFailed"));
     }
   };
 
@@ -116,7 +122,7 @@ export default function EvidencePage() {
         m.original_filename || `evidence-${m.id.slice(0, 8)}.${m.file_type}`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Download failed");
+      setError(err instanceof Error ? err.message : t("exports.downloadFailed"));
     }
   };
 
@@ -135,7 +141,7 @@ export default function EvidencePage() {
 
       <div
         role="tablist"
-        aria-label="Evidence views"
+        aria-label={t("evidence.viewsLabel")}
         className="mt-5 inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-2xs"
       >
         {(["collected", "manual"] as const).map((key) => (
@@ -191,7 +197,7 @@ export default function EvidencePage() {
             <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-card">
               <FileCheck2 className="h-8 w-8 text-slate-400" aria-hidden="true" />
               <p className="mt-2 text-sm text-slate-500">
-                No collected evidence yet. Connect a platform plugin and run collection.
+                {t("evidence.noCollected")}
               </p>
             </div>
           ) : (
@@ -216,7 +222,7 @@ export default function EvidencePage() {
                       <code className="font-mono text-xs text-slate-500">{ev.resource_id}</code>
                       {ev.supersedes_id && (
                         <span className="rounded bg-saffron-100 px-1.5 py-0.5 text-[10px] font-bold text-saffron-700">
-                          supersedes prior
+                          {t("evidence.supersedesPrior")}
                         </span>
                       )}
                     </button>
@@ -243,7 +249,7 @@ export default function EvidencePage() {
                     <div className="grid gap-4 border-t border-slate-100 bg-slate-50/70 p-4 md:grid-cols-2">
                       <div>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
-                          Normalized schema v{ev.schema_version}
+                          {t("evidence.normalizedSchemaPrefix")}{ev.schema_version}
                         </div>
                         <pre className="mt-1.5 overflow-x-auto rounded-xl bg-navy-950 p-3.5 font-mono text-xs text-slate-100">
                           {JSON.stringify(ev.normalized, null, 2)}
@@ -251,7 +257,7 @@ export default function EvidencePage() {
                       </div>
                       <div>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
-                          Raw (secrets redacted)
+                          {t("evidence.rawRedacted")}
                         </div>
                         <pre className="mt-1.5 overflow-x-auto rounded-xl bg-slate-900 p-3.5 font-mono text-xs text-slate-100">
                           {JSON.stringify(ev.raw, null, 2)}
@@ -279,7 +285,7 @@ export default function EvidencePage() {
               <h2 className="text-sm font-bold text-navy-900">{t("evidence.submitManual")}</h2>
               <div>
                 <label htmlFor="manual-ctrl" className="block text-xs font-bold text-navy-800">
-                  Control
+                  {t("findings.control")}
                 </label>
                 <select
                   id="manual-ctrl"
@@ -296,12 +302,12 @@ export default function EvidencePage() {
               </div>
               <div>
                 <label htmlFor="manual-title" className="block text-xs font-bold text-navy-800">
-                  Document title
+                  {t("evidence.documentTitle")}
                 </label>
                 <input
                   id="manual-title"
                   required
-                  placeholder="e.g. Incident Response Policy 2026"
+                  placeholder={t("evidence.documentTitlePlaceholder")}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm focus:bg-white"
@@ -309,7 +315,7 @@ export default function EvidencePage() {
               </div>
               <div>
                 <label htmlFor="manual-file" className="block text-xs font-bold text-navy-800">
-                  Upload policy file (max 10 MB)
+                  {t("evidence.uploadFileLabel")}
                 </label>
                 <input
                   ref={fileInputRef}
@@ -323,7 +329,7 @@ export default function EvidencePage() {
               {!uploadFile && (
                 <div>
                   <label htmlFor="manual-ref" className="block text-xs font-bold text-navy-800">
-                    Or document reference / URL
+                    {t("evidence.documentReference")}
                   </label>
                   <input
                     id="manual-ref"
@@ -337,12 +343,12 @@ export default function EvidencePage() {
               )}
               <div>
                 <label htmlFor="manual-summary" className="block text-xs font-bold text-navy-800">
-                  Reviewer summary
+                  {t("evidence.reviewerSummary")}
                 </label>
                 <textarea
                   id="manual-summary"
                   rows={2}
-                  placeholder="Approved during annual board review..."
+                  placeholder={t("evidence.reviewerSummaryPlaceholder")}
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm focus:bg-white"
@@ -350,7 +356,7 @@ export default function EvidencePage() {
               </div>
               <div>
                 <label htmlFor="manual-expiry" className="block text-xs font-bold text-navy-800">
-                  Review expiry date (optional)
+                  {t("evidence.reviewExpiry")}
                 </label>
                 <input
                   id="manual-expiry"
@@ -366,14 +372,14 @@ export default function EvidencePage() {
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-navy-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-700 disabled:opacity-60"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
-                {uploadFile ? "Upload & evaluate" : t("evidence.submitManual")}
+                {uploadFile ? t("evidence.uploadEvaluate") : t("evidence.submitManual")}
               </button>
             </form>
           )}
           <div className="space-y-3 lg:col-span-2">
             {manual.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-                No manual evidence attestations recorded yet.
+                {t("evidence.noManual")}
               </div>
             ) : (
               manual.map((m) => (
@@ -397,7 +403,7 @@ export default function EvidencePage() {
                       </span>
                       {m.expires_at && (
                         <span className="tabular-nums rounded bg-saffron-50 px-2 py-0.5 text-[10px] font-semibold text-saffron-700">
-                          Expires {formatDateTime(currentLocale(), m.expires_at)}
+                          {t("evidence.expires")} {formatDateTime(currentLocale(), m.expires_at)}
                         </span>
                       )}
                     </div>
@@ -405,11 +411,11 @@ export default function EvidencePage() {
                       <button
                         type="button"
                         onClick={() => handleDownloadBlob(m)}
-                        aria-label={`Download ${m.original_filename || m.title}`}
+                        aria-label={t("evidence.downloadLabel").replace("{filename}", () => String(m.original_filename || m.title))}
                         className="inline-flex items-center gap-1 rounded-lg border border-navy-200 bg-navy-50 px-2.5 py-1 text-[11px] font-semibold text-navy-700 transition hover:bg-navy-100"
                       >
                         <Download className="h-3 w-3" aria-hidden="true" />
-                        Download
+                        {t("exports.download")}
                       </button>
                     )}
                   </div>
