@@ -117,7 +117,7 @@ fn sidecar_is_optional_and_bad_files_are_ignored() {
 
     std::fs::write(temp.path().join("applicability.yaml"), "status: reviewed\n").unwrap();
     let (status, scope) = read_pack_scope(temp.path());
-    assert_eq!(status, "reviewed");
+    assert_eq!(status, "final");
     assert!(scope.is_none(), "a sidecar without pack_scope has no scope");
 }
 

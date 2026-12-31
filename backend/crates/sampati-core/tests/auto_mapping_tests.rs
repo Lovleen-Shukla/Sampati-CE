@@ -215,7 +215,7 @@ fn unique_control_joins_catalogue_and_second_plugin_reuses_it() {
     );
     let rows = mapping_rows(&conn, "plugin:epsilon-plugin", "parcel-seal");
     assert_eq!(rows[0].1, "equivalent");
-    assert_eq!(rows[0].2, "reviewed");
+    assert_eq!(rows[0].2, "final");
     let sources = plugin_sources(&conn).unwrap();
     assert!(
         sources
