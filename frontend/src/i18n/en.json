@@ -311,7 +311,21 @@
     "partial": "Partial",
     "unknown": "Unknown"
   },
+  "appShell": {
+    "verifyingSession": "Verifying session...",
+    "redirectingToSignIn": "Redirecting to sign in...",
+    "closeNavigationMenu": "Close navigation menu",
+    "activeClient": "Active client",
+    "singleEntityHint": "Community Edition covers a single entity. Multi-client switching is part of Sampati Enterprise Edition.",
+    "loadingClient": "Loading…",
+    "primaryNavigation": "Primary navigation",
+    "openNavigationMenu": "Open navigation menu",
+    "navigationMenu": "Navigation menu",
+    "dismissNavigation": "Dismiss navigation"
+  },
   "demo": {
+    "actionFailed": "Demo action failed",
+    "startFailed": "Could not start the demo",
     "badge": "Demo",
     "bannerTitle": "Demo workspace",
     "bannerBody": "Everything here is fictional sample data for a made-up company. It is kept apart from your real workspace and can be removed at any time.",
