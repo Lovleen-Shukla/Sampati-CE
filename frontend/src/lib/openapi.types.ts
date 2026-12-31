@@ -597,10 +597,23 @@ export interface InstalledPluginRecord {
   updated_at: string;
   control_count: number;
   removable: boolean;
+  /** verified | baselined | mismatch (files changed since install; disabled) */
+  integrity_status?: string;
+  update_changes?: {
+    permissions_added?: string[];
+    permissions_removed?: string[];
+    permissions_escalated?: string[];
+    config_fields_added?: string[];
+    config_fields_removed?: string[];
+    config_fields_changed?: string[];
+    evidence_types_added?: string[];
+    evidence_types_removed?: string[];
+  } | null;
   repository_url?: string | null;
   commit_sha?: string | null;
   artifact_sha256?: string | null;
   manifest_sha256?: string | null;
+  tree_sha256?: string | null;
   verified_by?: string | null;
   verified_at?: string | null;
 }

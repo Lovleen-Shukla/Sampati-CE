@@ -10,6 +10,7 @@ use crate::core::audit::append_audit_event;
 use crate::core::plugin_installer::{
     InstalledPluginRecord, PluginProvenance, install_plugin_archive_from_source,
 };
+use crate::core::plugin_lifecycle::{check_sdk_range_compatibility, is_downgrade};
 use crate::core::plugin_loader::PluginRegistry;
 use crate::db::Database;
 
@@ -548,6 +549,7 @@ pub async fn install_from_marketplace(
     plugin_id: &str,
     requested_version: Option<&str>,
     allow_unverified: bool,
+    acknowledge_changes: bool,
     actor: &str,
     org_id: &str,
     entity_id: &str,
@@ -601,6 +603,29 @@ pub async fn install_from_marketplace(
         .ok_or_else(|| {
             format!("Version '{target_ver}' for '{plugin_id}' is not published in Marketplace")
         })?;
+
+    // Silent downgrades are blocked and SDK compatibility is checked
+    // before the archive is downloaded, not after it is installed.
+    {
+        let conn = db.lock();
+        let installed_version: Option<String> = conn
+            .query_row(
+                "SELECT version FROM installed_plugins WHERE plugin_id = ?1",
+                params![plugin_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| format!("Failed checking installed version: {e}"))?;
+        if let Some(installed) = installed_version
+            && is_downgrade(&installed, &version_entry.version)
+        {
+            return Err(format!(
+                "Refusing to downgrade plugin '{plugin_id}' from {installed} to {}. Downgrades are blocked; uninstall first if you really need the older version.",
+                version_entry.version
+            ));
+        }
+    }
+    check_sdk_range_compatibility(plugin_id, &version_entry.sdk_version)?;
 
     let verified = is_verified_release(listing, version_entry);
     match version_entry.verification.status.as_str() {
@@ -686,6 +711,7 @@ pub async fn install_from_marketplace(
         commit_sha: Some(version_entry.commit_sha.clone()),
         artifact_sha256: Some(version_entry.artifact_sha256.clone()),
         manifest_sha256: Some(version_entry.manifest_sha256.clone()),
+        tree_sha256: None,
         verified_by: if is_verified {
             version_entry.verification.reviewed_by.clone()
         } else {
@@ -717,6 +743,7 @@ pub async fn install_from_marketplace(
         Some(&listing.plugin_id),
         Some(&version_entry.version),
         Some(&version_entry.manifest_sha256),
+        acknowledge_changes,
     )
 }
 

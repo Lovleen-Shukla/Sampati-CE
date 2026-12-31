@@ -4517,7 +4517,7 @@
             "description": "Installed Marketplace plugin"
           }
         },
-        "summary": "Verify SHA-256 + pinned commit SHA and install a Marketplace plugin persistently (admin)"
+        "summary": "Verify SHA-256 + pinned commit SHA and atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes"
       }
     },
     "/v1/organization": {
@@ -4745,7 +4745,7 @@
             "description": "Created instance"
           }
         },
-        "summary": "Create platform plugin instance (admin)"
+        "summary": "Create platform plugin instance after strict config validation and a successful credential health check; a failed test saves nothing (admin)"
       }
     },
     "/v1/plugins/instances/{id}": {
@@ -4790,7 +4790,7 @@
             "description": "Updated instance"
           }
         },
-        "summary": "Update plugin instance (admin)"
+        "summary": "Update plugin instance; configuration changes are re-validated and credentials re-tested before saving (admin)"
       }
     },
     "/v1/plugins/instances/{id}/collect": {
@@ -4850,7 +4850,7 @@
             "description": "Rotated"
           }
         },
-        "summary": "Rotate encrypted secret field on plugin instance (admin)"
+        "summary": "Rotate encrypted secret field after testing the new secret; a failed test keeps the previous secret (admin)"
       }
     },
     "/v1/plugins/instances/{id}/test": {
@@ -4880,7 +4880,7 @@
             "description": "Sync summary"
           }
         },
-        "summary": "Discover plugins from directory and reconcile controls and law chunks (admin)"
+        "summary": "Discover plugins, re-verify installed files against recorded hashes, and reconcile controls and law chunks (admin)"
       }
     },
     "/v1/posture/history": {

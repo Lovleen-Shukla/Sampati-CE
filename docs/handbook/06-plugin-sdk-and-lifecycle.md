@@ -24,6 +24,47 @@ Plugins can be installed directly from the **Plugins** dashboard UI cleanly with
 2. **Private Package Upload (`POST /v1/plugins/install`):** Accepts `.tar.gz`, `.tgz`, or `.zip` platform/compliance plugin archives with path-traversal, symlink, and unpacked size guards.
 3. **Declarative YAML Compliance Pack (`POST /v1/plugins/install-yaml`):** Installs pure-YAML/manual compliance frameworks directly from `manifest.yaml` and `controls.yaml`.
 
+## Lifecycle Safety (issue #147)
+
+- **Atomic install/update:** a new version is staged, verified (manifest
+  schema, SDK/schema compatibility, checksums) and swapped in by rename.
+  If activation, database persistence or control reconciliation fails,
+  the previous working version and its database row are restored — a
+  plugin is never left half-installed.
+- **Disabled stays disabled:** updating a disabled plugin keeps it
+  disabled until an admin explicitly re-enables it.
+- **No silent downgrades:** installing an older version than the one
+  installed is refused. Uninstall first if an older version is really
+  needed.
+- **Change acknowledgement:** when an update adds permissions, changes
+  configuration fields or changes declared evidence types, the API
+  returns `UPDATE_CHANGES_REQUIRE_ACK` with a summary; the dashboard
+  shows it and retries with `acknowledge_changes: true` only after the
+  admin confirms.
+- **Integrity re-verification:** the manifest hash and a whole-tree hash
+  of the plugin directory are recorded at install and re-checked on
+  sync and before health checks/collection. Files changed since install
+  disable the plugin until it is reinstalled. Bundled filesystem packs
+  whose version changes with a Sampati upgrade are re-baselined.
+  Plugins must not write into their own directory (interpreter caches
+  such as `__pycache__` are excluded from the hash).
+- **Connected means tested:** creating a connection, editing its
+  configuration or rotating a secret runs the plugin health check with
+  the new credentials first; a failed test saves nothing. Configuration
+  and secrets are strictly validated against the manifest (unknown
+  fields, secret fields in plain config, wrong types, missing required
+  values are rejected).
+- **Evidence validation:** connector evidence is stored only for
+  evidence types declared in `provides_evidence_types`, with sane
+  timestamps (not future-dated, not years old) and size limits
+  (5,000 records / 256 KB per record / 16 MB per batch). Invalid records
+  are dropped and reported; connector errors are secret-redacted before
+  storage. Plugin subprocess output is capped at 16 MB.
+- **Disable/uninstall warnings:** the dashboard lists paused
+  connections and controls before disabling, and deleted connections,
+  secrets and controls before uninstalling. Historical evidence is
+  always preserved.
+
 All installed plugins persist inside `SAMPATI_PLUGINS_DIR` (`sampati_plugins` volume in Docker) and SQLite `installed_plugins` across restarts until disabled (`PATCH /v1/plugins/catalog/{plugin_id}`) or permanently removed (`DELETE /v1/plugins/catalog/{plugin_id}`).
 
 ## Local Plugin Authoring & Submission Workflow

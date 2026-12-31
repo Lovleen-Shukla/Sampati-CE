@@ -13,8 +13,13 @@ if [ -d "$BUNDLED" ]; then
     src_ver="$(grep -E '^version:' "$pack_dir/manifest.yaml" 2>/dev/null | head -n1 || true)"
     dst_ver="$(grep -E '^version:' "$dst/manifest.yaml" 2>/dev/null | head -n1 || true)"
     if [ ! -d "$dst" ] || [ "$src_ver" != "$dst_ver" ]; then
+      # Stage beside the target and swap, so a failed copy never leaves
+      # a half-installed pack behind.
+      staging="$TARGET/.staging-$pack_name-$$"
+      rm -rf "$staging"
+      cp -a "$pack_dir" "$staging"
       rm -rf "$dst"
-      cp -a "$pack_dir" "$dst"
+      mv "$staging" "$dst"
     fi
   done
 fi

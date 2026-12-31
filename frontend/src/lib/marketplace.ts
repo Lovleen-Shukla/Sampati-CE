@@ -29,9 +29,10 @@ export interface MarketplaceInstallState {
   /** True when the plugin is installed locally but currently disabled. */
   isDisabled: boolean;
   /**
-   * True only when a newer version is available, the existing install is
-   * Marketplace-managed (`marketplace` or `marketplace_unverified`), AND the
-   * plugin is currently enabled (updating via backend upsert sets enabled = 1).
+   * True when a newer version is available, whatever the install source
+   * and whether the plugin is enabled: updates are atomic, a disabled
+   * plugin stays disabled, and permission/configuration changes need
+   * explicit acknowledgement before the backend applies them (#147).
    */
   canUpdateFromMarketplace: boolean;
 }
@@ -226,10 +227,7 @@ export function getMarketplaceInstallState(
     targetVersion,
     status,
     isDisabled,
-    canUpdateFromMarketplace:
-      status === "update_available" &&
-      isMarketplaceManagedSource(installed.source) &&
-      installed.enabled,
+    canUpdateFromMarketplace: status === "update_available",
   };
 }
 
@@ -275,8 +273,9 @@ export function filterMarketplaceListings(
 }
 
 /**
- * Counts listings with an actionable Marketplace update available (SemVer-newer,
- * Marketplace-managed, and currently enabled), optionally scoped to one tab.
+ * Counts listings with an actionable Marketplace update available
+ * (SemVer-newer than the installed version, any source, enabled or
+ * disabled), optionally scoped to one tab.
  */
 export function countMarketplaceUpdates(
   listings: MarketplaceListing[],
@@ -361,6 +360,28 @@ export function formatMarketplaceError(err: unknown): MarketplaceErrorInfo {
     };
   }
 
+  if (lower.includes("downgrade")) {
+    return {
+      category: "integrity",
+      title: "Downgrade blocked",
+      guidance:
+        "The installed version is newer than the selected release. Downgrades are blocked; uninstall first if you really need the older version.",
+      detail: rawDetail,
+      retryable: false,
+    };
+  }
+
+  if (lower.includes("sdk_version") || lower.includes("schema_version")) {
+    return {
+      category: "integrity",
+      title: "Incompatible plugin version",
+      guidance:
+        "This release needs a different Sampati plugin SDK or schema version. Update Sampati or choose a compatible release.",
+      detail: rawDetail,
+      retryable: false,
+    };
+  }
+
   if (lower.includes("revoked")) {
     return {
       category: "revoked",
@@ -416,4 +437,46 @@ export function formatMarketplaceError(err: unknown): MarketplaceErrorInfo {
     detail: rawDetail,
     retryable: true,
   };
+}
+
+export interface UpdateChangesAck {
+  plugin_id: string;
+  from_version: string;
+  to_version: string;
+  summary: string[];
+}
+
+/**
+ * Parses the backend `UPDATE_CHANGES_REQUIRE_ACK:{...}` error returned
+ * when an update changes permissions, configuration or evidence types.
+ * The UI shows the summary and retries with `acknowledge_changes: true`
+ * only after the admin confirms.
+ */
+export function parseUpdateChangesAck(err: unknown): UpdateChangesAck | null {
+  const message =
+    err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  const marker = "UPDATE_CHANGES_REQUIRE_ACK:";
+  const start = message.indexOf(marker);
+  if (start < 0) return null;
+  try {
+    const payload = JSON.parse(message.slice(start + marker.length));
+    if (
+      typeof payload?.plugin_id === "string" &&
+      typeof payload?.from_version === "string" &&
+      typeof payload?.to_version === "string" &&
+      Array.isArray(payload?.summary)
+    ) {
+      return {
+        plugin_id: payload.plugin_id,
+        from_version: payload.from_version,
+        to_version: payload.to_version,
+        summary: payload.summary.filter(
+          (line: unknown): line is string => typeof line === "string"
+        ),
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }

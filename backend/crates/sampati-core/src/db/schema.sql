@@ -391,6 +391,7 @@ CREATE TABLE IF NOT EXISTS installed_plugins (
     commit_sha TEXT,
     artifact_sha256 TEXT,
     manifest_sha256 TEXT,
+    tree_sha256 TEXT,
     verified_by TEXT,
     verified_at TEXT
 );

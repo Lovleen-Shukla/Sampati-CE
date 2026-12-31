@@ -2239,7 +2239,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify SHA-256 + pinned commit SHA and install a Marketplace plugin persistently (admin) */
+        /** Verify SHA-256 + pinned commit SHA and atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes */
         post: {
             parameters: {
                 query?: never;
@@ -2654,7 +2654,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create platform plugin instance (admin) */
+        /** Create platform plugin instance after strict config validation and a successful credential health check; a failed test saves nothing (admin) */
         post: {
             parameters: {
                 query?: never;
@@ -2714,7 +2714,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update plugin instance (admin) */
+        /** Update plugin instance; configuration changes are re-validated and credentials re-tested before saving (admin) */
         patch: {
             parameters: {
                 query?: never;
@@ -2786,7 +2786,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rotate encrypted secret field on plugin instance (admin) */
+        /** Rotate encrypted secret field after testing the new secret; a failed test keeps the previous secret (admin) */
         post: {
             parameters: {
                 query?: never;
@@ -2860,7 +2860,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Discover plugins from directory and reconcile controls and law chunks (admin) */
+        /** Discover plugins, re-verify installed files against recorded hashes, and reconcile controls and law chunks (admin) */
         post: {
             parameters: {
                 query?: never;

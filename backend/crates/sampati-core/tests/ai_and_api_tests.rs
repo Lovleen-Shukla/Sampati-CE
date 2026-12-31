@@ -1517,7 +1517,8 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
             "marketplace_unverified"
         );
 
-        // 5. Verified plugin installs cleanly with commit SHA + SHA-256 provenance persisted
+        // 5. Going back to the verified 0.1.0 is now a downgrade from
+        // 0.2.0 and is blocked (#147): silent downgrades never apply.
         let inst = app
             .clone()
             .oneshot(
@@ -1533,13 +1534,7 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
             )
             .await
             .unwrap();
-        assert_eq!(inst.status(), StatusCode::CREATED);
-        let inst_json = body_json(inst).await;
-        assert_eq!(inst_json["installed"]["source"], "marketplace");
-        assert_eq!(
-            inst_json["installed"]["commit_sha"],
-            "0123456789abcdef0123456789abcdef01234567"
-        );
+        assert_eq!(inst.status(), StatusCode::BAD_REQUEST);
         token
     };
 
@@ -1559,12 +1554,14 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
         .unwrap();
     assert_eq!(cat.status(), StatusCode::OK);
     let list = body_json(cat).await;
-    assert_eq!(list[0]["source"], "marketplace");
+    assert_eq!(list[0]["source"], "marketplace_unverified");
+    assert_eq!(list[0]["version"], "0.2.0");
     assert_eq!(
         list[0]["commit_sha"],
-        "0123456789abcdef0123456789abcdef01234567"
+        "fedcba9876543210fedcba9876543210fedcba98"
     );
-    assert_eq!(list[0]["artifact_sha256"], archive_sha);
+    assert_eq!(list[0]["artifact_sha256"], archive_v2_sha);
+    assert_eq!(list[0]["integrity_status"], "verified");
 
     // 6. Verify admin password reset + login flow works cleanly for pilot support
     let created_user = app2

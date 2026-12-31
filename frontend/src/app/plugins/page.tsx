@@ -42,6 +42,7 @@ import {
   formatMarketplaceError,
   getMarketplaceInstallState,
   installedSourceLabel,
+  parseUpdateChangesAck,
   pickMarketplaceVersion,
   type MarketplaceErrorInfo,
   type MarketplaceStatusFilter,
@@ -97,6 +98,14 @@ function PluginsPageInner() {
   const [rotateField, setRotateField] = useState("");
   const [rotateValue, setRotateValue] = useState("");
   const [uninstalling, setUninstalling] = useState<PluginManifest | null>(null);
+  const [disabling, setDisabling] = useState<PluginManifest | null>(null);
+  const [pendingAck, setPendingAck] = useState<{
+    pluginId: string;
+    fromVersion: string;
+    toVersion: string;
+    summary: string[];
+    retry: () => Promise<void>;
+  } | null>(null);
 
   const [installOpen, setInstallOpen] = useState(Boolean(searchParams.get("install")));
   const [installTab, setInstallTab] = useState<"archive" | "yaml">(
@@ -144,6 +153,8 @@ function PluginsPageInner() {
     setEditingInstance(null)
   );
   const uninstallDialogRef = useDialogFocus(Boolean(uninstalling), () => setUninstalling(null));
+  const disableDialogRef = useDialogFocus(Boolean(disabling), () => setDisabling(null));
+  const ackDialogRef = useDialogFocus(Boolean(pendingAck), () => setPendingAck(null));
   const connectDialogRef = useDialogFocus(Boolean(connecting), () => setConnecting(null));
   const rotateDialogRef = useDialogFocus(Boolean(rotating), () => {
     setRotating(null);
@@ -214,7 +225,8 @@ function PluginsPageInner() {
   const handleInstallFromMarketplace = async (
     listing: MarketplaceListing,
     version?: string,
-    acknowledged = false
+    acknowledged = false,
+    acknowledgeChanges = false
   ) => {
     if (mktInstallInFlightRef.current) return;
     const picked = pickMarketplaceVersion(listing, version);
@@ -237,7 +249,8 @@ function PluginsPageInner() {
       const res = await api.installMarketplacePlugin(
         listing.plugin_id,
         picked.version,
-        allowUnverified
+        allowUnverified,
+        acknowledgeChanges
       );
       setUnverifiedTarget(null);
       setUnverifiedAccepted(false);
@@ -258,6 +271,18 @@ function PluginsPageInner() {
         })
       );
     } catch (err) {
+      const ack = parseUpdateChangesAck(err);
+      if (ack && !acknowledgeChanges) {
+        setPendingAck({
+          pluginId: ack.plugin_id,
+          fromVersion: ack.from_version,
+          toVersion: ack.to_version,
+          summary: ack.summary,
+          retry: () =>
+            handleInstallFromMarketplace(listing, picked.version, true, true),
+        });
+        return;
+      }
       const info = formatMarketplaceError(err);
       setMktErrors((prev) => ({ ...prev, [listing.plugin_id]: info }));
       setError(`${info.title}: ${info.detail}`);
@@ -267,7 +292,10 @@ function PluginsPageInner() {
     }
   };
 
-  const handleInstallArchive = async (e: React.FormEvent) => {
+  const handleInstallArchive = async (
+    e: React.FormEvent,
+    acknowledgeChanges = false
+  ) => {
     e.preventDefault();
     if (!archiveFile) return;
     if (!archiveTrustAck) {
@@ -278,7 +306,7 @@ function PluginsPageInner() {
     setError(null);
     setMessage(null);
     try {
-      const res = await api.installPluginArchive(archiveFile);
+      const res = await api.installPluginArchive(archiveFile, acknowledgeChanges);
       setArchiveFile(null);
       setArchiveTrustAck(false);
       if (archiveInputRef.current) archiveInputRef.current.value = "";
@@ -295,13 +323,27 @@ function PluginsPageInner() {
         })
       );
     } catch (err) {
+      const ack = parseUpdateChangesAck(err);
+      if (ack && !acknowledgeChanges) {
+        setPendingAck({
+          pluginId: ack.plugin_id,
+          fromVersion: ack.from_version,
+          toVersion: ack.to_version,
+          summary: ack.summary,
+          retry: () => handleInstallArchive(e, true),
+        });
+        return;
+      }
       setError(err instanceof Error ? err.message : t("plugins.archiveInstallFailed"));
     } finally {
       setBusyId(null);
     }
   };
 
-  const handleInstallYaml = async (e: React.FormEvent) => {
+  const handleInstallYaml = async (
+    e: React.FormEvent,
+    acknowledgeChanges = false
+  ) => {
     e.preventDefault();
     if (!yamlTrustAck) {
       setError(t("plugins.yamlTrustRequired"));
@@ -314,6 +356,7 @@ function PluginsPageInner() {
       const res = await api.installYamlCompliancePack({
         manifest_yaml: manifestYaml,
         controls_yaml: controlsYaml,
+        acknowledge_changes: acknowledgeChanges,
       });
       setManifestYaml("");
       setControlsYaml("");
@@ -330,6 +373,17 @@ function PluginsPageInner() {
         })
       );
     } catch (err) {
+      const ack = parseUpdateChangesAck(err);
+      if (ack && !acknowledgeChanges) {
+        setPendingAck({
+          pluginId: ack.plugin_id,
+          fromVersion: ack.from_version,
+          toVersion: ack.to_version,
+          summary: ack.summary,
+          retry: () => handleInstallYaml(e, true),
+        });
+        return;
+      }
       setError(err instanceof Error ? err.message : t("plugins.yamlInstallFailed"));
     } finally {
       setBusyId(null);
@@ -526,6 +580,13 @@ function PluginsPageInner() {
     setMessage(null);
     try {
       const res = await api.syncPlugins();
+      if (res.integrity_mismatches?.length) {
+        setError(
+          t("plugins.integrityMismatchNotice").replace("{plugins}", () =>
+            String(res.integrity_mismatches.join(", "))
+          )
+        );
+      }
       setMessage(
         t("plugins.reconciledNotice").replace(/\{(active|pruned)\}/g, (_, name: string) => {
           const values: Record<string, string> = {
@@ -566,6 +627,10 @@ function PluginsPageInner() {
   for (const p of catalog) {
     catalogById[p.id] = p;
   }
+
+  const integrityMismatchInstalled = Object.values(installedMeta).filter(
+    (rec) => rec.integrity_status === "mismatch"
+  );
 
   const revokedInstalled = Object.values(installedMeta).filter((rec) => {
     const entry = mktById[rec.plugin_id]?.versions.find((v) => v.version === rec.version);
@@ -665,6 +730,22 @@ function PluginsPageInner() {
               .map((r) => `${r.name} (${r.plugin_id} v${r.version})`)
               .join(", ")}{" "}
             {t("plugins.revokedAdvisoryBody")}
+          </div>
+        </div>
+      )}
+
+      {integrityMismatchInstalled.length > 0 && (
+        <div
+          role="alert"
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-xs text-danger-strong"
+        >
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-danger-strong" aria-hidden="true" />
+          <div>
+            <strong>{t("plugins.integrityAdvisoryTitle")}</strong>{" "}
+            {integrityMismatchInstalled
+              .map((r) => `${r.name} (${r.plugin_id} v${r.version})`)
+              .join(", ")}{" "}
+            {t("plugins.integrityAdvisoryBody")}
           </div>
         </div>
       )}
@@ -1012,6 +1093,9 @@ function PluginsPageInner() {
                               v{p.version} → v{targetVer}
                             </strong>{" "}
                             available
+                            {!isEnabled && (
+                              <> — {t("plugins.updateKeepsDisabled")}</>
+                            )}
                           </span>
                         </span>
                         <button
@@ -1055,7 +1139,11 @@ function PluginsPageInner() {
                         <button
                           type="button"
                           disabled={busyId === `cat:${p.id}`}
-                          onClick={() => handleToggleCatalogPlugin(p, !isEnabled)}
+                          onClick={() =>
+                            isEnabled
+                              ? setDisabling(p)
+                              : handleToggleCatalogPlugin(p, true)
+                          }
                           className="inline-flex items-center gap-1 rounded-xl border border-line-strong bg-card px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-surface-muted"
                         >
                           <Power className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1643,6 +1731,34 @@ function PluginsPageInner() {
             <p className="text-xs leading-relaxed text-muted">
               {t("plugins.removeWarningPrefix")} <code className="font-mono">{uninstalling.id}</code> {t("plugins.removeWarningSuffix")}
             </p>
+            <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-muted">
+              <li>
+                {t("plugins.removeEffectInstances").replace("{count}", () =>
+                  String(
+                    instances.filter((inst) => inst.plugin_id === uninstalling.id)
+                      .length
+                  )
+                )}
+              </li>
+              <li>
+                {t("plugins.removeEffectSecrets").replace("{count}", () =>
+                  String(
+                    instances
+                      .filter((inst) => inst.plugin_id === uninstalling.id)
+                      .reduce(
+                        (sum, inst) => sum + inst.configured_secret_fields.length,
+                        0
+                      )
+                  )
+                )}
+              </li>
+              <li>
+                {t("plugins.removeEffectControls").replace("{count}", () =>
+                  String(installedMeta[uninstalling.id]?.control_count ?? 0)
+                )}
+              </li>
+              <li>{t("plugins.removeEffectEvidence")}</li>
+            </ul>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
@@ -1658,6 +1774,120 @@ function PluginsPageInner() {
                 className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
               >
                 {t("plugins.removePermanently")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {disabling && (
+        <div
+          ref={disableDialogRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="disable-plugin-dialog-title"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-card p-6 shadow-2xl">
+            <h2
+              id="disable-plugin-dialog-title"
+              className="text-lg font-extrabold tracking-tight text-primary"
+            >
+              {t("plugins.disableDialogPrefix")}{disabling.name}&rdquo;?
+            </h2>
+            <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-muted">
+              <li>
+                {t("plugins.disableEffectInstances").replace("{count}", () =>
+                  String(
+                    instances.filter(
+                      (inst) => inst.plugin_id === disabling.id && inst.enabled
+                    ).length
+                  )
+                )}
+              </li>
+              <li>
+                {t("plugins.disableEffectControls").replace("{count}", () =>
+                  String(installedMeta[disabling.id]?.control_count ?? 0)
+                )}
+              </li>
+              <li>{t("plugins.disableEffectEvidence")}</li>
+              <li>{t("plugins.disableEffectUpdate")}</li>
+            </ul>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDisabling(null)}
+                className="rounded-xl border border-line-strong px-4 py-2 text-xs font-semibold text-primary"
+              >
+                {t("settings.cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={busyId === `cat:${disabling.id}`}
+                onClick={async () => {
+                  const target = disabling;
+                  setDisabling(null);
+                  await handleToggleCatalogPlugin(target, false);
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {t("settings.disableWebhook")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingAck && (
+        <div
+          ref={ackDialogRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-40 flex items-center justify-center bg-navy-950/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="update-changes-dialog-title"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-card p-6 shadow-2xl">
+            <h2
+              id="update-changes-dialog-title"
+              className="text-lg font-extrabold tracking-tight text-primary"
+            >
+              {t("plugins.updateChangesTitle")}
+            </h2>
+            <p className="text-xs leading-relaxed text-muted">
+              {t("plugins.updateChangesBody")
+                .replace("{plugin}", () => String(pendingAck.pluginId))
+                .replace("{from}", () => String(pendingAck.fromVersion))
+                .replace("{to}", () => String(pendingAck.toVersion))}
+            </p>
+            <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-primary">
+              {pendingAck.summary.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <p className="text-xs leading-relaxed text-muted">
+              {t("plugins.updateChangesAtomicNote")}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingAck(null)}
+                className="rounded-xl border border-line-strong px-4 py-2 text-xs font-semibold text-primary"
+              >
+                {t("settings.cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={busyId !== null}
+                onClick={async () => {
+                  const retry = pendingAck.retry;
+                  setPendingAck(null);
+                  await retry();
+                }}
+                className="rounded-xl bg-action px-4 py-2 text-xs font-semibold text-action-text hover:bg-action-hover disabled:opacity-60"
+              >
+                {t("plugins.updateChangesConfirm")}
               </button>
             </div>
           </div>
@@ -1680,7 +1910,9 @@ function PluginsPageInner() {
             >
               {t("plugins.connectDialogPrefix")} {connecting.name}
             </h2>
-            <p className="mt-1 text-xs text-muted">{t("plugins.readOnlyNote")}</p>
+            <p className="mt-1 text-xs text-muted">
+              {t("plugins.readOnlyNote")} {t("plugins.credentialsTestedNote")}
+            </p>
             <div className="mt-4">
               <SchemaConfigForm
                 manifest={connecting}
