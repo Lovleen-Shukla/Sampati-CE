@@ -64,7 +64,7 @@ impl Database {
         })
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 7;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 8;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -150,6 +150,31 @@ impl Database {
             Self::migrate_manual_evidence_attestation(conn)?;
             conn.execute_batch("PRAGMA user_version = 7;")
                 .map_err(|e| format!("Failed updating SQLite user_version to 7: {e}"))?;
+        }
+        if current < 8 {
+            // entities.focus_framework: the framework chosen during setup
+            // whose posture headlines the dashboard (issue #128). NULL
+            // means no focus chosen; headline falls back to all frameworks.
+            Self::migrate_entities_focus_framework(conn)?;
+            conn.execute_batch("PRAGMA user_version = 8;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 8: {e}"))?;
+        }
+        Ok(())
+    }
+
+    fn migrate_entities_focus_framework(conn: &Connection) -> Result<(), String> {
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(entities)")
+            .map_err(|e| format!("Failed inspecting entities columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing entities columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(stmt);
+        if !existing.contains("focus_framework") {
+            conn.execute("ALTER TABLE entities ADD COLUMN focus_framework TEXT", [])
+                .map_err(|e| format!("Failed adding entities.focus_framework: {e}"))?;
         }
         Ok(())
     }

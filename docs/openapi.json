@@ -207,6 +207,13 @@
       },
       "AuthStatus": {
         "properties": {
+          "available_frameworks": {
+            "description": "Installed framework names, for the setup focus-framework picker",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "bootstrapped": {
             "type": "boolean"
           },
@@ -1796,11 +1803,45 @@
           "entity_name": {
             "type": "string"
           },
+          "focus_framework": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "frameworks": {
             "items": {
               "$ref": "#/components/schemas/FrameworkSummary"
             },
             "type": "array"
+          },
+          "has_evidence": {
+            "type": "boolean"
+          },
+          "headline_evaluated_controls": {
+            "type": "integer"
+          },
+          "headline_framework": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headline_pass_count": {
+            "type": "integer"
+          },
+          "headline_posture_score": {
+            "type": "number"
+          },
+          "headline_state": {
+            "enum": [
+              "not_evaluated",
+              "evaluated"
+            ],
+            "type": "string"
+          },
+          "headline_total_controls": {
+            "type": "integer"
           },
           "next_actions": {
             "items": {
@@ -1850,6 +1891,14 @@
           "entity_name",
           "edition",
           "overall_posture_score",
+          "focus_framework",
+          "headline_framework",
+          "headline_posture_score",
+          "headline_pass_count",
+          "headline_total_controls",
+          "headline_evaluated_controls",
+          "headline_state",
+          "has_evidence",
           "total_controls",
           "total_findings",
           "status_counts",
@@ -4145,6 +4194,56 @@
           }
         },
         "summary": "Posture overview for active tenant scope"
+      }
+    },
+    "/v1/overview/focus-framework": {
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "framework": {
+                    "description": "Framework name, or null to clear",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "focus_framework": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Focus framework saved"
+          },
+          "400": {
+            "description": "Unknown or unassigned framework"
+          },
+          "403": {
+            "description": "Admin role required"
+          }
+        },
+        "summary": "Choose or clear the focus framework whose posture headlines the dashboard (admin only)"
       }
     },
     "/v1/plugins/catalog": {
