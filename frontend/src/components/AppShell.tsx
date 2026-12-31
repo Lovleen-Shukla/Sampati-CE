@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -24,7 +24,6 @@ import { BrandMark } from "@/components/BrandMark";
 import { ThemeSelect } from "@/components/ThemeSelect";
 import { t } from "@/i18n";
 import { CATALOGUE_LOCALES, LOCALE_COOKIE, currentLocale } from "@/i18n/locale";
-import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 
@@ -53,19 +52,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dismissedWarningFor, setDismissedWarningFor] = useState<string | null>(null);
-  const [entityName, setEntityName] = useState<string | null>(null);
 
   // Community Edition is single-entity: the Active client switcher at
   // the top of the sidebar is frozen on this entity. Enterprise Edition
   // injects its client list into this same control (ee-nav.js) and
-  // enables switching between clients under one license.
-  useEffect(() => {
-    let cancelled = false;
-    api.overview()
-      .then((data) => { if (!cancelled) setEntityName(data.entity_name); })
-      .catch(() => { if (!cancelled) setEntityName(null); });
-    return () => { cancelled = true; };
-  }, []);
+  // enables switching between clients under one license. The name
+  // rides on the light identity response the auth context already
+  // loaded; the shell must not pull the full overview (posture,
+  // findings and audit aggregates) just to label the workspace (#145).
+  const entityName = user?.entity_name ?? null;
   const mobileDrawerRef = useDialogFocus(mobileOpen, () => setMobileOpen(false));
 
   if (loading || !user) {

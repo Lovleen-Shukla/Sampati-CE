@@ -43,6 +43,7 @@ function load(file: string, options: { states?: unknown[]; translate?: (key: str
   const react = {
     ...React,
     useEffect: () => {},
+    useDeferredValue: (value: unknown) => value,
     useRef: (value: unknown) => ({ current: value }),
     useState: (initial: unknown) => {
       const current = index++;

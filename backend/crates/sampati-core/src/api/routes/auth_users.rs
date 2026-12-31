@@ -1161,6 +1161,26 @@ pub async fn me(
             "session_expires_at".to_string(),
             json!(session_expires_at_iso(auth_user.expires_at)),
         );
+        // Light identity for the app shell (#145): organisation and
+        // entity names ride along here so the shell never has to load
+        // the full overview aggregates just to label the workspace.
+        let (organization_name, entity_name): (Option<String>, Option<String>) = conn
+            .query_row(
+                "SELECT (SELECT name FROM organizations WHERE id = ?1),
+                        (SELECT name FROM entities WHERE id = ?2)",
+                params![&auth_user.org_id, &auth_user.entity_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap_or((None, None));
+        obj.insert(
+            "organization_name".to_string(),
+            json!(organization_name.unwrap_or_else(|| state.settings.default_org_name.clone())),
+        );
+        obj.insert(
+            "entity_name".to_string(),
+            json!(entity_name.unwrap_or_else(|| state.settings.default_entity_name.clone())),
+        );
+        obj.insert("edition".to_string(), json!(state.extensions.edition()));
     }
     Ok(Json(value))
 }

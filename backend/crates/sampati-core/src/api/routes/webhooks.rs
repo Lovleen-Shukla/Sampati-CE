@@ -15,7 +15,14 @@ use crate::core::security::Role;
 use crate::core::webhooks::validate_destination;
 use crate::db::now_iso;
 
-const EVENTS: [&str; 3] = ["finding.created", "evidence.collected", "posture.changed"];
+const EVENTS: [&str; 4] = [
+    "finding.created",
+    "evidence.collected",
+    "posture.changed",
+    // A background collection that failed after all retries (#145),
+    // so a missed collection alerts instead of vanishing.
+    "collection.failed",
+];
 
 #[derive(Deserialize)]
 pub struct NewSubscription {

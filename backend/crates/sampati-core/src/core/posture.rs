@@ -5,7 +5,7 @@
 //! the same day overwrites that day's row, so the table grows by at most
 //! `frameworks x days` and a trend line never has two points for one date.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use chrono::{DateTime, NaiveDate, Utc};
 use rusqlite::{Connection, params};
@@ -109,40 +109,6 @@ pub fn posture_score(pass: usize, total: usize) -> f64 {
     ((pass as f64) * 100.0 / (total as f64) * 10.0).round() / 10.0
 }
 
-fn merge_control_status(current: Option<&str>, next: &str) -> &'static str {
-    let cur = match current {
-        Some(s) => s,
-        None => {
-            return match next {
-                "fail" => "fail",
-                "partial" => "partial",
-                "pass" => "pass",
-                _ => "unknown",
-            };
-        }
-    };
-    if cur == "fail" || next == "fail" {
-        "fail"
-    } else if cur == "partial" || next == "partial" {
-        "partial"
-    } else if cur == "unknown" || next == "unknown" {
-        "unknown"
-    } else {
-        "pass"
-    }
-}
-
-#[derive(Default)]
-struct FrameworkTallies {
-    total: usize,
-    catalog: usize,
-    pass: usize,
-    fail: usize,
-    partial: usize,
-    unknown: usize,
-    excluded: usize,
-}
-
 /// Current posture per framework for a tenant. A control with no finding, or
 /// with any unknown finding and no failing one, counts as unknown, never pass.
 ///
@@ -165,17 +131,16 @@ pub fn compute_frameworks_summary_filtered(
     entity_id: &str,
     framework_filter: Option<&[String]>,
 ) -> Result<(Vec<FrameworkSummary>, usize, usize), String> {
-    let mut ctrl_stmt = conn
-        .prepare("SELECT framework, framework_version, control_id FROM controls ORDER BY framework, control_id")
-        .map_err(|e| format!("Failed querying framework controls: {e}"))?;
-
-    let ctrl_rows: Vec<(String, String, String)> = ctrl_stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-        .map_err(|e| format!("Failed mapping framework controls: {e}"))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| format!("Failed collecting framework controls: {e}"))?;
-    drop(ctrl_stmt);
-
+    // One aggregate query (#145): findings are first merged per control
+    // with the worst-status-wins rule (fail > partial > unknown > pass,
+    // missing finding = unknown), then counted per framework, so the
+    // overview no longer loads every control and finding row into Rust.
+    // A control whose findings all carry an accepted-risk or
+    // false-positive decision (#143) leaves the denominator entirely
+    // (counted in excluded_control_count, still in the catalog count);
+    // one still-open finding keeps it in. Frameworks the applied
+    // applicability answers judge unlikely to apply stay listed with
+    // applicable = false and contribute nothing to the totals.
     let has_remediation: bool = conn
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('findings') WHERE name = 'remediation_status')",
@@ -184,92 +149,105 @@ pub fn compute_frameworks_summary_filtered(
         )
         .map(|v| v != 0)
         .unwrap_or(false);
-    let findings_sql = if has_remediation {
-        "SELECT framework, control_id, status, remediation_status FROM findings WHERE org_id = ?1 AND entity_id = ?2"
+    let remediation = if has_remediation {
+        "COALESCE(remediation_status, 'open')"
     } else {
-        "SELECT framework, control_id, status, 'open' FROM findings WHERE org_id = ?1 AND entity_id = ?2"
+        "'open'"
     };
-    let mut finding_stmt = conn
-        .prepare(findings_sql)
-        .map_err(|e| format!("Failed querying framework findings: {e}"))?;
-    let f_rows: Vec<(String, String, String, String)> = finding_stmt
-        .query_map(params![org_id, entity_id], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+    let decided = format!("{remediation} IN ('accepted_risk', 'false_positive')");
+    let mut where_sql = String::new();
+    let mut args: Vec<rusqlite::types::Value> =
+        vec![org_id.to_string().into(), entity_id.to_string().into()];
+    if let Some(allowed) = framework_filter {
+        if allowed.is_empty() {
+            return Ok((Vec::new(), 0, 0));
+        }
+        let marks = vec!["?"; allowed.len()].join(", ");
+        where_sql = format!(" WHERE c.framework IN ({marks})");
+        args.extend(allowed.iter().cloned().map(rusqlite::types::Value::from));
+    }
+    let sql = format!(
+        "SELECT c.framework, c.framework_version, COUNT(*) AS catalog,
+                SUM(CASE WHEN COALESCE(f.excluded, 0) = 0 THEN 1 ELSE 0 END),
+                SUM(CASE WHEN f.merged = 'pass' THEN 1 ELSE 0 END),
+                SUM(CASE WHEN f.merged = 'fail' THEN 1 ELSE 0 END),
+                SUM(CASE WHEN f.merged = 'partial' THEN 1 ELSE 0 END),
+                SUM(CASE WHEN COALESCE(f.excluded, 0) = 0
+                          AND COALESCE(f.merged, 'unknown') NOT IN ('pass', 'fail', 'partial')
+                         THEN 1 ELSE 0 END),
+                SUM(COALESCE(f.excluded, 0))
+         FROM controls AS c
+         LEFT JOIN (
+             SELECT framework, control_id,
+                    CASE WHEN SUM(CASE WHEN {decided} THEN 0 ELSE 1 END) = 0
+                         THEN 1 ELSE 0 END AS excluded,
+                    CASE
+                        WHEN SUM(CASE WHEN NOT ({decided}) AND status = 'fail'
+                                      THEN 1 ELSE 0 END) > 0 THEN 'fail'
+                        WHEN SUM(CASE WHEN NOT ({decided}) AND status = 'partial'
+                                      THEN 1 ELSE 0 END) > 0 THEN 'partial'
+                        WHEN SUM(CASE WHEN NOT ({decided})
+                                       AND status NOT IN ('pass', 'fail', 'partial')
+                                      THEN 1 ELSE 0 END) > 0 THEN 'unknown'
+                        WHEN SUM(CASE WHEN NOT ({decided}) THEN 1 ELSE 0 END) > 0
+                            THEN 'pass'
+                    END AS merged
+             FROM findings
+             WHERE org_id = ? AND entity_id = ?
+             GROUP BY framework, control_id
+         ) AS f ON f.framework = c.framework AND f.control_id = c.control_id
+         {where_sql}
+         GROUP BY c.framework, c.framework_version
+         ORDER BY c.framework, c.framework_version"
+    );
+    let mut stmt = conn
+        .prepare(&sql)
+        .map_err(|e| format!("Failed querying framework posture: {e}"))?;
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(args.iter()), |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, i64>(3)?,
+                r.get::<_, i64>(4)?,
+                r.get::<_, i64>(5)?,
+                r.get::<_, i64>(6)?,
+                r.get::<_, i64>(7)?,
+                r.get::<_, i64>(8)?,
+            ))
         })
-        .map_err(|e| format!("Failed mapping framework findings: {e}"))?
+        .map_err(|e| format!("Failed mapping framework posture: {e}"))?
         .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| format!("Failed collecting framework findings: {e}"))?;
-    drop(finding_stmt);
+        .map_err(|e| format!("Failed collecting framework posture: {e}"))?;
+    drop(stmt);
 
-    // A finding the workspace accepted as a risk, or judged a false
-    // positive, no longer drags its control down. The control leaves
-    // the denominator only when every finding it has carries such a
-    // decision; one still-open failing finding keeps it failing.
-    let mut control_status: HashMap<(String, String), &'static str> = HashMap::new();
-    let mut decided_controls: std::collections::HashSet<(String, String)> =
-        std::collections::HashSet::new();
-    for (fw, cid, st, remediation_status) in f_rows {
-        if matches!(
-            remediation_status.as_str(),
-            "accepted_risk" | "false_positive"
-        ) {
-            decided_controls.insert((fw, cid));
-            continue;
-        }
-        let prev = control_status.get(&(fw.clone(), cid.clone())).copied();
-        control_status.insert((fw, cid), merge_control_status(prev, &st));
-    }
     let excluded_frameworks = applicability_excluded_frameworks(conn, org_id, entity_id);
-
-    let mut by_fw: BTreeMap<(String, String), FrameworkTallies> = BTreeMap::new();
-    for (fw, fw_ver, cid) in ctrl_rows {
-        if let Some(allowed) = framework_filter
-            && !allowed.iter().any(|a| a == &fw)
-        {
-            continue;
-        }
-        let key = (fw.clone(), cid);
-        let entry = by_fw.entry((fw, fw_ver)).or_default();
-        entry.catalog += 1;
-        let Some(st) = control_status.get(&key).copied() else {
-            if decided_controls.contains(&key) {
-                entry.excluded += 1;
-                continue;
-            }
-            entry.total += 1;
-            entry.unknown += 1;
-            continue;
-        };
-        entry.total += 1;
-        match st {
-            "pass" => entry.pass += 1,
-            "fail" => entry.fail += 1,
-            "partial" => entry.partial += 1,
-            _ => entry.unknown += 1,
-        }
-    }
-
     let mut total_controls = 0usize;
     let mut total_pass_controls = 0usize;
     let mut out = Vec::new();
-    for ((fw, fw_ver), t) in by_fw {
-        let applicable = !excluded_frameworks.iter().any(|e| e == &fw);
+    for (framework, framework_version, catalog, total, pass, fail, partial, unknown, excluded) in
+        rows
+    {
+        let total = total.max(0) as usize;
+        let pass = pass.max(0) as usize;
+        let applicable = !excluded_frameworks.iter().any(|e| e == &framework);
         if applicable {
-            total_controls += t.total;
-            total_pass_controls += t.pass;
+            total_controls += total;
+            total_pass_controls += pass;
         }
         out.push(FrameworkSummary {
-            framework: fw,
-            framework_version: fw_ver,
-            control_count: t.total,
-            catalog_control_count: t.catalog,
-            pass_count: t.pass,
-            fail_count: t.fail,
-            partial_count: t.partial,
-            unknown_count: t.unknown,
-            excluded_control_count: t.excluded,
+            framework,
+            framework_version,
+            control_count: total,
+            catalog_control_count: catalog.max(0) as usize,
+            pass_count: pass,
+            fail_count: fail.max(0) as usize,
+            partial_count: partial.max(0) as usize,
+            unknown_count: unknown.max(0) as usize,
+            excluded_control_count: excluded.max(0) as usize,
             applicable,
-            posture_score: posture_score(t.pass, t.total),
+            posture_score: posture_score(pass, total),
         });
     }
     Ok((out, total_controls, total_pass_controls))

@@ -287,10 +287,12 @@ export default function OverviewPage() {
                   <p className="mt-0.5 text-xs leading-relaxed text-muted">{action.detail}</p>
                 </div>
                 <Link
-                  href="/evidence"
+                  href={action.kind === "collection_failed" ? "/plugins" : "/evidence"}
                   className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-surface-strong"
                 >
-                  {t("evidence.manualTab")}
+                  {action.kind === "collection_failed"
+                    ? t("nav.plugins")
+                    : t("evidence.manualTab")}
                   <ArrowRight className="h-3 w-3" aria-hidden="true" />
                 </Link>
               </li>

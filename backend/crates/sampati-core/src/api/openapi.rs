@@ -574,7 +574,10 @@ fn schemas_identity_and_posture() -> Value {
                 "is_active": { "type": "boolean" },
                 "last_login_at": { "type": ["string", "null"] },
                 "created_at": { "type": "string" },
-                "session_expires_at": { "type": "string", "format": "date-time", "description": "When the current session ends; present on GET /v1/auth/me only" }
+                "session_expires_at": { "type": "string", "format": "date-time", "description": "When the current session ends; present on GET /v1/auth/me only" },
+                "organization_name": { "type": "string", "description": "Light identity for the app shell; present on GET /v1/auth/me only" },
+                "entity_name": { "type": "string", "description": "Light identity for the app shell; present on GET /v1/auth/me only" },
+                "edition": { "type": "string", "description": "Present on GET /v1/auth/me only" }
             }
         },
         "OrganizationProfile": {

@@ -22,6 +22,7 @@ pub mod plugin_loader;
 pub mod policies;
 pub mod posture;
 pub mod rate_limit;
+pub mod retention;
 pub mod risks;
 pub mod rule_evaluator;
 pub mod security;

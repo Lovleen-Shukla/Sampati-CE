@@ -506,6 +506,10 @@ pub fn export_instance(database_path: &Path, exported_at: &str) -> Result<Instan
         .collect::<Result<_, _>>()
         .map_err(|e| e.to_string())?;
     drop(stmt);
+    // FTS5 search mirrors (#145) are derived data rebuilt from the
+    // source tables on migration; exporting their shadow tables would
+    // only duplicate the searched text.
+    let tables: Vec<String> = tables.into_iter().filter(|t| !t.contains("_fts")).collect();
 
     let mut out: BTreeMap<String, Vec<serde_json::Value>> = BTreeMap::new();
     for table in tables {

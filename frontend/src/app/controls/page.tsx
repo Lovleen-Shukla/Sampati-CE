@@ -9,7 +9,7 @@ import { EnterpriseUpgradeLink } from "@/components/EnterpriseUpgrade";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { StatusBadge } from "@/components/StatusBadge";
 import { t } from "@/i18n";
-import { api } from "@/lib/api-client";
+import { api, isAbortError } from "@/lib/api-client";
 import {
   NO_REQUIREMENT,
   mappedFrameworksFromCoverage,
@@ -367,10 +367,16 @@ function ControlsPageInner() {
 
   useEffect(() => {
     const seq = ++requestSeq.current;
+    // Cancel the previous search outright: a slow stale response must
+    // neither overwrite newer results nor keep the server busy (#145).
+    const controller = new AbortController();
     const params = filterParams();
     params.set("limit", String(pageSize));
     params.set("offset", String(pageOffset(page, pageSize)));
-    Promise.all([api.listControls(params), api.controlsSummary(filterParams())])
+    Promise.all([
+      api.listControls(params, controller.signal),
+      api.controlsSummary(filterParams(), controller.signal),
+    ])
       .then(([result, summaryResult]) => {
         if (seq !== requestSeq.current) return;
         setControls(result.items);
@@ -380,6 +386,7 @@ function ControlsPageInner() {
         if (clamped !== page) setPage(clamped);
       })
       .catch((err) => {
+        if (isAbortError(err)) return;
         if (seq === requestSeq.current) {
           setError(err instanceof Error ? err.message : t("controls.loadFailed"));
         }
@@ -387,6 +394,7 @@ function ControlsPageInner() {
       .finally(() => {
         if (seq === requestSeq.current) setLoading(false);
       });
+    return () => controller.abort();
   }, [filterParams, page, pageSize]);
 
   // Mapping coverage is computed server-side over every synced control,

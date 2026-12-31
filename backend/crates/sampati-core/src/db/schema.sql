@@ -99,6 +99,9 @@ CREATE INDEX IF NOT EXISTS ix_evidence_tenant_type ON evidence(org_id, entity_id
 CREATE INDEX IF NOT EXISTS ix_evidence_resource ON evidence(org_id, entity_id, resource_id);
 CREATE INDEX IF NOT EXISTS ix_evidence_collected_at ON evidence(collected_at);
 CREATE INDEX IF NOT EXISTS ix_evidence_tenant_collected ON evidence(org_id, entity_id, collected_at DESC, id DESC);
+-- Latest-per-type/resource evaluation and prior-evidence lookups (#145).
+CREATE INDEX IF NOT EXISTS ix_evidence_tenant_type_resource_latest ON evidence(org_id, entity_id, evidence_type, resource_id, collected_at DESC, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ix_evidence_tenant_status_collected ON evidence(org_id, entity_id, collection_status, collected_at DESC, id DESC);
 
 CREATE TRIGGER IF NOT EXISTS trg_evidence_no_update
 BEFORE UPDATE ON evidence
@@ -133,6 +136,8 @@ CREATE TABLE IF NOT EXISTS manual_evidence_uploads (
 );
 CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_control ON manual_evidence_uploads(org_id, entity_id, control_id);
 CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_created ON manual_evidence_uploads(org_id, entity_id, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_control_latest ON manual_evidence_uploads(org_id, entity_id, control_id, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ix_manual_evidence_tenant_expires ON manual_evidence_uploads(org_id, entity_id, expires_at);
 
 CREATE TABLE IF NOT EXISTS controls (
     id TEXT PRIMARY KEY,
@@ -188,6 +193,9 @@ CREATE INDEX IF NOT EXISTS ix_findings_tenant_status ON findings(org_id, entity_
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_framework ON findings(org_id, entity_id, framework);
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_severity ON findings(org_id, entity_id, severity, control_id);
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_last_seen ON findings(org_id, entity_id, last_seen DESC, id DESC);
+-- Posture aggregates group findings by framework/control/status (#145).
+CREATE INDEX IF NOT EXISTS ix_findings_tenant_framework_control_status ON findings(org_id, entity_id, framework, control_id, status);
+CREATE INDEX IF NOT EXISTS ix_findings_tenant_status_severity ON findings(org_id, entity_id, status, severity);
 
 CREATE TABLE IF NOT EXISTS finding_history (
     id TEXT PRIMARY KEY,
@@ -205,6 +213,8 @@ CREATE TABLE IF NOT EXISTS finding_history (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_finding_history_finding ON finding_history(org_id, entity_id, finding_id);
+CREATE INDEX IF NOT EXISTS ix_finding_history_tenant_created ON finding_history(org_id, entity_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_finding_history_finding_created ON finding_history(finding_id, created_at DESC, id DESC);
 
 -- Daily per-framework posture, written after each evaluation. One row per tenant,
 -- framework and UTC day; a later evaluation on the same day replaces the row.
@@ -256,6 +266,7 @@ CREATE TABLE IF NOT EXISTS migration_history (
     applied_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_audit_events_org_at ON audit_events(org_id, at);
+CREATE INDEX IF NOT EXISTS ix_audit_events_org_entity_at ON audit_events(org_id, entity_id, at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS ix_audit_events_action ON audit_events(action);
 
 -- Append-only, with one narrow exception: a lawful erasure redaction
@@ -304,6 +315,7 @@ CREATE TABLE IF NOT EXISTS exports (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_exports_tenant ON exports(org_id, entity_id);
+CREATE INDEX IF NOT EXISTS ix_exports_tenant_created ON exports(org_id, entity_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS job_runs (
     id TEXT PRIMARY KEY,
@@ -319,9 +331,15 @@ CREATE TABLE IF NOT EXISTS job_runs (
     started_at TEXT,
     finished_at TEXT,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    -- Worker retry/recovery (#145): when a queued job becomes due, and
+    -- the last heartbeat of a running one. Older databases gain these
+    -- columns in the v13 migration.
+    next_attempt_at TEXT,
+    heartbeat_at TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_job_runs_tenant_status ON job_runs(org_id, entity_id, status);
+CREATE INDEX IF NOT EXISTS ix_job_runs_tenant_created ON job_runs(org_id, entity_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS framework_chunks (
     id TEXT PRIMARY KEY,

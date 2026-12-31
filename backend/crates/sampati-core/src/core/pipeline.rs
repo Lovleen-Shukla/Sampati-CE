@@ -617,6 +617,13 @@ fn load_controls_from_db(
     Ok(out)
 }
 
+/// Latest evidence per (evidence_type, resource_id) for evaluation.
+///
+/// The database does the deduplication (#145): a NOT EXISTS probe on
+/// ix_evidence_tenant_type_resource_latest keeps only the newest row
+/// per type/resource, so evaluation cost stays flat as collected
+/// history grows instead of loading and discarding the whole history
+/// in memory on every run.
 fn load_latest_evidence_by_type(
     conn: &Connection,
     scope: &TenantScope,
@@ -624,9 +631,22 @@ fn load_latest_evidence_by_type(
     let mut stmt = conn
         .prepare(
             "SELECT id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at
-             FROM evidence
-             WHERE org_id = ?1 AND entity_id = ?2
-             ORDER BY collected_at DESC, created_at DESC",
+             FROM evidence AS e
+             WHERE e.org_id = ?1 AND e.entity_id = ?2
+               AND NOT EXISTS (
+                   SELECT 1 FROM evidence AS newer
+                   WHERE newer.org_id = e.org_id
+                     AND newer.entity_id = e.entity_id
+                     AND newer.evidence_type = e.evidence_type
+                     AND newer.resource_id = e.resource_id
+                     AND (newer.collected_at > e.collected_at
+                          OR (newer.collected_at = e.collected_at
+                              AND newer.created_at > e.created_at)
+                          OR (newer.collected_at = e.collected_at
+                              AND newer.created_at = e.created_at
+                              AND newer.id > e.id))
+               )
+             ORDER BY e.evidence_type, e.resource_id",
         )
         .map_err(|e| format!("Failed querying latest evidence: {e}"))?;
 
@@ -655,34 +675,50 @@ fn load_latest_evidence_by_type(
         })
         .map_err(|e| format!("Failed reading evidence rows: {e}"))?;
 
-    let mut seen: HashSet<(String, String)> = HashSet::new();
     let mut by_type: HashMap<String, Vec<EvidenceRow>> = HashMap::new();
     for item in rows {
         let row = item.map_err(|e| format!("Evidence row decode error: {e}"))?;
-        if seen.insert((row.evidence_type.clone(), row.resource_id.clone())) {
-            by_type
-                .entry(row.evidence_type.clone())
-                .or_default()
-                .push(row);
-        }
+        by_type
+            .entry(row.evidence_type.clone())
+            .or_default()
+            .push(row);
     }
     Ok(by_type)
 }
 
+/// Manual uploads evaluation can actually use (#145).
+///
+/// The manual evaluator only ever looks at the newest upload for a
+/// control and the newest *valid* one (attested and unexpired), so
+/// loading every historical upload was pure waste. A window function
+/// keeps at most two rows per (control_id, common_control_id): the
+/// newest valid and the newest invalid upload. That preserves the
+/// evaluator's semantics exactly — a valid upload passes, otherwise
+/// the newest upload explains why not.
 fn load_manual_evidence(
     conn: &Connection,
     scope: &TenantScope,
 ) -> Result<Vec<ManualEvidenceRow>, String> {
+    let now = now_iso();
     let mut stmt = conn
         .prepare(
             "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at, common_control_id, attestation
-             FROM manual_evidence_uploads
-             WHERE org_id = ?1 AND entity_id = ?2
-             ORDER BY created_at DESC",
+             FROM (
+                 SELECT *,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY control_id, COALESCE(common_control_id, ''),
+                                         (TRIM(attestation) <> '' AND expires_at IS NOT NULL AND expires_at > ?3)
+                            ORDER BY created_at DESC, id DESC
+                        ) AS rn
+                 FROM manual_evidence_uploads
+                 WHERE org_id = ?1 AND entity_id = ?2
+             )
+             WHERE rn = 1
+             ORDER BY created_at DESC, id DESC",
         )
         .map_err(|e| format!("Failed querying manual evidence: {e}"))?;
     let rows = stmt
-        .query_map(params![&scope.org_id, &scope.entity_id], |r| {
+        .query_map(params![&scope.org_id, &scope.entity_id, &now], |r| {
             Ok(ManualEvidenceRow {
                 id: r.get(0)?,
                 control_id: r.get(1)?,
