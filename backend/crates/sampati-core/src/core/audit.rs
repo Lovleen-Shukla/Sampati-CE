@@ -459,6 +459,17 @@ fn erase_inner(
         )
         .map_err(|e| format!("Failed scrubbing export attribution: {e}"))?;
 
+    // Recorded sessions carry client IP and user agent (issue
+    // #146); erasure deletes them outright. The account is also
+    // deactivated and its token_version bumped below, so no live
+    // session survives either way.
+    let sessions_deleted = conn
+        .execute(
+            "DELETE FROM user_sessions WHERE user_id = ?1 AND org_id = ?2",
+            params![target_user_id, org_id],
+        )
+        .map_err(|e| format!("Failed deleting recorded sessions: {e}"))?;
+
     conn.execute(
         "UPDATE users SET email = ?1, full_name = 'Erased user',
                 password_hash = '!', sso_subject = NULL, is_active = 0,
@@ -485,6 +496,7 @@ fn erase_inner(
             "audit_events_redacted": audit_redacted,
             "manual_evidence_rows_scrubbed": manual,
             "export_rows_scrubbed": exports,
+            "recorded_sessions_deleted": sessions_deleted,
             "evidence_contents_retained": true,
         }),
     )?;

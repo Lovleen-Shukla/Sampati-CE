@@ -222,7 +222,7 @@ for var in SAMPATI_ENV SAMPATI_LOG_LEVEL SAMPATI_DEMO_DIR SAMPATI_DEMO_MODE_ENAB
   SAMPATI_CORS_ORIGINS SAMPATI_ENFORCE_CSRF_ORIGIN SAMPATI_LOGIN_RATE_LIMIT_MAX \
   SAMPATI_LOGIN_RATE_LIMIT_WINDOW_SECONDS SAMPATI_MAX_UPLOAD_BYTES \
   SAMPATI_DEFAULT_ORG_NAME SAMPATI_DEFAULT_ENTITY_NAME SAMPATI_DEFAULT_ENTITY_INDUSTRY \
-  SAMPATI_TRUSTED_PROXIES SAMPATI_METRICS_TOKEN SAMPATI_WEBHOOK_ALLOW_PRIVATE \
+  SAMPATI_TRUSTED_PROXIES SAMPATI_PROXY_SECRET SAMPATI_METRICS_TOKEN SAMPATI_WEBHOOK_ALLOW_PRIVATE \
   SAMPATI_WEBHOOK_ALLOW_LOCAL_HTTP SAMPATI_LOCAL_COLLECTOR_ROOT \
   SAMPATI_SCHEDULER_ENABLED SAMPATI_AI_PROVIDER SAMPATI_AI_MODEL SAMPATI_AI_BASE_URL \
   SAMPATI_AI_API_KEY SAMPATI_AI_TIMEOUT_SECONDS SAMPATI_ENABLE_HSTS \
@@ -408,7 +408,7 @@ ctl="$ctl_app/bin/sampati-ctl"
 "$ctl" start >"$tmp/ctl-start.log" 2>&1 || { cat "$tmp/ctl-start.log" >&2; fail "ctl start failed"; }
 core_pid_1="$(awk '{print $1}' "$ctl_app/run/core.pid")"
 status_out="$("$ctl" status)"
-printf '%s' "$status_out" | grep -q "core: running (pid $core_pid_1)" || fail "ctl status must report verified core pid: $status_out"
+grep -q "core: running (pid $core_pid_1)" <<<"$status_out" || fail "ctl status must report verified core pid: $status_out"
 # Second start must not spawn a duplicate.
 "$ctl" start >"$tmp/ctl-start2.log" 2>&1 || { cat "$tmp/ctl-start2.log" >&2; fail "ctl second start failed"; }
 grep -q 'already running' "$tmp/ctl-start2.log" || fail "second start must say already running"
@@ -417,26 +417,27 @@ grep -q 'already running' "$tmp/ctl-start2.log" || fail "second start must say a
 "$ctl" restart >"$tmp/ctl-restart.log" 2>&1 || { cat "$tmp/ctl-restart.log" >&2; fail "ctl restart failed"; }
 core_pid_2="$(awk '{print $1}' "$ctl_app/run/core.pid")"
 [ "$core_pid_2" != "$core_pid_1" ] || fail "restart must replace the core process"
-kill -0 "$core_pid_1" 2>/dev/null && fail "restart must actually stop the old core" || true
+if kill -0 "$core_pid_1" 2>/dev/null; then fail "restart must actually stop the old core"; fi
 # Stop waits for exit and tells the truth.
 "$ctl" stop >"$tmp/ctl-stop.log" 2>&1 || { cat "$tmp/ctl-stop.log" >&2; fail "ctl stop failed"; }
-kill -0 "$core_pid_2" 2>/dev/null && fail "stop must wait until core has exited" || true
+if kill -0 "$core_pid_2" 2>/dev/null; then fail "stop must wait until core has exited"; fi
 status_out="$("$ctl" status)"
-printf '%s' "$status_out" | grep -q 'core: stopped' || fail "status after stop must say stopped: $status_out"
+grep -q 'core: stopped' <<<"$status_out" || fail "status after stop must say stopped: $status_out"
 # Stale pid file pointing at an unrelated live process: status says
 # stopped, stop must NOT kill that process.
 sleep 60 &
 innocent_pid=$!
 printf '%s 12345\n' "$innocent_pid" >"$ctl_app/run/core.pid"
 status_out="$("$ctl" status)"
-printf '%s' "$status_out" | grep -q 'core: stopped (stale pid file)' || fail "reused pid must be reported stopped: $status_out"
+grep -q 'core: stopped (stale pid file)' <<<"$status_out" || fail "reused pid must be reported stopped: $status_out"
 "$ctl" stop >"$tmp/ctl-stale.log" 2>&1 || { cat "$tmp/ctl-stale.log" >&2; fail "ctl stop with stale pid failed"; }
 kill -0 "$innocent_pid" 2>/dev/null || fail "stop must never kill a reused pid"
 kill "$innocent_pid" 2>/dev/null || true
 # Backup goes through the shipped command and carries a manifest.
 "$ctl" backup "$tmp/ctl-backup.tar.gz" >"$tmp/ctl-backup.log" 2>&1 \
   || { cat "$tmp/ctl-backup.log" >&2; fail "ctl backup failed"; }
-tar -tzf "$tmp/ctl-backup.tar.gz" | grep -q 'backup/manifest.json' \
+ctl_backup_list="$(tar -tzf "$tmp/ctl-backup.tar.gz")"
+grep -q 'backup/manifest.json' <<<"$ctl_backup_list" \
   || fail "ctl backup tar must contain the manifest"
 ! grep -qF "cp \"\$SAMPATI_DATABASE_PATH\"" "$repo_root/scripts/install.sh" \
   || fail "installer must never copy the database file by hand"
