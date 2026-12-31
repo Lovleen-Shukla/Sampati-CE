@@ -56,7 +56,7 @@ Taken from a fresh install with dummy data (no platform plugins connected yet, s
 
 | Repository | License | Purpose |
 |---|---|---|
-| **`Sampati-CE` (`sampati-ce`)** *(this repo)* | **`AGPL-3.0-or-later`** | Rust (`axum` + embedded SQLite + Tokio worker) core engine, `/v1` REST API, deterministic rule evaluator, Next.js 15 TypeScript dashboard, local RBAC auth (`admin`/`editor`/`viewer`), PDF/CSV/JSON audit exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
+| **`Sampati-CE` (`sampati-ce`)** *(this repo)* | **`AGPL-3.0-or-later`** | Rust (`axum` + embedded SQLite + Tokio worker) core engine, `/v1` REST API, deterministic rule evaluator, Next.js 15 TypeScript dashboard, single local admin auth (multi-user roles are Enterprise Edition), PDF/CSV/JSON audit exports with SHA-256 checksums, and assistive BYOK/Ollama AI layer. |
 | [`sampati-plugin-sdk`](https://github.com/VayuX-Systems/sampati-plugin-sdk) | **MIT** | Dual SDK (`@sampati/sdk` TypeScript/Node + `sampati-sdk` Rust crate), frozen v1 JSON schemas (`manifest`, `evidence`, `control`, `plugin-protocol`, `marketplace-listing`), secret redaction & resilience utilities, CLI scaffolding, and the curated commit/SHA-256 verified Plugin Marketplace. |
 | `Sampati-EE` *(private repo)* | **PCL** | Multi-entity CA/CS console, scoped auditor portal, SAML/OIDC SSO, granular RBAC, signed evidence packs, and Helm charts extending CE via [`AppExtensionHooks`](backend/crates/sampati-core/src/core/extensions.rs). |
 
@@ -85,7 +85,7 @@ flowchart LR
 - **Demo mode:** **Explore the demo** on the first-run screen (or in the sidebar once signed in) opens a separate sample workspace filled with fictional data, so you can see a posture, a failing control and an export before connecting anything. It is labelled on every page, kept in its own database, and can be reset or removed at any time.
 - **Observability (CE):** Request IDs, `/healthz` + `/readyz` health endpoints, and Prometheus `/metrics` (structured JSON log formatter and OTLP tracing export are planned).
 - **Applicability wizard:** A three-question page (**Which packs apply?**) that sorts the installed packs by how their declared scope fits your answers and shows the reasons. It is a starting point for scoping, not legal advice.
-- **Access control (CE):** Argon2id passwords, HS256 JWTs with `jti` revocation denylist, login rate limiting, CSRF `Origin` checks, and backend-enforced roles (`admin`, `editor`, `viewer`).
+- **Access control (CE):** Argon2id passwords, HS256 JWTs with `jti` revocation denylist, login rate limiting, and CSRF `Origin` checks. **Community Edition is single-admin by design** — one local admin account per instance. Multi-user access with roles (RBAC), SSO/SAML/OIDC, and auditor access live in the Enterprise Edition.
 - **Exports (CE):** One-click framework-scoped **PDF**, neutralized **CSV** (formula-injection safe), and **JSON** compliance reports carrying resolved evidence references, SHA-256 content hashes, regulatory citations, and report-level SHA-256 checksums.
 - **Assistive AI (BYOK / Ollama):** Provider-agnostic adapter (`openai`, `anthropic`, `ollama`, or offline deterministic retrieval) with Verhoeff-checked Indian PII redaction (`GSTIN`, `PAN`, `AADHAAR`, `EMAIL`, `PHONE_IN`) before outbound prompts. AI never sets `pass` or `fail`.
 

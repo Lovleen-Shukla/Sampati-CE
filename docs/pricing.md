@@ -16,7 +16,7 @@ free.
 | Core workflow | Controls, evidence, findings, exports, applicability wizard | Everything in CE, plus the premium workflows below |
 | Multi-client / CA-CS console | Not included | Included |
 | Auditor portal | Not included | Included |
-| SSO/SAML and granular RBAC | Local roles (admin/editor/viewer) | Included |
+| Multi-user roles (RBAC), SSO/SAML | Not included — single local admin | Included |
 | Vendor risk management | Not included | Included |
 | Security questionnaire automation | Not included | Included |
 | Public trust center | Not included | Included |
