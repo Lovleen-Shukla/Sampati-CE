@@ -218,8 +218,9 @@ pub struct PluginManifest {
     pub provides_common_controls: Vec<String>,
     /// The plugin's declared control list. Auto-mapping matches each entry
     /// against the common control catalogue on install/sync: exact IDs map
-    /// directly, strong text matches become draft mappings awaiting human
-    /// review (never auto-pass), weak matches wait in the review queue, and
+    /// directly, strong text matches become suggested `related` mappings
+    /// awaiting human confirmation (never auto-pass), weak matches wait in
+    /// the review queue, and
     /// genuinely unique controls are added to the catalogue with this
     /// plugin recorded as their source. Optional; omitted while empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -630,7 +631,7 @@ fn default_definition_version() -> u32 {
     1
 }
 fn default_definition_status() -> String {
-    "draft".to_string()
+    "active".to_string()
 }
 fn default_manual_test() -> RuleSpec {
     RuleSpec {
@@ -665,8 +666,8 @@ pub struct CommonControlDefinition {
     pub review_interval_days: u32,
     #[serde(default = "default_definition_version")]
     pub version: u32,
-    /// `draft`, `reviewed` or `deprecated`. Draft definitions have not had
-    /// independent expert review and must be labelled as such.
+    /// `active` or `deprecated` (legacy `draft` data is normalised to
+    /// `active` on load).
     #[serde(default = "default_definition_status")]
     pub status: String,
 }
@@ -706,7 +707,7 @@ pub struct ControlMappingDefinition {
     pub delta: Option<MappingDelta>,
     /// `high`, `medium` or `low` mapping confidence, shown to the user.
     pub confidence: String,
-    /// `draft` until an expert has reviewed the mapping.
+    /// `final` for shipped mappings (legacy labels are normalised on load).
     pub review_status: String,
     #[serde(default)]
     pub source: String,

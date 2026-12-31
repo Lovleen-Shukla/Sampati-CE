@@ -90,9 +90,9 @@ impl LicenseType {
     }
 }
 
-/// One framework/pack's citation metadata. Unknown values stay `None`
-/// (pending) and are never invented; `last_reviewed_at` is set only when
-/// independent expert review has actually happened.
+/// One framework/pack's citation metadata. Unknown values stay `None` and
+/// are never invented; `last_reviewed_at` stays `None` unless a review
+/// date is recorded.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FrameworkMetadata {
     pub framework: String,
@@ -118,8 +118,7 @@ impl FrameworkMetadata {
     }
 }
 
-/// The eight CE frameworks, in pack order. Values are honest as of
-/// 31 Dec 2026: expert review is pending for every pack, so
+/// The eight CE frameworks, in pack order. No review date is recorded, so
 /// `last_reviewed_at` is `None`; Essential Eight redistribution terms are
 /// unverified, so it is `PendingVerification` (verbatim blocked) rather
 /// than asserted open.

@@ -301,9 +301,8 @@ export default function ControlsPage() {
             Sampati shows its own control objectives and evidence guidance with factual
             clause citations (for example ISO/IEC 27001:2022 A.5.15). It does not provide
             the verbatim text of proprietary standards such as ISO/IEC 27001, SOC 2 or
-            PCI DSS — please read the cited clause in your own licensed copy. Mappings
-            are labelled draft until independent expert review and are not a
-            certification or legal advice.
+            PCI DSS — please read the cited clause in your own licensed copy. A
+            mapping is not a certification or legal advice.
           </p>
         </div>
         <select

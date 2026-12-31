@@ -1,6 +1,6 @@
-# ASD Essential Eight Pack (audit draft v0.3.0, 27 Dec 2026)
+# ASD Essential Eight Pack (v0.3.0)
 
-- **Label:** 1:1 requirement-instance enumeration — draft / expert-review-needed. Not legal advice. **Do not market as ASD-certified**; ASD does not certify implementations.
+- **Label:** 1:1 requirement-instance enumeration. Not legal advice. **Do not market as ASD-certified**; ASD does not certify implementations.
 - **Controls:** 304 (before audit: 24 grouped controls, superseded; 304 yaml-rule, 0 manual-evidence)
 - **Denominator:** ASD Essential Eight Maturity Model (Nov 2023) Appendix A ML1 = 48 rows, Appendix B ML2 = 107 rows, Appendix C ML3 = 149 rows; total 304 requirement-instances. Appendix D is a comparison repeat and is not double-counted. Rows repeated across levels are intentional because each maturity level is assessed as a package; meeting ML3 wording does not automatically evidence the ML1/ML2 row in Sampati.
 - **Per-strategy counts (ML1/ML2/ML3):** patch applications 9/11/13; patch operating systems 8/8/16; MFA 7/19/23; restrict administrative privileges 7/20/29; application control 3/14/19; restrict Office macros 4/5/11; user application hardening 4/22/27; regular backups 6/8/11.

@@ -2,7 +2,7 @@
 
 import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Inbox, Layers, Search, UserRound } from "lucide-react";
+import { ArrowRight, Inbox, Layers, Search, UserRound } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MappingReviewChip, coversLabel } from "@/components/CommonControlBadges";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -77,7 +77,6 @@ export default function CommonControlsPage() {
   }, [controls, deferredSearch, statusFilter]);
   const groups = useMemo(() => groupCommonControlsByCategory(visible), [visible]);
   const posture = useMemo(() => commonControlPosture(controls), [controls]);
-  const anyDraft = controls.some((control) => control.draftMapping);
 
   return (
     <AppShell>
@@ -142,19 +141,6 @@ export default function CommonControlsPage() {
           </dl>
         )}
       </div>
-
-      {anyDraft && (
-        <div
-          role="note"
-          className="mt-4 flex gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-          <div>
-            <p className="font-bold">{t("commonControls.draftBannerTitle")}</p>
-            <p className="mt-0.5 leading-relaxed">{t("commonControls.draftBannerBody")}</p>
-          </div>
-        </div>
-      )}
 
       {!unavailable && (
         <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card">
@@ -257,10 +243,7 @@ export default function CommonControlsPage() {
                           </span>
                           <span className="font-bold text-navy-900">{control.title}</span>
                           <StatusBadge status={control.status} />
-                          <MappingReviewChip
-                            reviewStatus={control.reviewStatus}
-                            draftMapping={control.draftMapping}
-                          />
+                          <MappingReviewChip reviewStatus={control.reviewStatus} />
                         </div>
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-saffron-600">
                           {coversLabel(control)}

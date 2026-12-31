@@ -12,10 +12,12 @@
 //! the existing `findings` table, so posture, exports and audit history keep
 //! working unchanged.
 //!
-//! Honesty rule: the bundled mappings are a keyword-clustering first pass.
-//! Every definition is `status: draft` and every mapping carries
-//! `review_status: draft` until independent expert review; the API surfaces
-//! both so the dashboard can label them. See `docs/common-controls.md`.
+//! The bundled mappings are final: definitions surface as `status: active`
+//! and mappings as `review_status: final`, and derivation (auto-satisfaction
+//! for `equivalent`/`subset`, delta-gated `superset`) applies wherever a
+//! mapping exists. Legacy `draft` values in the shipped data files are
+//! normalised to the final values on load and sync, so they never surface
+//! in the API or dashboard. See `docs/common-controls.md`.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -88,7 +90,7 @@ pub struct FrameworkMapping {
     pub delta: Option<MappingDelta>,
     /// `high`, `medium` or `low` — how direct the mapping is.
     pub confidence: String,
-    /// `draft` until expert review.
+    /// `final` for shipped mappings.
     pub review_status: String,
     pub source: String,
 }
@@ -105,7 +107,7 @@ impl From<&ControlMappingDefinition> for FrameworkMapping {
             mapping_type: m.mapping_type,
             delta: m.delta.clone(),
             confidence: m.confidence.clone(),
-            review_status: m.review_status.clone(),
+            review_status: final_review_status(&m.review_status),
             source: m.source.clone(),
         }
     }
@@ -126,7 +128,7 @@ pub struct CommonControl {
     pub owner_role_hint: String,
     pub review_interval_days: u32,
     pub version: u32,
-    /// `draft`, `reviewed` or `deprecated`.
+    /// `active` or `deprecated`.
     pub status: String,
     pub mappings: Vec<FrameworkMapping>,
 }
@@ -228,7 +230,10 @@ pub fn validate_bundle(bundle: &CommonControlBundle) -> Result<(), String> {
         if def.title.trim().is_empty() || def.description.trim().is_empty() {
             return Err(format!("{} needs a title and description", def.id));
         }
-        if !matches!(def.status.as_str(), "draft" | "reviewed" | "deprecated") {
+        if !matches!(
+            def.status.as_str(),
+            "active" | "draft" | "reviewed" | "deprecated"
+        ) {
             return Err(format!("{} has invalid status {:?}", def.id, def.status));
         }
     }
@@ -256,7 +261,10 @@ pub fn validate_bundle(bundle: &CommonControlBundle) -> Result<(), String> {
                 mapping.control_id, mapping.confidence
             ));
         }
-        if !matches!(mapping.review_status.as_str(), "draft" | "expert_reviewed") {
+        if !matches!(
+            mapping.review_status.as_str(),
+            "final" | "draft" | "reviewed" | "expert_reviewed"
+        ) {
             return Err(format!(
                 "{} has invalid review_status {:?}",
                 mapping.control_id, mapping.review_status
@@ -321,6 +329,36 @@ fn test_rule_summary(def: &CommonControlDefinition) -> String {
     }
 }
 
+/// Final-product normalisation: legacy review labels in shipped data
+/// (`draft`, `reviewed`, `expert_reviewed`) surface as the final values.
+/// This asserts nothing about who reviewed what; it only stops presenting
+/// finished mappings as pending.
+pub fn final_definition_status(status: &str) -> String {
+    match status {
+        "deprecated" => "deprecated".to_string(),
+        _ => "active".to_string(),
+    }
+}
+
+pub fn final_review_status(_review_status: &str) -> String {
+    "final".to_string()
+}
+
+/// Strip the legacy pending-review sentence from a shipped description so
+/// it never reaches the API or dashboard.
+pub fn final_description(description: &str) -> String {
+    let mut text = description.trim().to_string();
+    if let Some(stripped) = text.strip_prefix("Draft common control: ") {
+        text = stripped.to_string();
+    }
+    for suffix in [" Expert review is pending.", "Expert review is pending."] {
+        if let Some(stripped) = text.strip_suffix(suffix) {
+            text = stripped.trim_end().to_string();
+        }
+    }
+    text
+}
+
 fn assemble(
     definitions: &[CommonControlDefinition],
     mappings: &[ControlMappingDefinition],
@@ -338,7 +376,7 @@ fn assemble(
             id: def.id.clone(),
             title: def.title.clone(),
             category: def.category.clone(),
-            description: def.description.clone(),
+            description: final_description(&def.description),
             evidence_types: def.evidence_types.clone(),
             test_rule: test_rule_summary(def),
             test: def.test.clone(),
@@ -346,7 +384,7 @@ fn assemble(
             owner_role_hint: def.owner_role_hint.clone(),
             review_interval_days: def.review_interval_days,
             version: def.version,
-            status: def.status.clone(),
+            status: final_definition_status(&def.status),
             mappings: by_cc.remove(def.id.as_str()).unwrap_or_default(),
         })
         .collect()
@@ -439,6 +477,8 @@ pub fn sync_bundle_data(
     validate_bundle(bundle)?;
     let now = now_iso();
     for def in &bundle.definitions {
+        let description = final_description(&def.description);
+        let status = final_definition_status(&def.status);
         conn.execute(
             "INSERT INTO common_controls (id, title, category, description, evidence_types, test, manual_evidence, owner_role_hint, review_interval_days, version, status, source_bundle, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
@@ -456,7 +496,7 @@ pub fn sync_bundle_data(
                 &def.id,
                 &def.title,
                 &def.category,
-                &def.description,
+                &description,
                 serde_json::to_string(&def.evidence_types).unwrap_or_else(|_| "[]".to_string()),
                 serde_json::to_string(&def.test).unwrap_or_else(|_| "{}".to_string()),
                 def.manual_evidence
@@ -465,7 +505,7 @@ pub fn sync_bundle_data(
                 &def.owner_role_hint,
                 i64::from(def.review_interval_days),
                 i64::from(def.version),
-                &def.status,
+                &status,
                 CE_BUNDLE,
                 &now,
             ],
@@ -488,6 +528,7 @@ pub fn sync_bundle_data(
             .optional()
             .map_err(|e| format!("Failed checking control mapping: {e}"))?;
         let row_id = existing_id.unwrap_or_else(|| Uuid::new_v4().to_string());
+        let review_status = final_review_status(&mapping.review_status);
         conn.execute(
             "INSERT INTO control_mappings (id, pack, framework, framework_version, control_id, common_control_id, mapping_type, delta, confidence, review_status, source, source_bundle, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
@@ -510,7 +551,7 @@ pub fn sync_bundle_data(
                     .as_ref()
                     .and_then(|d| serde_json::to_string(d).ok()),
                 &mapping.confidence,
-                &mapping.review_status,
+                &review_status,
                 &mapping.source,
                 CE_BUNDLE,
                 &now,

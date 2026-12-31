@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Layers, UserRound } from "lucide-react";
+import { ArrowLeft, Layers, UserRound } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MappingReviewChip, coversLabel } from "@/components/CommonControlBadges";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -51,9 +51,6 @@ export default function CommonControlDetailPage() {
     () => (control ? groupMappedRowsByFramework(control.mappedRows) : []),
     [control]
   );
-  const anyDraftRow = control?.mappedRows.some(
-    (row) => row.reviewStatus?.trim().toLowerCase() === "draft"
-  );
 
   return (
     <AppShell>
@@ -89,10 +86,7 @@ export default function CommonControlDetailPage() {
                 {categoryLabel(control.category)}
               </span>
               <StatusBadge status={control.status} />
-              <MappingReviewChip
-                reviewStatus={control.reviewStatus}
-                draftMapping={control.draftMapping}
-              />
+              <MappingReviewChip reviewStatus={control.reviewStatus} />
             </div>
             <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-navy-900">
               {control.title}
@@ -135,22 +129,6 @@ export default function CommonControlDetailPage() {
               )}
             </dl>
           </section>
-
-          {(control.draftMapping || anyDraftRow) && (
-            <div
-              role="note"
-              className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-            >
-              <AlertTriangle
-                className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-bold">{t("commonControls.draftBannerTitle")}</p>
-                <p className="mt-0.5 leading-relaxed">{t("commonControls.draftBannerBody")}</p>
-              </div>
-            </div>
-          )}
 
           <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card">
             <h2 className="text-base font-bold tracking-tight text-navy-900">

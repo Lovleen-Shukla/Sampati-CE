@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve Sampati's compliance packs. Mappings must be traceable to an **official source** — please cite it precisely so maintainers (and expert reviewers) can verify the correction.
+        Thanks for helping improve Sampati's compliance packs. Mappings must be traceable to an **official source** — please cite it precisely so maintainers can verify the correction.
   - type: dropdown
     id: pack
     attributes:

@@ -71,7 +71,7 @@ pub struct PluginRegistry {
 pub struct SyncSummary {
     pub synced_controls: usize,
     /// What plugin auto-mapping did during this reconcile (exact-ID maps,
-    /// draft strong matches, review-queue entries, catalogue additions).
+    /// suggested strong matches, review-queue entries, catalogue additions).
     pub auto_mapping: crate::core::auto_mapping::AutoMappingSummary,
     pub pruned_controls: usize,
     pub pruned_chunks: usize,

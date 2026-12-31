@@ -92,7 +92,7 @@ fn ce_tier_gate_exposes_exactly_eight_frameworks() {
     for m in &metadata {
         assert_eq!(m.tier, Tier::Ce);
         assert!(crosswalk_visible(Tier::Ce, &m.framework), "{}", m.framework);
-        // Honest metadata: expert review pending, never invented.
+        // No review date is recorded or invented.
         assert!(m.last_reviewed_at.is_none(), "{}", m.framework);
         assert!(m.official_source_url.is_some(), "{}", m.framework);
         assert!(!m.standard_version.is_empty(), "{}", m.framework);

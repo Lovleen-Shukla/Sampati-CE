@@ -2,7 +2,7 @@
 //
 // Auto-mapping review queue: plugin controls whose match against the common
 // control catalogue was uncertain. A machine suggestion here never passes a
-// requirement on its own — strong matches carry a draft `related` mapping,
+// requirement on its own — strong matches carry a suggested `related` mapping,
 // weak/ambiguous matches have no mapping at all — until an admin resolves
 // the entry: approve a candidate, create it as a unique catalogue control,
 // or reject the suggestion.
@@ -161,7 +161,7 @@ export function normalizeReviewQueueList(payload: unknown): ReviewQueueList {
 export function reviewReasonLabel(reason: string): string {
   switch (reason) {
     case "strong_match":
-      return "Strong match — draft only, needs your confirmation";
+      return "Strong match — needs your confirmation";
     case "ambiguous_match":
       return "Ambiguous — two catalogue controls look equally close";
     case "weak_match":

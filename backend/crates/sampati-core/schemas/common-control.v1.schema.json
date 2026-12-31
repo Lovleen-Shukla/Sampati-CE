@@ -107,6 +107,7 @@
     },
     "status": {
       "enum": [
+        "active",
         "draft",
         "reviewed",
         "deprecated"

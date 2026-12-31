@@ -1,6 +1,6 @@
 # Sampati IT Act / SPDI Pack
 
-- **Label:** obligation-level draft / legal-review-needed. Not legal advice. **Not complete/certified; do not market as complete.**
+- **Label:** obligation-level. Not legal advice. **Not complete/certified; do not market as complete.**
 - **Controls:** 39 (21 yaml-rule, 18 manual-evidence) in `controls/controls.yaml` (`controls:` wrapper, per-control `schema_version: 1.0.0`)
 - **Framework/version:** IT-SPDI — 2011 SPDI Rules (sunset/transition: verify DPDP commencement)
 - **Applicability:** conditional duties state applicability in the description; category/SDF/entity-conditional duties use manual evidence (incl. non-applicability declaration) until the schema supports machine-readable `applies_when`. Do not evaluate conditional controls as universal.

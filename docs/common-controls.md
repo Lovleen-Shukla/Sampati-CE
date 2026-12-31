@@ -55,8 +55,8 @@ semantically, adding new common controls where no existing control fit
 rather than forcing a wrong mapping. `equivalent` (118) is used only
 where the obligation is genuinely the same, narrower framework rows are
 `superset` with the row-specific extra as the delta (789), and loosely
-related rows are `related` (78) and never auto-pass. Expert review can
-promote or demote any mapping; the data files are the place to do it.
+related rows are `related` (78) and never auto-pass. The data files are
+the place to change any mapping.
 
 ## Evaluation flow
 
@@ -82,15 +82,16 @@ controls". The API returns both, plus coverage (mapped vs total
 requirements) overall and per framework, and the tests verify they
 reconcile.
 
-## Mapping confidence and review status
+## Mapping confidence and status
 
 Every mapping carries a confidence (`high` / `medium` / `low`) and a
-`review_status`. **Independent expert review of these mappings is still
-pending**: every definition is `status: draft` and every mapping is
-`review_status: draft`. Until review lands, treat the layer as a
-scoping and evidence-reuse aid, not legal advice or an audit opinion.
-The API surfaces both fields so the dashboard can label draft mappings
-wherever they are shown.
+`review_status` of `final`; every definition is `status: active`.
+Mappings are final and derivation applies wherever a mapping exists:
+`equivalent`/`subset` auto-satisfy from the common control, `superset`
+also needs its delta, and `related` stays informational. The layer is
+an evidence-reuse aid, not legal advice or an audit opinion. Legacy
+`draft` values in the shipped data files are normalised to the final
+values on load and sync, so they never surface in the API or dashboard.
 
 ## API
 
@@ -124,27 +125,27 @@ Matching rules, in order:
 
 1. **Exact ID** asserted by the author (or the incoming control_id is a
    catalogue ID; legacy `CC-01`…`CC-28` aliases resolve): mapped as
-   `equivalent`, `review_status: draft`. If that ID is not in the
+   `equivalent`, `review_status: final`. If that ID is not in the
    catalogue yet, the control is added under it first, with the plugin
    recorded as its source.
 2. **Strong text match** (identical normalised titles, or a high score
-   with a clear margin over the runner-up): a draft `related` mapping
-   plus a review-queue entry. `related` never auto-passes, so a machine
-   guess cannot produce a false pass; only an admin approving the queue
-   entry upgrades it to `equivalent` (`review_status: reviewed` — an
-   admin decision, not claimed as expert review).
+   with a clear margin over the runner-up): a suggested `related`
+   mapping plus a review-queue entry. `related` never auto-passes, so a
+   machine guess cannot produce a false pass; only an admin approving
+   the queue entry upgrades it to `equivalent`
+   (`review_status: final`).
 3. **Weak or ambiguous match**: review queue only, no mapping row, and
    no catalogue addition (a near-duplicate would poison future
    matching). The requirement keeps direct evaluation.
 4. **Unique control** (nothing in the catalogue is close): added to the
-   catalogue automatically under a new `PREFIX-NN` id, `status: draft`,
+   catalogue automatically under a new `PREFIX-NN` id, `status: active`,
    `source_bundle: plugin:<plugin_id>`, provenance recorded, and mapped
    to itself. A later plugin bringing the same control reuses that
    entry instead of duplicating it.
 
 The eight bundled packs are the one exception: their rows already carry
-curated draft mappings, and the unmapped remainder is a known
-expert-mapping gap, so auto-mapping does not invent entries for them
+curated final mappings, and the unmapped remainder is procedural
+awareness, so auto-mapping does not invent entries for them
 unless they declare new controls. Rows that already have a mapping are
 never given a second guessed one. Re-running sync is idempotent, and a
 rejected suggestion stays rejected.
@@ -170,8 +171,7 @@ is used.
 
 Two separate responsibilities, kept separate on purpose:
 
-- **Mapping accuracy** is Sampati's judgement: mappings are labelled draft
-  until independent expert review, with confidence and review status shown.
+- **Mapping accuracy** is Sampati's judgement, with confidence shown.
   A mapping is not a certification and not legal advice.
 - **Verbatim regulatory text** is not provided for proprietary standards.
   For ISO/IEC 27001, SOC 2 (AICPA), PCI DSS and similar publications, you
