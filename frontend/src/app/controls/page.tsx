@@ -127,7 +127,7 @@ function ControlCard({
         <div className="grid gap-4 md:grid-cols-2">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
-              Rule specification (deterministic)
+              {t("controls.ruleSpecification")}
             </div>
             <pre className="mt-1.5 overflow-x-auto rounded-xl bg-navy-950 p-3.5 font-mono text-[11px] text-slate-100">
               {JSON.stringify(c.rule, null, 2)}
@@ -135,7 +135,7 @@ function ControlCard({
           </div>
           <div className="space-y-2.5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
-              Citations & remediation
+              {t("controls.citationsRemediation")}
             </div>
             {c.citations.map((cit, i) => (
               <div key={i} className="rounded-xl border border-slate-200 bg-white p-3">
@@ -146,7 +146,7 @@ function ControlCard({
               </div>
             ))}
             <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-3 text-slate-700">
-              <span className="font-bold text-emerald-900">Remediation: </span>
+              <span className="font-bold text-emerald-900">{t("controls.remediationLabel")} </span>
               {c.remediation}
             </div>
           </div>
@@ -172,7 +172,7 @@ function RequirementCard({
     <details className="group/req overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card transition hover:border-navy-200">
       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="font-bold text-navy-900">{requirementLabel(group.requirement)}</span>
+          <span className="font-bold text-navy-900">{requirementLabel(group.requirement, t("controls.noEvidenceRequirement"))}</span>
           {group.requirement !== NO_REQUIREMENT && (
             <span className="rounded bg-navy-50 px-2 py-0.5 font-mono text-xs font-semibold text-navy-700">
               {group.requirement}
@@ -248,7 +248,7 @@ export default function ControlsPage() {
     api
       .listControls()
       .then(setControls)
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load controls"))
+      .catch((err) => setError(err instanceof Error ? err.message : t("controls.loadFailed")))
       .finally(() => setLoading(false));
   }, []);
 
@@ -278,7 +278,7 @@ export default function ControlsPage() {
     try {
       setSuggestions(await api.suggestMappings(policyText.trim(), frameworkFilter || undefined));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Mapping suggestion failed");
+      setError(err instanceof Error ? err.message : t("controls.suggestionFailed"));
     } finally {
       setBusy(false);
     }
@@ -298,20 +298,16 @@ export default function ControlsPage() {
           </div>
           <p className="mt-1 text-sm text-slate-600">{t("controls.subtitle")}</p>
           <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-500">
-            Sampati shows its own control objectives and evidence guidance with factual
-            clause citations (for example ISO/IEC 27001:2022 A.5.15). It does not provide
-            the verbatim text of proprietary standards such as ISO/IEC 27001, SOC 2 or
-            PCI DSS — please read the cited clause in your own licensed copy. A
-            mapping is not a certification or legal advice.
+            {t("controls.standardsDisclaimer")}
           </p>
         </div>
         <select
-          aria-label="Filter controls by framework"
+          aria-label={t("controls.frameworkFilterLabel")}
           value={frameworkFilter}
           onChange={(e) => setFrameworkFilter(e.target.value)}
           className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-navy-800 shadow-2xs"
         >
-          <option value="">All frameworks</option>
+          <option value="">{t("findings.allFrameworks")}</option>
           {frameworks.map((fw) => (
             <option key={fw} value={fw}>
               {fw}
@@ -398,7 +394,7 @@ export default function ControlsPage() {
             <h2>{t("controls.assistantHeading")}</h2>
           </div>
           <span className="rounded-full border border-saffron-200 bg-saffron-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-saffron-700">
-            Indian PII Auto-Redacted
+            {t("controls.piiAutoRedacted")}
           </span>
         </div>
         <p id="policy-mapping-warning" className="mt-1 text-xs text-saffron-700">
@@ -407,7 +403,7 @@ export default function ControlsPage() {
 
         <form onSubmit={handleSuggest} className="mt-3 space-y-3">
           <label htmlFor="policy-mapping-text" className="sr-only">
-            Policy excerpt for control mapping suggestions
+            {t("controls.policyExcerptLabel")}
           </label>
           <textarea
             id="policy-mapping-text"
@@ -425,7 +421,7 @@ export default function ControlsPage() {
             className="inline-flex items-center gap-2 rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-navy-700 disabled:opacity-60"
           >
             <Sparkles className="h-3.5 w-3.5 text-saffron-300" aria-hidden="true" />
-            {busy ? "Analyzing..." : t("controls.suggestButton")}
+            {busy ? t("controls.analyzing") : t("controls.suggestButton")}
           </button>
         </form>
 
@@ -435,14 +431,14 @@ export default function ControlsPage() {
             className="mt-4 space-y-3 rounded-xl border border-saffron-200 bg-white p-4 text-xs"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-navy-800">
-              <span>Mode: {suggestions.mode}</span>
+              <span>{t("controls.modeLabel")} {suggestions.mode}</span>
               <span className="font-mono text-[11px] text-slate-600">
-                Redacted PII: {JSON.stringify(suggestions.pii_redacted_counts)}
+                {t("controls.redactedPiiLabel")} {JSON.stringify(suggestions.pii_redacted_counts)}
               </span>
             </div>
             <p className="leading-relaxed text-slate-600">{suggestions.note}</p>
             {suggestions.suggestions.length === 0 ? (
-              <p className="text-slate-500">No candidate controls matched that excerpt.</p>
+              <p className="text-slate-500">{t("controls.noCandidates")}</p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {suggestions.suggestions.map((s) => (
@@ -455,7 +451,7 @@ export default function ControlsPage() {
                       <span className="text-slate-500">({s.framework})</span>
                     </div>
                     <span className="tabular-nums rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
-                      score {s.score}
+                      {t("controls.scoreLabel")} {s.score}
                     </span>
                   </li>
                 ))}
@@ -473,7 +469,7 @@ export default function ControlsPage() {
         ) : controls.length === 0 ? (
           <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-card">
             <BookOpenCheck className="h-8 w-8 text-slate-400" aria-hidden="true" />
-            <p className="mt-2 text-sm font-medium text-slate-500">No compliance controls synced yet.</p>
+            <p className="mt-2 text-sm font-medium text-slate-500">{t("controls.noControls")}</p>
           </div>
         ) : visible.length === 0 ? (
           <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-card">
