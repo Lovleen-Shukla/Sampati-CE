@@ -185,7 +185,7 @@ pub async fn test_instance_connection(
     Ok(result)
 }
 
-fn persist_evidence_record(
+pub(crate) fn persist_evidence_record(
     conn: &Connection,
     scope: &TenantScope,
     instance_id: &str,

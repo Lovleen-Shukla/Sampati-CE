@@ -12,11 +12,23 @@ use crate::api::AppState;
 use crate::api::auth::authenticate;
 use crate::api::error::ApiError;
 use crate::api::routes::common_controls::{CommonControlOverview, overview_summary};
+use crate::core::first_evidence::{
+    ControlEvidenceGuidance, guidance_map, load_control_definitions, tenant_evidence_state,
+};
 use crate::core::posture::{
     FrameworkSummary, PostureHistory, compute_frameworks_summary_filtered, load_posture_history,
     posture_score,
 };
 use crate::db::{AuditEventRow, ControlRow, parse_dt};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ControlOut {
+    #[serde(flatten)]
+    pub control: ControlRow,
+    /// Which evidence is missing for this control and what provides it
+    /// (issue #123). Unevaluated controls are unknown, never failing.
+    pub evidence_guidance: Option<ControlEvidenceGuidance>,
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct OverviewOut {
@@ -305,7 +317,7 @@ pub async fn list_controls(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(q): Query<ControlsQuery>,
-) -> Result<Json<Vec<ControlRow>>, ApiError> {
+) -> Result<Json<Vec<ControlOut>>, ApiError> {
     let user = authenticate(&state, &headers)?;
     let conn = state.db.lock();
     let assigned = state
@@ -338,6 +350,17 @@ pub async fn list_controls(
         }
         out.push(c);
     }
+    let definitions = load_control_definitions(&conn, None).unwrap_or_default();
+    let (present, manual, _) =
+        tenant_evidence_state(&conn, &user.org_id, &user.entity_id).unwrap_or_default();
+    let guidance = guidance_map(&definitions, &present, &manual);
+    let out = out
+        .into_iter()
+        .map(|c| ControlOut {
+            evidence_guidance: guidance.get(&c.control_id).cloned(),
+            control: c,
+        })
+        .collect();
     Ok(Json(out))
 }
 

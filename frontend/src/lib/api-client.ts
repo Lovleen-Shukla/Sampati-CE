@@ -12,6 +12,7 @@ import type {
   ExportRecord,
   Finding,
   FindingDetail,
+  FirstEvidenceChecklist,
   FrameworkSummary,
   InstalledPluginRecord,
   JobRun,
@@ -244,6 +245,18 @@ export const api = {
   applicabilityPacks: () => request<{ packs: PackApplicability[] }>("/v1/applicability/packs"),
   listControls: (framework?: string) =>
     request<Control[]>(`/v1/controls${framework ? `?framework=${encodeURIComponent(framework)}` : ""}`),
+  firstEvidenceChecklist: (framework?: string) =>
+    request<FirstEvidenceChecklist>(
+      `/v1/setup/first-evidence${framework ? `?framework=${encodeURIComponent(framework)}` : ""}`
+    ),
+  collectLocalSystem: () =>
+    request<{
+      collector: string;
+      scope: string;
+      records: Array<{ evidence_type: string; resource_id: string }>;
+      evaluation: { evaluated_controls: number; pass: number; fail: number; partial: number; unknown: number };
+      note: string;
+    }>("/v1/setup/local-collector/collect", { method: "POST" }),
   // Common control layer. Same /v1 convention as every other route here;
   // responses are normalized so alternate envelope/field spellings and a
   // not-yet-deployed backend (404) degrade gracefully in the UI.
