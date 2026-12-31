@@ -474,6 +474,8 @@ pub fn sync_bundle_data(
     validate_bundle(bundle)?;
     let now = now_iso();
     for def in &bundle.definitions {
+        let description = final_description(&def.description);
+        let status = final_definition_status(&def.status);
         conn.execute(
             "INSERT INTO common_controls (id, title, category, description, evidence_types, test, manual_evidence, owner_role_hint, review_interval_days, version, status, source_bundle, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
@@ -491,7 +493,7 @@ pub fn sync_bundle_data(
                 &def.id,
                 &def.title,
                 &def.category,
-                final_description(&def.description),
+                &description,
                 serde_json::to_string(&def.evidence_types).unwrap_or_else(|_| "[]".to_string()),
                 serde_json::to_string(&def.test).unwrap_or_else(|_| "{}".to_string()),
                 def.manual_evidence
@@ -500,7 +502,7 @@ pub fn sync_bundle_data(
                 &def.owner_role_hint,
                 i64::from(def.review_interval_days),
                 i64::from(def.version),
-                final_definition_status(&def.status),
+                &status,
                 CE_BUNDLE,
                 &now,
             ],
@@ -523,6 +525,7 @@ pub fn sync_bundle_data(
             .optional()
             .map_err(|e| format!("Failed checking control mapping: {e}"))?;
         let row_id = existing_id.unwrap_or_else(|| Uuid::new_v4().to_string());
+        let review_status = final_review_status(&mapping.review_status);
         conn.execute(
             "INSERT INTO control_mappings (id, pack, framework, framework_version, control_id, common_control_id, mapping_type, delta, confidence, review_status, source, source_bundle, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
@@ -545,7 +548,7 @@ pub fn sync_bundle_data(
                     .as_ref()
                     .and_then(|d| serde_json::to_string(d).ok()),
                 &mapping.confidence,
-                final_review_status(&mapping.review_status),
+                &review_status,
                 &mapping.source,
                 CE_BUNDLE,
                 &now,
