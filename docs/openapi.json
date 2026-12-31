@@ -4529,7 +4529,7 @@
             "description": "Installed Marketplace plugin"
           }
         },
-        "summary": "Verify SHA-256 + pinned commit SHA and atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes"
+        "summary": "Verify SHA-256 + pinned commit SHA and atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes; overwriting pack files edited on disk requires confirm_overwrite_local_edits"
       }
     },
     "/v1/organization": {
@@ -4702,7 +4702,7 @@
             "description": "Installed plugin"
           }
         },
-        "summary": "Install a platform or compliance plugin package archive (.tar.gz, .tgz, .zip) persistently (admin)"
+        "summary": "Validate and install a platform or compliance plugin package archive (.tar.gz, .tgz, .zip) persistently (admin); multipart fields acknowledge_changes and confirm_overwrite_local_edits confirm update changes and overwriting local edits"
       }
     },
     "/v1/plugins/install-yaml": {
@@ -4712,7 +4712,7 @@
             "description": "Installed YAML compliance pack"
           }
         },
-        "summary": "Install a declarative YAML compliance pack persistently (admin)"
+        "summary": "Validate and install a declarative YAML compliance pack persistently (admin); acknowledge_changes and confirm_overwrite_local_edits confirm update changes and overwriting local edits"
       }
     },
     "/v1/plugins/installed": {
@@ -4722,7 +4722,7 @@
             "description": "Installed plugins"
           }
         },
-        "summary": "List installed plugin records with persistence source and status"
+        "summary": "List installed plugin records with persistence source, status, provenance hashes and pack-integrity warnings"
       }
     },
     "/v1/plugins/instances": {

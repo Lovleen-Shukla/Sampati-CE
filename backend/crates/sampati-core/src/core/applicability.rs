@@ -106,6 +106,44 @@ pub fn read_pack_scope(plugin_dir: &Path) -> Option<PackScope> {
     }
 }
 
+/// Install/load-time validation for the optional sidecar. Reading scope
+/// data stays forgiving (`read_pack_scope`), but a pack that ships a
+/// malformed or oversized `applicability.yaml` must fail validation
+/// before install instead of silently losing its declared scope.
+pub fn validate_pack_sidecar(plugin_dir: &Path) -> Result<(), String> {
+    let path = plugin_dir.join(SIDECAR_FILE);
+    let meta = match std::fs::metadata(&path) {
+        Ok(meta) => meta,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(err) => {
+            return Err(format!("applicability.yaml cannot be inspected: {err}"));
+        }
+    };
+    if !meta.is_file() {
+        return Err("applicability.yaml must be a regular file".to_string());
+    }
+    if meta.len() > MAX_SIDECAR_BYTES {
+        return Err(format!(
+            "applicability.yaml is {} bytes, over the {} byte limit; trim the sidecar before installing",
+            meta.len(),
+            MAX_SIDECAR_BYTES
+        ));
+    }
+    let text = std::fs::read_to_string(&path)
+        .map_err(|err| format!("applicability.yaml cannot be read as UTF-8 text: {err}"))?;
+    let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text)
+        .map_err(|err| format!("applicability.yaml is malformed YAML: {err}"))?;
+    if !value.is_mapping() {
+        return Err("applicability.yaml must contain a YAML mapping at the top level".to_string());
+    }
+    serde_yaml_ng::from_str::<Sidecar>(&text).map_err(|err| {
+        format!(
+            "applicability.yaml pack_scope has the wrong shape (basis/size_threshold text, the rest lists of text): {err}"
+        )
+    })?;
+    Ok(())
+}
+
 pub fn pack_applicability(plugin: &LoadedCompliancePlugin) -> PackApplicability {
     let scope = read_pack_scope(&plugin.plugin_dir);
     let first = plugin.controls.first();

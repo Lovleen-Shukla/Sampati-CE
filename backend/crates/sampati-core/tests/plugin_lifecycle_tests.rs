@@ -104,6 +104,7 @@ fn update_is_atomic_preserves_disabled_and_blocks_downgrade() {
         Some("org-1"),
         Some("ent-1"),
         false,
+        false,
     )
     .unwrap();
     assert!(record.enabled);
@@ -135,6 +136,7 @@ fn update_is_atomic_preserves_disabled_and_blocks_downgrade() {
         Some("org-1"),
         Some("ent-1"),
         false,
+        false,
     )
     .unwrap();
     assert_eq!(record.version, "1.1.0");
@@ -151,6 +153,7 @@ fn update_is_atomic_preserves_disabled_and_blocks_downgrade() {
         Some("org-1"),
         Some("ent-1"),
         true,
+        false,
     )
     .unwrap_err();
     assert!(err.contains("downgrade"), "{err}");
@@ -168,6 +171,7 @@ fn update_is_atomic_preserves_disabled_and_blocks_downgrade() {
         "admin@example.com",
         Some("org-1"),
         Some("ent-1"),
+        false,
         false,
     )
     .unwrap_err();
@@ -187,6 +191,7 @@ fn update_is_atomic_preserves_disabled_and_blocks_downgrade() {
         Some("org-1"),
         Some("ent-1"),
         true,
+        false,
     )
     .unwrap();
     assert_eq!(record.version, "1.2.0");
@@ -209,6 +214,7 @@ fn update_is_atomic_preserves_disabled_and_blocks_downgrade() {
         Some("org-1"),
         Some("ent-1"),
         true,
+        false,
     )
     .unwrap_err();
     assert!(err.contains("sdk_version"), "{err}");
@@ -217,15 +223,23 @@ fn update_is_atomic_preserves_disabled_and_blocks_downgrade() {
     assert_eq!(records[0].integrity_status, "verified");
 
     // Tampering with any plugin file is caught on sync and disables it.
+    // (Editing the title keeps the pack loadable; emptying the controls
+    // is now a pack-validation load error instead, covered by the pack
+    // validation tests.)
     let plugin_dir = plugins_dir.join("test.lifecycle");
-    std::fs::write(plugin_dir.join("controls/controls.yaml"), "controls: []\n").unwrap();
+    std::fs::write(
+        plugin_dir.join("controls/controls.yaml"),
+        PACK_CONTROLS.replace("Records exist", "Tampered title"),
+    )
+    .unwrap();
     let tampered_registry = discover_plugins(&plugins_dir);
     let records = sync_installed_plugins_table(&plugins_dir, &conn, &tampered_registry).unwrap();
     assert_eq!(records[0].integrity_status, "mismatch");
     assert!(!records[0].enabled);
 
     // Reinstalling the same version from a trusted source restores it,
-    // still disabled because that was the admin's chosen state.
+    // still disabled because that was the admin's chosen state. The
+    // admin confirms overwriting the tampered files explicitly.
     let (registry, record) = install_yaml_compliance_pack(
         &plugins_dir,
         &conn,
@@ -235,6 +249,7 @@ fn update_is_atomic_preserves_disabled_and_blocks_downgrade() {
         "admin@example.com",
         Some("org-1"),
         Some("ent-1"),
+        true,
         true,
     )
     .unwrap();
@@ -329,6 +344,7 @@ fn archive_update_permission_escalation_needs_acknowledgement() {
         Some("org-1"),
         Some("ent-1"),
         false,
+        false,
     )
     .unwrap();
     assert!(record.provenance.artifact_sha256.is_some());
@@ -342,6 +358,7 @@ fn archive_update_permission_escalation_needs_acknowledgement() {
         "admin@example.com",
         Some("org-1"),
         Some("ent-1"),
+        false,
         false,
     )
     .unwrap_err();
@@ -357,6 +374,7 @@ fn archive_update_permission_escalation_needs_acknowledgement() {
         Some("org-1"),
         Some("ent-1"),
         true,
+        false,
     )
     .unwrap();
     assert_eq!(record.version, "1.1.0");

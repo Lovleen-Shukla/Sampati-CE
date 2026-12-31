@@ -406,10 +406,17 @@ export const api = {
       load_errors: Array<Record<string, string>>;
       installed?: InstalledPluginRecord[];
     }>("/v1/plugins/catalog"),
-  installPluginArchive: (file: File, acknowledgeChanges = false) => {
+  installPluginArchive: (
+    file: File,
+    acknowledgeChanges = false,
+    confirmOverwriteLocalEdits = false
+  ) => {
     const fd = new FormData();
     fd.append("file", file);
     if (acknowledgeChanges) fd.append("acknowledge_changes", "true");
+    if (confirmOverwriteLocalEdits) {
+      fd.append("confirm_overwrite_local_edits", "true");
+    }
     return request<{ installed: InstalledPluginRecord }>("/v1/plugins/install", {
       method: "POST",
       body: fd,
@@ -420,6 +427,7 @@ export const api = {
     controls_yaml: string;
     laws?: Array<{ filename: string; content: string }>;
     acknowledge_changes?: boolean;
+    confirm_overwrite_local_edits?: boolean;
   }) =>
     request<{ installed: InstalledPluginRecord }>("/v1/plugins/install-yaml", {
       method: "POST",
@@ -454,11 +462,18 @@ export const api = {
     plugin_id: string,
     version?: string,
     allow_unverified = false,
-    acknowledge_changes = false
+    acknowledge_changes = false,
+    confirm_overwrite_local_edits = false
   ) =>
     request<{ installed: InstalledPluginRecord }>("/v1/marketplace/install", {
       method: "POST",
-      body: JSON.stringify({ plugin_id, version, allow_unverified, acknowledge_changes }),
+      body: JSON.stringify({
+        plugin_id,
+        version,
+        allow_unverified,
+        acknowledge_changes,
+        confirm_overwrite_local_edits,
+      }),
     }),
   syncPlugins: () =>
     request<{

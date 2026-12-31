@@ -158,6 +158,10 @@ pub struct InstallYamlPluginRequest {
     /// update would apply (see UPDATE_CHANGES_REQUIRE_ACK errors).
     #[serde(default)]
     pub acknowledge_changes: bool,
+    /// Set only after the local-edits warning, to replace pack files
+    /// that were modified on disk since they were installed.
+    #[serde(default)]
+    pub confirm_overwrite_local_edits: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -180,6 +184,8 @@ pub struct InstallMarketplacePluginRequest {
     pub allow_unverified: bool,
     #[serde(default)]
     pub acknowledge_changes: bool,
+    #[serde(default)]
+    pub confirm_overwrite_local_edits: bool,
 }
 
 pub async fn marketplace_index(
@@ -231,6 +237,7 @@ pub async fn marketplace_install(
         req.version.as_deref(),
         req.allow_unverified,
         req.acknowledge_changes,
+        req.confirm_overwrite_local_edits,
         &user.email,
         &user.org_id,
         &user.entity_id,
@@ -443,6 +450,7 @@ pub async fn install_archive(
     let mut filename = String::new();
     let mut archive_bytes: Option<Vec<u8>> = None;
     let mut acknowledge_changes = false;
+    let mut confirm_overwrite_local_edits = false;
 
     while let Some(field) = multipart
         .next_field()
@@ -458,6 +466,9 @@ pub async fn install_archive(
         } else if field.name() == Some("acknowledge_changes") {
             let text = field.text().await.unwrap_or_default();
             acknowledge_changes = matches!(text.trim(), "true" | "1" | "yes");
+        } else if field.name() == Some("confirm_overwrite_local_edits") {
+            let text = field.text().await.unwrap_or_default();
+            confirm_overwrite_local_edits = matches!(text.trim(), "true" | "1" | "yes");
         }
     }
 
@@ -475,6 +486,7 @@ pub async fn install_archive(
             Some(&user.org_id),
             Some(&user.entity_id),
             acknowledge_changes,
+            confirm_overwrite_local_edits,
         )
         .map_err(ApiError::bad_request)?
     };
@@ -510,6 +522,7 @@ pub async fn install_yaml(
             Some(&user.org_id),
             Some(&user.entity_id),
             req.acknowledge_changes,
+            req.confirm_overwrite_local_edits,
         )
         .map_err(ApiError::bad_request)?
     };

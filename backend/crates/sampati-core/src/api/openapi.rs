@@ -263,7 +263,7 @@ fn paths_overview_and_plugins() -> Value {
         },
         "/v1/marketplace/install": {
             "post": {
-                "summary": "Verify SHA-256 + pinned commit SHA and atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes",
+                "summary": "Verify SHA-256 + pinned commit SHA and atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes; overwriting pack files edited on disk requires confirm_overwrite_local_edits",
                 "responses": { "201": { "description": "Installed Marketplace plugin" } }
             }
         },
@@ -293,19 +293,19 @@ fn paths_overview_and_plugins() -> Value {
         },
         "/v1/plugins/installed": {
             "get": {
-                "summary": "List installed plugin records with persistence source and status",
+                "summary": "List installed plugin records with persistence source, status, provenance hashes and pack-integrity warnings",
                 "responses": { "200": { "description": "Installed plugins" } }
             }
         },
         "/v1/plugins/install": {
             "post": {
-                "summary": "Install a platform or compliance plugin package archive (.tar.gz, .tgz, .zip) persistently (admin)",
+                "summary": "Validate and install a platform or compliance plugin package archive (.tar.gz, .tgz, .zip) persistently (admin); multipart fields acknowledge_changes and confirm_overwrite_local_edits confirm update changes and overwriting local edits",
                 "responses": { "201": { "description": "Installed plugin" } }
             }
         },
         "/v1/plugins/install-yaml": {
             "post": {
-                "summary": "Install a declarative YAML compliance pack persistently (admin)",
+                "summary": "Validate and install a declarative YAML compliance pack persistently (admin); acknowledge_changes and confirm_overwrite_local_edits confirm update changes and overwriting local edits",
                 "responses": { "201": { "description": "Installed YAML compliance pack" } }
             }
         },

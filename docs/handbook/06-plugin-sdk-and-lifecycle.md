@@ -67,6 +67,14 @@ Plugins can be installed directly from the **Plugins** dashboard UI cleanly with
 
 All installed plugins persist inside `SAMPATI_PLUGINS_DIR` (`sampati_plugins` volume in Docker) and SQLite `installed_plugins` across restarts until disabled (`PATCH /v1/plugins/catalog/{plugin_id}`) or permanently removed (`DELETE /v1/plugins/catalog/{plugin_id}`).
 
+### Pack validation, duplicates and local edits
+
+Every install path validates the staged pack fully before anything on disk or in the database changes: manifest and control schemas, at least one control, one framework and framework version per pack (every control must match the manifest), unique control identifiers, declared common-control mappings pointing at controls the pack actually contains, and a well-formed `applicability.yaml` when one is shipped. A malformed pack is rejected with the specific problem and leaves no directory or record behind.
+
+Installing a second pack for a framework and version that is already installed, or one that re-declares a control identifier another pack provides, is rejected naming the pack it collides with; controls are never silently overwritten. Uninstall the existing pack first to replace it.
+
+Each install records provenance (source, version, manifest and whole-tree SHA-256, plus marketplace attestation when present). An update refreshes source, version and hashes, preserves the enabled/disabled state and the original installer and install time, and reports warnings such as a version change. If the pack files on disk no longer match the recorded tree hash, the catalog shows a local-edits/tampering warning and an update is refused until the admin explicitly confirms with `confirm_overwrite_local_edits: true` (the install dialog checkbox, a multipart field for archive upload, or the marketplace update button after the warning), so local edits are never destroyed without warning. The same integrity check runs for packs found on disk, including the bundled packs: a same-version change warns, while a filesystem pack whose version changed (for example from a newer image) refreshes its provenance.
+
 ## Local Plugin Authoring & Submission Workflow
 
 ```bash

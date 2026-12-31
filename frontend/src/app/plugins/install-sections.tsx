@@ -36,19 +36,23 @@ export function TrustAcknowledgement({
 export function ArchiveInstallSection({
   archiveFile,
   archiveTrustAck,
+  overwriteLocalEdits,
   busy,
   archiveInputRef,
   onFileChange,
   onTrustAckChange,
+  onOverwriteLocalEditsChange,
   onCancel,
   onSubmit,
 }: {
   archiveFile: File | null;
   archiveTrustAck: boolean;
+  overwriteLocalEdits: boolean;
   busy: boolean;
   archiveInputRef: React.RefObject<HTMLInputElement | null>;
   onFileChange: (file: File | null) => void;
   onTrustAckChange: (checked: boolean) => void;
+  onOverwriteLocalEditsChange: (checked: boolean) => void;
   onCancel: () => void;
   onSubmit: (event: React.FormEvent) => void;
 }) {
@@ -89,6 +93,13 @@ export function ArchiveInstallSection({
         <strong>{t("pluginInstall.osPrivilegesEmphasis")}</strong> {t("pluginInstall.archiveTrustSuffix")}
       </TrustAcknowledgement>
 
+      <TrustAcknowledgement
+        checked={overwriteLocalEdits}
+        onChange={onOverwriteLocalEditsChange}
+      >
+        {t("pluginInstall.overwriteLocalEdits")}
+      </TrustAcknowledgement>
+
       <div className="flex justify-end gap-2">
         <button
           type="button"
@@ -114,20 +125,24 @@ export function YamlInstallSection({
   manifestYaml,
   controlsYaml,
   yamlTrustAck,
+  overwriteLocalEdits,
   busy,
   onManifestChange,
   onControlsChange,
   onTrustAckChange,
+  onOverwriteLocalEditsChange,
   onCancel,
   onSubmit,
 }: {
   manifestYaml: string;
   controlsYaml: string;
   yamlTrustAck: boolean;
+  overwriteLocalEdits: boolean;
   busy: boolean;
   onManifestChange: (value: string) => void;
   onControlsChange: (value: string) => void;
   onTrustAckChange: (checked: boolean) => void;
+  onOverwriteLocalEditsChange: (checked: boolean) => void;
   onCancel: () => void;
   onSubmit: (event: React.FormEvent) => void;
 }) {
@@ -204,6 +219,13 @@ export function YamlInstallSection({
 
       <TrustAcknowledgement checked={yamlTrustAck} onChange={onTrustAckChange}>
         {t("pluginInstall.yamlTrustPrefix")} <strong>{t("pluginInstall.osPrivilegesEmphasis")}</strong> {t("pluginInstall.yamlTrustSuffix")}
+      </TrustAcknowledgement>
+
+      <TrustAcknowledgement
+        checked={overwriteLocalEdits}
+        onChange={onOverwriteLocalEditsChange}
+      >
+        {t("pluginInstall.overwriteLocalEdits")}
       </TrustAcknowledgement>
 
       <div className="flex justify-end gap-2">
