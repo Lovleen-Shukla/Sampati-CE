@@ -12,13 +12,13 @@ fn paths_health_and_auth() -> Value {
     json!({
         "/healthz": {
             "get": {
-                "summary": "Liveness probe",
+                "summary": "Liveness probe with version, schema version and startup migration status (including the automatic pre-migration backup file name when an upgrade ran)",
                 "responses": { "200": { "description": "Service alive" } }
             }
         },
         "/readyz": {
             "get": {
-                "summary": "Database readiness probe",
+                "summary": "Database readiness probe with version, schema version and startup migration status",
                 "responses": { "200": { "description": "SQLite WAL ready" }, "503": { "description": "Database unavailable" } }
             }
         },
@@ -107,6 +107,18 @@ fn paths_health_and_auth() -> Value {
                 "summary": "Update user role or active flag (admin)",
                 "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
                 "responses": { "200": { "description": "Updated user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } } }
+            }
+        },
+        "/v1/users/{id}/erase": {
+            "post": {
+                "summary": "Erase one user's personal data (admin, never yourself or the last active admin). Account anonymised, audit personal data redacted with the hash chain intact, evidence contents retained as the compliance record.",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": {
+                    "200": { "description": "Erasure summary with redaction counts" },
+                    "400": { "description": "Self-erasure, last active admin, or already erased" },
+                    "403": { "description": "Admin role required" },
+                    "404": { "description": "User not found" }
+                }
             }
         }
     })
@@ -443,8 +455,18 @@ fn paths_evidence_findings_ai() -> Value {
         },
         "/v1/audit-events": {
             "get": {
-                "summary": "List immutable audit trail events",
+                "summary": "List immutable, hash-chained audit trail events (sign-in failures, downloads and assistant queries included)",
                 "responses": { "200": { "description": "Audit events", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } } } } } }
+            }
+        },
+        "/v1/audit-events/verify": {
+            "get": {
+                "summary": "Recompute the audit hash chain for your organisation (admin). Reports event count, erasure-redacted count and head hash; a broken chain is an error naming the first broken link.",
+                "responses": {
+                    "200": { "description": "Chain valid" },
+                    "403": { "description": "Admin role required" },
+                    "500": { "description": "Chain broken: history was edited, deleted or reordered" }
+                }
             }
         },
         "/v1/ai/status": {

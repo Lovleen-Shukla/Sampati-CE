@@ -417,7 +417,7 @@ pub async fn sync(
         let conn = db.lock();
         sync_installed_plugins_table(&plugins_dir, &conn, &new_registry)?;
         let s = reconcile_compliance_plugins(&conn, &new_registry)?;
-        let _ = append_audit_event(
+        append_audit_event(
             &conn,
             &org_id,
             Some(&entity_id),
@@ -429,7 +429,7 @@ pub async fn sync(
                 "pruned_controls": s.pruned_controls,
                 "pruned_chunks": s.pruned_chunks,
             }),
-        );
+        )?;
         Ok::<_, String>((new_registry, s))
     })
     .await
@@ -596,7 +596,7 @@ pub async fn create_instance(
     )
     .map_err(|e| ApiError::internal(format!("Failed creating plugin instance: {e}")))?;
 
-    let _ = append_audit_event(
+    append_audit_event(
         &conn,
         &scope.org_id,
         Some(&scope.entity_id),
@@ -604,7 +604,8 @@ pub async fn create_instance(
         "plugin.instance.create",
         &id,
         json!({"plugin_id": manifest.id, "display_name": req.display_name.trim()}),
-    );
+    )
+    .map_err(ApiError::internal)?;
 
     let row = load_plugin_instance_row(&conn, &scope, &id).map_err(ApiError::internal)?;
     Ok((StatusCode::CREATED, Json(instance_row_to_out(row))))
@@ -677,7 +678,7 @@ pub async fn update_instance(
     )
     .map_err(|e| ApiError::internal(format!("Failed updating plugin instance: {e}")))?;
 
-    let _ = append_audit_event(
+    append_audit_event(
         &conn,
         &scope.org_id,
         Some(&scope.entity_id),
@@ -685,7 +686,8 @@ pub async fn update_instance(
         "plugin.instance.update",
         &id,
         json!({"enabled": next_enabled}),
-    );
+    )
+    .map_err(ApiError::internal)?;
 
     let updated = load_plugin_instance_row(&conn, &scope, &id).map_err(ApiError::internal)?;
     Ok(Json(instance_row_to_out(updated)))
@@ -716,7 +718,7 @@ pub async fn delete_instance(
     )
     .map_err(|e| ApiError::internal(format!("Failed deleting plugin instance: {e}")))?;
 
-    let _ = append_audit_event(
+    append_audit_event(
         &conn,
         &scope.org_id,
         Some(&scope.entity_id),
@@ -724,7 +726,8 @@ pub async fn delete_instance(
         "plugin.instance.delete",
         &id,
         json!({"plugin_id": existing.plugin_id}),
-    );
+    )
+    .map_err(ApiError::internal)?;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -765,7 +768,7 @@ pub async fn rotate_secret(
     )
     .map_err(|e| ApiError::internal(format!("Failed updating secret refs: {e}")))?;
 
-    let _ = append_audit_event(
+    append_audit_event(
         &conn,
         &scope.org_id,
         Some(&scope.entity_id),
@@ -773,7 +776,8 @@ pub async fn rotate_secret(
         "plugin.instance.rotate_secret",
         &id,
         json!({"field_name": req.field_name}),
-    );
+    )
+    .map_err(ApiError::internal)?;
 
     let updated = load_plugin_instance_row(&conn, &scope, &id).map_err(ApiError::internal)?;
     Ok(Json(instance_row_to_out(updated)))

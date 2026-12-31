@@ -56,10 +56,15 @@ fn require_editor(who: &Option<AuthUser>) -> Result<(), ApiError> {
     }
 }
 
-fn record(primary: &AppState, who: &Option<AuthUser>, action: &str, metadata: Value) {
+fn record(
+    primary: &AppState,
+    who: &Option<AuthUser>,
+    action: &str,
+    metadata: Value,
+) -> Result<(), ApiError> {
     if let Some(user) = who {
         let conn = primary.db.lock();
-        let _ = append_audit_event(
+        append_audit_event(
             &conn,
             &user.org_id,
             Some(&user.entity_id),
@@ -67,8 +72,10 @@ fn record(primary: &AppState, who: &Option<AuthUser>, action: &str, metadata: Va
             action,
             "demo-workspace",
             metadata,
-        );
+        )
+        .map_err(ApiError::internal)?;
     }
+    Ok(())
 }
 
 fn status_body(manager: &DemoManager) -> Value {
@@ -147,7 +154,7 @@ pub async fn start(
             &who,
             "demo.start",
             json!({"controls": demo.summary.controls, "packs": demo.summary.packs}),
-        );
+        )?;
     }
     Ok(Json(demo_session(&demo, &who)?))
 }
@@ -169,7 +176,7 @@ pub async fn reset(
         &who,
         "demo.reset",
         json!({"controls": demo.summary.controls, "packs": demo.summary.packs}),
-    );
+    )?;
     Ok(Json(demo_session(&demo, &who)?))
 }
 
@@ -186,7 +193,7 @@ pub async fn remove(
     manager.throttle()?;
     let removed = manager.remove().await?;
     if removed {
-        record(manager.primary(), &who, "demo.remove", json!({}));
+        record(manager.primary(), &who, "demo.remove", json!({}))?;
     }
     Ok(Json(json!({ "removed": removed })))
 }

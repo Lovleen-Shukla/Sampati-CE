@@ -535,7 +535,7 @@ pub async fn create_manual_evidence(
         )
         .map_err(|e| ApiError::internal(format!("Failed saving manual evidence: {e}")))?;
 
-        let _ = append_audit_event(
+        append_audit_event(
             &conn,
             &scope.org_id,
             Some(&scope.entity_id),
@@ -543,7 +543,7 @@ pub async fn create_manual_evidence(
             "evidence.manual.create",
             &id,
             json!({"control_id": &ctrl_clean, "common_control_id": &cc_clean, "document_ref": req.document_ref, "expires_at": exp_iso}),
-        );
+        ).map_err(ApiError::internal)?;
     }
 
     let reg = crate::sync_util::read_recovering(&state.registry).clone();
@@ -763,7 +763,7 @@ pub async fn upload_manual_evidence(
         )
         .map_err(|e| ApiError::internal(format!("Failed storing manual evidence upload: {e}")))?;
 
-        let _ = append_audit_event(
+        append_audit_event(
             &conn,
             &scope.org_id,
             Some(&scope.entity_id),
@@ -771,7 +771,7 @@ pub async fn upload_manual_evidence(
             "evidence.manual.upload",
             &id,
             json!({"control_id": control_id, "common_control_id": common_control_id, "filename": original_filename, "sha256": content_hash, "expires_at": exp_iso}),
-        );
+        ).map_err(ApiError::internal)?;
     }
 
     let reg = crate::sync_util::read_recovering(&state.registry).clone();
@@ -844,6 +844,28 @@ pub async fn download_manual_evidence(
         .storage
         .get(storage_key)
         .map_err(|_| ApiError::not_found("Stored evidence blob missing on disk"))?;
+
+    // Downloads are audited before the bytes leave, fail-closed like
+    // export downloads (issue #151): the log must answer who
+    // downloaded what.
+    {
+        let conn = state.db.lock();
+        append_audit_event(
+            &conn,
+            &scope.org_id,
+            Some(&scope.entity_id),
+            &user.email,
+            "evidence.manual.download",
+            &id,
+            json!({
+                "control_id": row.control_id,
+                "common_control_id": row.common_control_id,
+                "filename": row.original_filename,
+                "sha256": row.content_hash,
+            }),
+        )
+        .map_err(ApiError::internal)?;
+    }
 
     let safe_name = sanitize_filename(row.original_filename.as_deref().unwrap_or("evidence.bin"));
     let content_type = row

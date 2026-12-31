@@ -12,7 +12,7 @@ use uuid::Uuid;
 use crate::api::AppState;
 use crate::api::auth::{AuthUser, authenticate, client_ip_from_request, require_min_role};
 use crate::api::error::ApiError;
-use crate::core::audit::append_audit_event;
+use crate::core::audit::{append_audit_event, erase_user_personal_data};
 use crate::core::security::{
     Role, create_access_token, create_access_token_with_version, hash_password,
     hash_password_async, verify_dummy_password_async, verify_password_async,
@@ -516,6 +516,58 @@ pub async fn bootstrap(
     ))
 }
 
+/// Record a failed sign-in in the audit log (issue #151). Known
+/// accounts audit against their organisation; an unknown email is
+/// attributed to the single organisation of a local-first install
+/// when there is exactly one, otherwise it is logged loudly to
+/// stderr because there is no tenant to attribute it to. A failed
+/// audit write is logged loudly and never changes the 401, so the
+/// response cannot be used to enumerate accounts. Attempts rejected
+/// by the rate limiter before credential checking are not audited:
+/// unauthenticated audit writes at attacker-chosen volume would be
+/// a disk-fill vector; the limiter itself is the record there.
+fn record_login_failure(
+    state: &AppState,
+    email: &str,
+    client_ip: &str,
+    reason: &str,
+    known: Option<(&str, &str, &str)>, // (org_id, entity_id, user_id)
+) {
+    let conn = state.db.lock();
+    let target = known.map(|(_, _, user_id)| user_id.to_string());
+    let (org_id, entity_id) = match known {
+        Some((org_id, entity_id, _)) => (org_id.to_string(), Some(entity_id.to_string())),
+        None => {
+            let orgs: Vec<String> = conn
+                .prepare("SELECT id FROM organizations LIMIT 2")
+                .and_then(|mut stmt| {
+                    stmt.query_map([], |row| row.get::<_, String>(0))
+                        .map(|rows| rows.filter_map(Result::ok).collect())
+                })
+                .unwrap_or_default();
+            if orgs.len() == 1 {
+                (orgs[0].clone(), None)
+            } else {
+                eprintln!(
+                    "Sampati: failed sign-in for unknown account {email} from {client_ip} ({reason}); no single organisation to attribute the audit event to"
+                );
+                return;
+            }
+        }
+    };
+    if let Err(e) = append_audit_event(
+        &conn,
+        &org_id,
+        entity_id.as_deref(),
+        email,
+        "auth.login_failed",
+        target.as_deref().unwrap_or(email),
+        json!({"email": email, "reason": reason, "client_ip": client_ip}),
+    ) {
+        eprintln!("Sampati: WARNING failed recording sign-in failure audit event: {e}");
+    }
+}
+
 pub async fn login(
     State(state): State<AppState>,
     connect_info: Option<
@@ -601,6 +653,7 @@ pub async fn login(
             &email_rl_key,
             state.settings.login_rate_limit_window_seconds,
         );
+        record_login_failure(&state, &email, &client_ip, "unknown_account", None);
         return Err(ApiError::unauthorized("Invalid email or password"));
     };
 
@@ -622,6 +675,17 @@ pub async fn login(
             &email_rl_key,
             state.settings.login_rate_limit_window_seconds,
         );
+        record_login_failure(
+            &state,
+            &email,
+            &client_ip,
+            if is_active {
+                "bad_password"
+            } else {
+                "inactive_account"
+            },
+            Some((&org_id, &entity_id, &id)),
+        );
         return Err(ApiError::unauthorized("Invalid email or password"));
     }
 
@@ -638,7 +702,7 @@ pub async fn login(
         )
         .map_err(|e| ApiError::internal(format!("Failed updating last login: {e}")))?;
 
-        let _ = append_audit_event(
+        append_audit_event(
             &conn,
             &org_id,
             Some(&entity_id),
@@ -646,7 +710,8 @@ pub async fn login(
             "auth.login",
             &id,
             json!({"email": u_email}),
-        );
+        )
+        .map_err(ApiError::internal)?;
     }
 
     let (token, claims) = create_access_token_with_version(
@@ -705,7 +770,7 @@ pub async fn logout(
             "INSERT OR IGNORE INTO revoked_tokens (jti, org_id, user_id, expires_at, revoked_at) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![&user.jti, &user.org_id, &user.id, &exp_iso, &now],
         );
-        let _ = append_audit_event(
+        append_audit_event(
             &conn,
             &user.org_id,
             Some(&user.entity_id),
@@ -713,7 +778,8 @@ pub async fn logout(
             "auth.logout",
             &user.id,
             json!({}),
-        );
+        )
+        .map_err(ApiError::internal)?;
     }
 
     let cookie_str = build_session_cookie(&state, "", 0);
@@ -773,7 +839,7 @@ pub async fn change_password(
             "INSERT OR IGNORE INTO revoked_tokens (jti, org_id, user_id, expires_at, revoked_at) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![&auth_user.jti, &auth_user.org_id, &auth_user.id, &exp_iso, &now],
         );
-        let _ = append_audit_event(
+        append_audit_event(
             &conn,
             &auth_user.org_id,
             Some(&auth_user.entity_id),
@@ -781,7 +847,8 @@ pub async fn change_password(
             "auth.change_password",
             &auth_user.id,
             json!({}),
-        );
+        )
+        .map_err(ApiError::internal)?;
         (query_user_out(&conn, &auth_user.id)?, new_token_version)
     };
 
@@ -934,7 +1001,7 @@ pub async fn update_organization_profile(
     if org_rows == 0 || entity_rows == 0 {
         return Err(ApiError::not_found("Organization profile not found"));
     }
-    let _ = append_audit_event(
+    append_audit_event(
         &conn,
         &auth_user.org_id,
         Some(&auth_user.entity_id),
@@ -947,7 +1014,8 @@ pub async fn update_organization_profile(
             "industry": industry,
             "country": country,
         }),
-    );
+    )
+    .map_err(ApiError::internal)?;
     Ok(Json(query_organization_profile(
         &conn,
         &auth_user.org_id,
@@ -1046,7 +1114,7 @@ pub async fn create_user(
     )
     .map_err(|e| ApiError::internal(format!("Failed creating user: {e}")))?;
 
-    let _ = append_audit_event(
+    append_audit_event(
         &conn,
         &auth_user.org_id,
         Some(&auth_user.entity_id),
@@ -1054,7 +1122,8 @@ pub async fn create_user(
         "users.create",
         &id,
         json!({"email": email, "role": role.as_str()}),
-    );
+    )
+    .map_err(ApiError::internal)?;
 
     Ok((StatusCode::CREATED, Json(query_user_out(&conn, &id)?)))
 }
@@ -1133,7 +1202,7 @@ pub async fn update_user(
             ],
         )
         .map_err(|e| ApiError::internal(format!("Failed updating user password: {e}")))?;
-        let _ = append_audit_event(
+        append_audit_event(
             &conn,
             &auth_user.org_id,
             Some(&auth_user.entity_id),
@@ -1141,7 +1210,8 @@ pub async fn update_user(
             "users.reset_password",
             &target_id,
             json!({"target_email": target.email}),
-        );
+        )
+        .map_err(ApiError::internal)?;
     } else {
         conn.execute(
             "UPDATE users SET role = ?1, is_active = ?2, full_name = ?3, updated_at = ?4 WHERE id = ?5 AND org_id = ?6",
@@ -1157,7 +1227,7 @@ pub async fn update_user(
         .map_err(|e| ApiError::internal(format!("Failed updating user: {e}")))?;
     }
 
-    let _ = append_audit_event(
+    append_audit_event(
         &conn,
         &auth_user.org_id,
         Some(&auth_user.entity_id),
@@ -1165,7 +1235,36 @@ pub async fn update_user(
         "users.update",
         &target_id,
         json!({"role": next_role.as_str(), "is_active": next_active}),
-    );
+    )
+    .map_err(ApiError::internal)?;
 
     Ok(Json(query_user_out(&conn, &target_id)?))
+}
+
+/// Lawful erasure of one user's personal data (issue #151). Admin
+/// only, never yourself, never the last active admin. Evidence
+/// contents are retained as the compliance record; see
+/// `docs/data-erasure-and-retention.md` for the exact limits.
+pub async fn erase_user(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(target_id): Path<String>,
+) -> Result<Json<crate::core::audit::ErasureSummary>, ApiError> {
+    let auth_user = authenticate(&state, &headers)?;
+    require_min_role(&auth_user, Role::Admin)?;
+    if target_id == auth_user.id {
+        return Err(ApiError::bad_request(
+            "You cannot erase your own account; ask another admin, or use the local erase-user command",
+        ));
+    }
+    let conn = state.db.lock();
+    let summary = erase_user_personal_data(&conn, &auth_user.org_id, &target_id, &auth_user.email)
+        .map_err(|e| {
+            if e.contains("not found") {
+                ApiError::not_found(e)
+            } else {
+                ApiError::bad_request(e)
+            }
+        })?;
+    Ok(Json(summary))
 }

@@ -542,7 +542,10 @@ pub async fn install_from_marketplace(
     let actual_artifact_sha256 = hex::encode(Sha256::digest(&archive_bytes));
     if !actual_artifact_sha256.eq_ignore_ascii_case(&version_entry.artifact_sha256) {
         let conn = db.lock();
-        let _ = append_audit_event(
+        // Never silently drop this: if the audit write itself fails,
+        // say so loudly and in the returned error, without masking
+        // the checksum-tampering failure below.
+        let audit_result = append_audit_event(
             &conn,
             org_id,
             Some(entity_id),
@@ -556,6 +559,11 @@ pub async fn install_from_marketplace(
                 "actual_artifact_sha256": actual_artifact_sha256,
             }),
         );
+        if let Err(audit_err) = audit_result {
+            eprintln!(
+                "Sampati: WARNING failed recording marketplace checksum-mismatch audit event: {audit_err}"
+            );
+        }
         return Err(format!(
             "Marketplace SHA-256 verification failed for '{}@{}' (expected {}, got {}) — possible post-commit tampering; installation aborted.",
             plugin_id, version_entry.version, version_entry.artifact_sha256, actual_artifact_sha256
