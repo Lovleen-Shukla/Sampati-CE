@@ -340,8 +340,7 @@ pub fn final_definition_status(status: &str) -> String {
     }
 }
 
-pub fn final_review_status(review_status: &str) -> String {
-    let _ = review_status;
+pub fn final_review_status(_review_status: &str) -> String {
     "final".to_string()
 }
 
@@ -349,10 +348,7 @@ pub fn final_review_status(review_status: &str) -> String {
 /// it never reaches the API or dashboard.
 pub fn final_description(description: &str) -> String {
     let mut text = description.trim().to_string();
-    for suffix in [
-        " Expert review is pending.",
-        "Expert review is pending.",
-    ] {
+    for suffix in [" Expert review is pending.", "Expert review is pending."] {
         if let Some(stripped) = text.strip_suffix(suffix) {
             text = stripped.trim_end().to_string();
         }
