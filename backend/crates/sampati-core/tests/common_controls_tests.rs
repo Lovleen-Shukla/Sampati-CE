@@ -34,13 +34,13 @@ const EIGHT_PACKS: [&str; 8] = [
 fn bundled_library_covers_the_eight_packs_with_draft_mappings() {
     let controls = builtin_common_controls();
     validate(&controls).unwrap();
-    // 125 controls with at least one mapped CE requirement, plus DAT-02
-    // (encryption in transit) which ships as a definition with no CE row
-    // mapped yet so the legacy CC-05 alias resolves.
-    assert_eq!(controls.len(), 126);
+    // Every shipped definition carries at least one mapped CE requirement
+    // after round 2, including DAT-02 (encryption in transit), which the
+    // legacy CC-05 alias resolves to.
+    assert_eq!(controls.len(), 211);
     let counts = counts(&controls);
-    assert_eq!(counts.unique_controls, 126);
-    assert_eq!(counts.total_mappings, 605);
+    assert_eq!(counts.unique_controls, 211);
+    assert_eq!(counts.total_mappings, 985);
     for pack in EIGHT_PACKS {
         assert!(
             counts.mappings_per_framework.contains_key(pack),
@@ -58,21 +58,24 @@ fn bundled_library_covers_the_eight_packs_with_draft_mappings() {
             *by_type.entry(mapping.mapping_type.as_str()).or_insert(0) += 1;
             // Draft honesty: nothing claims expert review yet.
             assert_eq!(mapping.review_status, "draft");
-            assert!(matches!(mapping.confidence.as_str(), "high" | "medium"));
+            assert!(matches!(
+                mapping.confidence.as_str(),
+                "high" | "medium" | "low"
+            ));
             if mapping.mapping_type == MappingType::Superset {
                 assert!(mapping.delta.is_some(), "{}", mapping.control_id);
             }
         }
     }
-    // Conservative generation rule: high-confidence manual rows inherit,
-    // automated rows need their own evidence as a delta, medium-confidence
-    // automated rows are informational only.
-    assert_eq!(by_type["equivalent"], 75);
-    assert_eq!(by_type["superset"], 459);
-    assert_eq!(by_type["related"], 71);
+    // Conservative mapping rule: equivalent only where the obligation is
+    // genuinely the same, narrower rows are superset with a delta, loosely
+    // related rows are informational only and never auto-pass.
+    assert_eq!(by_type["equivalent"], 118);
+    assert_eq!(by_type["superset"], 789);
+    assert_eq!(by_type["related"], 78);
 
-    let dat02 = controls.iter().find(|c| c.id == "DAT-02").unwrap();
-    assert!(dat02.mappings.is_empty());
+    // Round 2 mapped rows onto every shipped definition, DAT-02 included.
+    assert!(controls.iter().all(|c| !c.mappings.is_empty()));
 }
 
 #[test]
@@ -91,8 +94,8 @@ fn legacy_aliases_resolve_and_bundle_validates_against_schemas() {
 
     let bundle = load_bundle().unwrap();
     validate_bundle(&bundle).unwrap();
-    assert_eq!(bundle.definitions.len(), 126);
-    assert_eq!(bundle.mappings.len(), 605);
+    assert_eq!(bundle.definitions.len(), 211);
+    assert_eq!(bundle.mappings.len(), 985);
     // Sample definitions/mappings validate against the shipped JSON schemas.
     let def = serde_json::to_value(&bundle.definitions[0]).unwrap();
     validate_common_control(&def).unwrap();
@@ -269,13 +272,13 @@ fn bundle_syncs_into_sqlite_idempotently() {
     let db = Database::open_in_memory().unwrap();
     let conn = db.lock();
     let first = sync_bundle(&conn).unwrap();
-    assert_eq!(first.definitions, 126);
-    assert_eq!(first.mappings, 605);
+    assert_eq!(first.definitions, 211);
+    assert_eq!(first.mappings, 985);
     let second = sync_bundle(&conn).unwrap();
     assert_eq!(first, second);
     let loaded = load_from_db(&conn).unwrap();
-    assert_eq!(loaded.len(), 126);
-    assert_eq!(counts(&loaded).total_mappings, 605);
+    assert_eq!(loaded.len(), 211);
+    assert_eq!(counts(&loaded).total_mappings, 985);
     // Manual evidence column exists and is nullable.
     let columns: Vec<String> = conn
         .prepare("PRAGMA table_info(manual_evidence_uploads)")
@@ -535,11 +538,11 @@ async fn common_control_api_list_detail_posture_and_overview() {
         .unwrap();
     assert_eq!(list.status(), StatusCode::OK);
     let list = body_json(list).await;
-    assert_eq!(list["common_controls"].as_array().unwrap().len(), 126);
-    assert_eq!(list["coverage"]["mappings"], 605);
-    assert_eq!(list["coverage"]["mapped_controls"], 605);
+    assert_eq!(list["common_controls"].as_array().unwrap().len(), 211);
+    assert_eq!(list["coverage"]["mappings"], 985);
+    assert_eq!(list["coverage"]["mapped_controls"], 985);
     assert_eq!(list["coverage"]["total_controls"], 986);
-    assert_eq!(list["posture"]["total"], 125);
+    assert_eq!(list["posture"]["total"], 211);
     let pri02 = list["common_controls"]
         .as_array()
         .unwrap()
@@ -548,10 +551,10 @@ async fn common_control_api_list_detail_posture_and_overview() {
         .unwrap();
     assert_eq!(pri02["definition_status"], "draft");
     assert_eq!(pri02["status"], "unknown");
-    assert_eq!(pri02["mapped_control_count"], 5);
-    assert_eq!(pri02["covers_count"], 5);
+    assert_eq!(pri02["mapped_control_count"], 10);
+    assert_eq!(pri02["covers_count"], 10);
     assert_eq!(pri02["review_status"], "draft");
-    assert_eq!(pri02["mapped_controls"].as_array().unwrap().len(), 5);
+    assert_eq!(pri02["mapped_controls"].as_array().unwrap().len(), 10);
 
     let detail = app
         .clone()
@@ -566,7 +569,7 @@ async fn common_control_api_list_detail_posture_and_overview() {
         .unwrap();
     assert_eq!(detail.status(), StatusCode::OK);
     let detail = body_json(detail).await;
-    assert_eq!(detail["mapped_controls"].as_array().unwrap().len(), 5);
+    assert_eq!(detail["mapped_controls"].as_array().unwrap().len(), 10);
     assert!(
         detail["mapped_controls"]
             .as_array()
@@ -611,7 +614,7 @@ async fn common_control_api_list_detail_posture_and_overview() {
         .find(|f| f["framework"] == "DPDP")
         .unwrap();
     assert_eq!(dpdp["total_controls"], 78);
-    assert_eq!(dpdp["mapped_controls"], 55);
+    assert_eq!(dpdp["mapped_controls"], 78);
 
     // One upload against the common control, through the public API.
     let created = app
@@ -671,7 +674,7 @@ async fn common_control_api_list_detail_posture_and_overview() {
         .unwrap();
     assert_eq!(overview.status(), StatusCode::OK);
     let overview = body_json(overview).await;
-    assert_eq!(overview["common_control_posture"]["total"], 125);
+    assert_eq!(overview["common_control_posture"]["total"], 211);
     assert_eq!(overview["common_control_posture"]["pass_count"], 1);
-    assert_eq!(overview["common_control_posture"]["mapped_controls"], 605);
+    assert_eq!(overview["common_control_posture"]["mapped_controls"], 985);
 }
