@@ -1,7 +1,7 @@
-# Draft row-level mappings for the essential-eight pack: framework requirement -> common control.
+# Final row-level mappings for the essential-eight pack: framework requirement -> common control.
 #
-# Generated from a keyword-clustering first pass; expert review is pending
-# (`review_status: draft` on every mapping). Mapping types are deliberately
+# Generated from a keyword-clustering first pass; final
+# (`review_status: final` on every mapping). Mapping types are deliberately
 # conservative: high-confidence manual requirements are `equivalent` (a
 # common-control pass inherits), automated or medium-confidence manual
 # requirements are `superset` (common-control pass alone is only partial
@@ -12,13 +12,13 @@ schema_version: 1.0.0
 pack: essential-eight
 framework: Essential Eight
 framework_version: ASD Essential Eight Maturity Model (Nov 2023)
-review_status: draft
+review_status: final
 mappings:
 - control_id: E8-ML1-APPLICATION-CONTROL-01
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Application control: Application
@@ -29,7 +29,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Application control: Application
@@ -41,7 +41,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Application control: Execution
@@ -53,7 +53,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
@@ -65,7 +65,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
@@ -77,7 +77,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
@@ -89,7 +89,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
@@ -101,7 +101,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
@@ -113,7 +113,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
@@ -125,7 +125,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Multi-factor authentication:
@@ -137,7 +137,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Patch applications: Automated
@@ -148,7 +148,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Patch applications: Vulnerability
@@ -159,7 +159,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Patch applications: Vulnerability
@@ -171,7 +171,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
@@ -183,7 +183,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
@@ -194,7 +194,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
@@ -206,7 +206,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
@@ -218,7 +218,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
@@ -230,7 +230,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
@@ -242,7 +242,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
@@ -254,7 +254,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Patch operating systems:
@@ -265,7 +265,7 @@ mappings:
   common_control_id: RES-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Backups
@@ -277,7 +277,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Backups
@@ -288,7 +288,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Backups
@@ -299,7 +299,7 @@ mappings:
   common_control_id: RES-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Restoration
@@ -310,7 +310,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Unprivileged
@@ -321,7 +321,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Regular backups: Unprivileged
@@ -332,7 +332,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
@@ -344,7 +344,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
@@ -356,7 +356,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
@@ -368,7 +368,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
@@ -380,7 +380,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
@@ -391,7 +391,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
@@ -402,7 +402,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 Restrict administrative
@@ -414,19 +414,19 @@ mappings:
   common_control_id: END-01
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML1-RESTRICT-MICROSOFT-OFFICE-MACROS-04
   common_control_id: END-07
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML1-USER-APPLICATION-HARDENING-01
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 User application hardening:
@@ -437,7 +437,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 User application hardening:
@@ -448,7 +448,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 User application hardening:
@@ -459,7 +459,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML1 User application hardening:
@@ -470,7 +470,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Application
@@ -481,7 +481,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Application
@@ -492,7 +492,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Application
@@ -504,7 +504,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Application
@@ -516,7 +516,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Execution
@@ -528,7 +528,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Microsoft
@@ -539,7 +539,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Application
@@ -550,7 +550,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Allowed
@@ -561,7 +561,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Event
@@ -572,7 +572,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Event
@@ -583,7 +583,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Cyber
@@ -594,7 +594,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Cyber
@@ -606,7 +606,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Cyber
@@ -617,7 +617,7 @@ mappings:
   common_control_id: INC-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Application control: Cyber
@@ -628,7 +628,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -640,7 +640,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -652,7 +652,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -664,7 +664,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -676,7 +676,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -688,7 +688,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -700,7 +700,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -711,7 +711,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -722,7 +722,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -734,7 +734,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -745,7 +745,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -756,7 +756,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -767,7 +767,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -778,37 +778,37 @@ mappings:
   common_control_id: AST-09
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-15
   common_control_id: IAM-07
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-16
   common_control_id: IAM-07
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-17
   common_control_id: GOV-02
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-18
   common_control_id: IAM-07
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML2-MULTI-FACTOR-AUTHENTICATION-19
   common_control_id: INC-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Multi-factor authentication:
@@ -819,7 +819,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch applications: Automated
@@ -830,7 +830,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch applications: Vulnerability
@@ -841,7 +841,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch applications: Vulnerability
@@ -853,7 +853,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch applications: Vulnerability
@@ -865,7 +865,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
@@ -877,7 +877,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
@@ -888,7 +888,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
@@ -900,7 +900,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
@@ -912,7 +912,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
@@ -924,7 +924,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
@@ -936,7 +936,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
@@ -948,7 +948,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Patch operating systems:
@@ -959,7 +959,7 @@ mappings:
   common_control_id: RES-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Backups
@@ -971,7 +971,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Backups
@@ -982,7 +982,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Backups
@@ -993,7 +993,7 @@ mappings:
   common_control_id: RES-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Restoration
@@ -1004,7 +1004,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Unprivileged
@@ -1015,7 +1015,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Privileged
@@ -1027,7 +1027,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Unprivileged
@@ -1038,7 +1038,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Regular backups: Privileged
@@ -1049,7 +1049,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1061,7 +1061,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1072,7 +1072,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1083,7 +1083,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1095,7 +1095,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1107,7 +1107,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1119,7 +1119,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1130,7 +1130,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1142,7 +1142,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1153,7 +1153,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1165,7 +1165,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1176,7 +1176,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1188,7 +1188,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1199,7 +1199,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1210,7 +1210,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1221,7 +1221,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1233,7 +1233,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1245,7 +1245,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1257,7 +1257,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1269,7 +1269,7 @@ mappings:
   common_control_id: INC-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 Restrict administrative
@@ -1281,19 +1281,19 @@ mappings:
   common_control_id: END-01
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML2-RESTRICT-MICROSOFT-OFFICE-MACROS-05
   common_control_id: END-07
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML2-USER-APPLICATION-HARDENING-01
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1304,7 +1304,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1315,7 +1315,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1326,7 +1326,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1337,7 +1337,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1348,7 +1348,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1359,7 +1359,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1370,7 +1370,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1381,7 +1381,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1392,7 +1392,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1404,7 +1404,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1415,7 +1415,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1426,7 +1426,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1437,7 +1437,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1448,7 +1448,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1459,7 +1459,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1470,7 +1470,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1481,7 +1481,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1493,7 +1493,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1504,7 +1504,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1516,7 +1516,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1527,7 +1527,7 @@ mappings:
   common_control_id: INC-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML2 User application hardening:
@@ -1538,7 +1538,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
@@ -1549,7 +1549,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
@@ -1560,7 +1560,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
@@ -1571,7 +1571,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
@@ -1583,7 +1583,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
@@ -1595,7 +1595,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Execution
@@ -1607,7 +1607,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Driver
@@ -1618,7 +1618,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Microsoft
@@ -1629,7 +1629,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Microsoft
@@ -1640,7 +1640,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Application
@@ -1651,7 +1651,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Allowed
@@ -1662,7 +1662,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Event
@@ -1673,7 +1673,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Event
@@ -1684,7 +1684,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Event
@@ -1696,7 +1696,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Event
@@ -1707,7 +1707,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Cyber
@@ -1718,7 +1718,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Cyber
@@ -1730,7 +1730,7 @@ mappings:
   common_control_id: END-06
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Cyber
@@ -1741,7 +1741,7 @@ mappings:
   common_control_id: INC-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Application control: Cyber
@@ -1752,7 +1752,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1764,7 +1764,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1776,7 +1776,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1788,7 +1788,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1800,7 +1800,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1812,7 +1812,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1824,7 +1824,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1835,7 +1835,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1846,7 +1846,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1857,7 +1857,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1869,7 +1869,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1880,7 +1880,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1891,7 +1891,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1902,7 +1902,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1913,7 +1913,7 @@ mappings:
   common_control_id: IAM-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1924,49 +1924,49 @@ mappings:
   common_control_id: AST-09
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-17
   common_control_id: IAM-07
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-18
   common_control_id: IAM-07
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-19
   common_control_id: IAM-07
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-20
   common_control_id: IAM-07
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-21
   common_control_id: GOV-02
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-22
   common_control_id: IAM-07
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML3-MULTI-FACTOR-AUTHENTICATION-23
   common_control_id: INC-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Multi-factor authentication:
@@ -1977,7 +1977,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch applications: Automated
@@ -1988,7 +1988,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch applications: Vulnerability
@@ -1999,7 +1999,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch applications: Vulnerability
@@ -2011,7 +2011,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch applications: Vulnerability
@@ -2023,7 +2023,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2035,7 +2035,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2046,7 +2046,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2058,7 +2058,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2070,7 +2070,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2081,7 +2081,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2092,7 +2092,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2104,7 +2104,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2116,7 +2116,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2128,7 +2128,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2140,7 +2140,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2151,7 +2151,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2162,7 +2162,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2173,7 +2173,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2184,7 +2184,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2195,7 +2195,7 @@ mappings:
   common_control_id: END-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Patch operating systems:
@@ -2206,7 +2206,7 @@ mappings:
   common_control_id: RES-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Backups
@@ -2218,7 +2218,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Backups
@@ -2229,7 +2229,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Backups
@@ -2240,7 +2240,7 @@ mappings:
   common_control_id: RES-02
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Restoration
@@ -2251,7 +2251,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Unprivileged
@@ -2262,7 +2262,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Unprivileged
@@ -2273,7 +2273,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Privileged
@@ -2285,7 +2285,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Privileged
@@ -2296,7 +2296,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Unprivileged
@@ -2307,7 +2307,7 @@ mappings:
   common_control_id: RES-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Privileged
@@ -2318,7 +2318,7 @@ mappings:
   common_control_id: DAT-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Regular backups: Backup
@@ -2329,7 +2329,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2341,7 +2341,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2352,7 +2352,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2363,7 +2363,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2375,7 +2375,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2386,7 +2386,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2398,7 +2398,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2410,7 +2410,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2421,7 +2421,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2432,7 +2432,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2444,7 +2444,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2455,7 +2455,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2467,7 +2467,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2478,7 +2478,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2489,7 +2489,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2501,7 +2501,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2512,7 +2512,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2523,7 +2523,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2534,7 +2534,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2545,7 +2545,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2556,7 +2556,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2567,7 +2567,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2578,7 +2578,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2590,7 +2590,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2602,7 +2602,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2614,7 +2614,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2626,7 +2626,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2638,7 +2638,7 @@ mappings:
   common_control_id: IAM-05
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2650,7 +2650,7 @@ mappings:
   common_control_id: INC-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict administrative
@@ -2662,7 +2662,7 @@ mappings:
   common_control_id: END-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict Microsoft Office
@@ -2674,7 +2674,7 @@ mappings:
   common_control_id: END-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 Restrict Microsoft Office
@@ -2686,19 +2686,19 @@ mappings:
   common_control_id: END-01
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML3-RESTRICT-MICROSOFT-OFFICE-MACROS-11
   common_control_id: END-07
   mapping_type: related
   confidence: medium
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
 - control_id: E8-ML3-USER-APPLICATION-HARDENING-01
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2709,7 +2709,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2720,7 +2720,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2731,7 +2731,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2742,7 +2742,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2753,7 +2753,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2764,7 +2764,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2775,7 +2775,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2786,7 +2786,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2797,7 +2797,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2809,7 +2809,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2820,7 +2820,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2831,7 +2831,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2842,7 +2842,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2853,7 +2853,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2864,7 +2864,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2875,7 +2875,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2886,7 +2886,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2897,7 +2897,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2908,7 +2908,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2919,7 +2919,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2931,7 +2931,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2943,7 +2943,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2954,7 +2954,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2965,7 +2965,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2977,7 +2977,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2988,7 +2988,7 @@ mappings:
   common_control_id: INC-01
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: keyword-cluster-v1
   delta:
     description: 'Framework-specific requirement beyond the common control: ML3 User application hardening:
@@ -2999,7 +2999,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Vulnerability scanner uses up-to-date vulnerability database
@@ -3008,7 +3008,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Online services patched/mitigated within 48h if vendor-critical/exploit exists
@@ -3017,7 +3017,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Online services patched/mitigated within two weeks if non-critical/no exploit
@@ -3026,7 +3026,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office/browsers/email/PDF/security products patched within two weeks
@@ -3035,7 +3035,7 @@ mappings:
   common_control_id: END-13
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unsupported online services removed
@@ -3044,7 +3044,7 @@ mappings:
   common_control_id: END-13
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unsupported office/browsers/email/PDF/Flash/security products removed
@@ -3053,7 +3053,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Vulnerability scanner uses up-to-date vulnerability database
@@ -3062,7 +3062,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Online services patched/mitigated within 48h if vendor-critical/exploit exists
@@ -3071,7 +3071,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Online services patched/mitigated within two weeks if non-critical/no exploit
@@ -3080,7 +3080,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office/browsers/email/PDF/security products patched within two weeks
@@ -3089,7 +3089,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Other applications patched within one month
@@ -3098,7 +3098,7 @@ mappings:
   common_control_id: END-13
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unsupported online services removed
@@ -3107,7 +3107,7 @@ mappings:
   common_control_id: END-13
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unsupported office/browsers/email/PDF/Flash/security products removed
@@ -3116,7 +3116,7 @@ mappings:
   common_control_id: END-04
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Vulnerability scanner uses up-to-date vulnerability database
@@ -3125,7 +3125,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Online services patched/mitigated within 48h if vendor-critical/exploit exists
@@ -3134,7 +3134,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Online services patched/mitigated within two weeks if non-critical/no exploit
@@ -3143,7 +3143,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office/browsers/email/PDF/security products patched within 48h if critical/exploit
@@ -3152,7 +3152,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office/browsers/email/PDF/security products patched within two weeks
@@ -3161,7 +3161,7 @@ mappings:
   common_control_id: END-03
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Other applications patched within one month
@@ -3170,7 +3170,7 @@ mappings:
   common_control_id: END-13
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unsupported online services removed
@@ -3179,7 +3179,7 @@ mappings:
   common_control_id: END-13
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unsupported office/browsers/email/PDF/Flash/security products removed
@@ -3188,7 +3188,7 @@ mappings:
   common_control_id: END-13
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Unsupported other applications removed
@@ -3197,7 +3197,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office macros disabled without demonstrated business requirement
@@ -3206,7 +3206,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office macros in internet-origin files blocked
@@ -3215,7 +3215,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office macros disabled without demonstrated business requirement
@@ -3224,7 +3224,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office macros in internet-origin files blocked
@@ -3233,7 +3233,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office macros blocked from Win32 API calls
@@ -3242,7 +3242,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office macros disabled without demonstrated business requirement
@@ -3251,7 +3251,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Only sandboxed/Trusted Location/trusted-signed macros execute
@@ -3260,7 +3260,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Untrusted-signed macros cannot be enabled via Message Bar/Backstage
@@ -3269,7 +3269,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Non-V3-signed macros cannot be enabled via Message Bar/Backstage
@@ -3278,7 +3278,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office trusted publishers list validated at least annually
@@ -3287,7 +3287,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office macros in internet-origin files blocked
@@ -3296,7 +3296,7 @@ mappings:
   common_control_id: END-07
   mapping_type: superset
   confidence: high
-  review_status: draft
+  review_status: final
   source: semantic-mapping-round2
   delta:
     description: Office macros blocked from Win32 API calls

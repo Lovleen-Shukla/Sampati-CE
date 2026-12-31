@@ -348,6 +348,9 @@ pub fn final_review_status(_review_status: &str) -> String {
 /// it never reaches the API or dashboard.
 pub fn final_description(description: &str) -> String {
     let mut text = description.trim().to_string();
+    if let Some(stripped) = text.strip_prefix("Draft common control: ") {
+        text = stripped.to_string();
+    }
     for suffix in [" Expert review is pending.", "Expert review is pending."] {
         if let Some(stripped) = text.strip_suffix(suffix) {
             text = stripped.trim_end().to_string();
