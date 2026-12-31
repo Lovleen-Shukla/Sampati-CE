@@ -13,7 +13,7 @@ impl LoginRateLimiter {
     }
 
     pub fn retry_after(&self, key: &str, max_attempts: usize, window_seconds: u64) -> Option<u64> {
-        let mut map = self.attempts.lock().expect("rate limiter poisoned");
+        let mut map = crate::sync_util::lock_recovering(&self.attempts);
         let now = Instant::now();
         let window = Duration::from_secs(window_seconds.max(1));
         let queue = map.entry(key.to_string()).or_default();
@@ -37,7 +37,7 @@ impl LoginRateLimiter {
     }
 
     pub fn record_failure(&self, key: &str, window_seconds: u64) {
-        let mut map = self.attempts.lock().expect("rate limiter poisoned");
+        let mut map = crate::sync_util::lock_recovering(&self.attempts);
         let now = Instant::now();
         let window = Duration::from_secs(window_seconds.max(1));
         let queue = map.entry(key.to_string()).or_default();
@@ -52,7 +52,7 @@ impl LoginRateLimiter {
     }
 
     pub fn clear(&self, key: &str) {
-        let mut map = self.attempts.lock().expect("rate limiter poisoned");
+        let mut map = crate::sync_util::lock_recovering(&self.attempts);
         map.remove(key);
     }
 }

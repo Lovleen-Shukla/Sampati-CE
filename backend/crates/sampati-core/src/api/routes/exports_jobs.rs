@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use crate::api::AppState;
 use crate::api::auth::authenticate;
 use crate::api::error::ApiError;
-use crate::core::exporters::generate_export;
+use crate::core::exporters::generate_export_pooled;
 use crate::core::storage::sanitize_filename;
 use crate::db::{AuditEventRow, JobRunRow, parse_dt};
 use crate::worker::list_job_runs;
@@ -95,15 +95,23 @@ pub async fn create_export(
 ) -> Result<(StatusCode, Json<ExportSummaryOut>), ApiError> {
     let user = authenticate(&state, &headers)?;
     let scope = user.scope();
-    let conn = state.db.lock();
-    let row = generate_export(
-        &conn,
-        &scope,
-        &user.email,
-        &req.format,
-        req.framework.as_deref(),
-        req.status.as_deref(),
-    )
+    // Rendering (PDF especially) is long CPU work: run it on a
+    // blocking thread, off the async request path, and without
+    // holding a database connection while it renders (issue #130).
+    let db = state.db.clone();
+    let actor = user.email.clone();
+    let row = tokio::task::spawn_blocking(move || {
+        generate_export_pooled(
+            &db,
+            &scope,
+            &actor,
+            &req.format,
+            req.framework.as_deref(),
+            req.status.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| ApiError::internal(format!("Export task failed: {e}")))?
     .map_err(ApiError::bad_request)?;
 
     Ok((

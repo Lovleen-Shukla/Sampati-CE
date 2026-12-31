@@ -198,7 +198,7 @@ pub async fn marketplace_install(
     )
     .await
     .map_err(ApiError::bad_request)?;
-    *state.registry.write().expect("registry poisoned") = new_reg;
+    *crate::sync_util::write_recovering(&state.registry) = new_reg;
 
     Ok((StatusCode::CREATED, Json(json!({ "installed": record }))))
 }
@@ -208,7 +208,7 @@ pub async fn catalog(
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let _user = authenticate(&state, &headers)?;
-    let reg = state.registry.read().expect("registry poisoned").clone();
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
     let mut plugins: Vec<PluginManifest> = reg
         .platform_plugins
         .values()
@@ -236,7 +236,7 @@ pub async fn applicability_packs(
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let _user = authenticate(&state, &headers)?;
-    let reg = state.registry.read().expect("registry poisoned").clone();
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
     let packs = crate::core::applicability::list_pack_applicability(&reg);
     Ok(Json(json!({ "packs": packs })))
 }
@@ -246,7 +246,7 @@ pub async fn list_installed(
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let _user = authenticate(&state, &headers)?;
-    let reg = state.registry.read().expect("registry poisoned").clone();
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
     let conn = state.db.lock();
     let installed = sync_installed_plugins_table(&state.settings.plugins_dir, &conn, &reg)
         .map_err(ApiError::internal)?;
@@ -294,7 +294,7 @@ pub async fn install_archive(
         )
         .map_err(ApiError::bad_request)?
     };
-    *state.registry.write().expect("registry poisoned") = new_reg;
+    *crate::sync_util::write_recovering(&state.registry) = new_reg;
 
     Ok((StatusCode::CREATED, Json(json!({ "installed": record }))))
 }
@@ -327,7 +327,7 @@ pub async fn install_yaml(
         )
         .map_err(ApiError::bad_request)?
     };
-    *state.registry.write().expect("registry poisoned") = new_reg;
+    *crate::sync_util::write_recovering(&state.registry) = new_reg;
 
     Ok((StatusCode::CREATED, Json(json!({ "installed": record }))))
 }
@@ -340,7 +340,7 @@ pub async fn toggle_installed_plugin(
 ) -> Result<Json<Value>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
-    let reg = state.registry.read().expect("registry poisoned").clone();
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
 
     let summary = {
         let conn = state.db.lock();
@@ -372,7 +372,7 @@ pub async fn uninstall_installed_plugin(
 ) -> Result<Json<Value>, ApiError> {
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
-    let current_reg = state.registry.read().expect("registry poisoned").clone();
+    let current_reg = crate::sync_util::read_recovering(&state.registry).clone();
 
     let (next_reg, summary) = {
         let conn = state.db.lock();
@@ -387,7 +387,7 @@ pub async fn uninstall_installed_plugin(
         )
         .map_err(ApiError::bad_request)?
     };
-    *state.registry.write().expect("registry poisoned") = next_reg;
+    *crate::sync_util::write_recovering(&state.registry) = next_reg;
 
     Ok(Json(json!({
         "uninstalled": plugin_id,
@@ -403,17 +403,25 @@ pub async fn sync(
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Admin)?;
 
-    let new_registry = discover_plugins(&state.settings.plugins_dir);
-    let summary = {
-        let conn = state.db.lock();
-        sync_installed_plugins_table(&state.settings.plugins_dir, &conn, &new_registry)
-            .map_err(ApiError::internal)?;
-        let s = reconcile_compliance_plugins(&conn, &new_registry).map_err(ApiError::internal)?;
+    // Pack discovery + reconcile is long blocking work: run it on a
+    // blocking thread, off the async request path. It holds one
+    // pooled connection, so dashboard reads proceed on the others
+    // while it runs (issue #130).
+    let plugins_dir = state.settings.plugins_dir.clone();
+    let db = state.db.clone();
+    let org_id = user.org_id.clone();
+    let entity_id = user.entity_id.clone();
+    let actor = user.email.clone();
+    let (new_registry, summary) = tokio::task::spawn_blocking(move || {
+        let new_registry = discover_plugins(&plugins_dir);
+        let conn = db.lock();
+        sync_installed_plugins_table(&plugins_dir, &conn, &new_registry)?;
+        let s = reconcile_compliance_plugins(&conn, &new_registry)?;
         let _ = append_audit_event(
             &conn,
-            &user.org_id,
-            Some(&user.entity_id),
-            &user.email,
+            &org_id,
+            Some(&entity_id),
+            &actor,
             "plugins.sync",
             "registry",
             json!({
@@ -422,8 +430,11 @@ pub async fn sync(
                 "pruned_chunks": s.pruned_chunks,
             }),
         );
-        s
-    };
+        Ok::<_, String>((new_registry, s))
+    })
+    .await
+    .map_err(|e| ApiError::internal(format!("Plugin sync task failed: {e}")))?
+    .map_err(ApiError::internal)?;
 
     let mut platform_ids: Vec<String> = new_registry.platform_plugins.keys().cloned().collect();
     platform_ids.sort();
@@ -431,7 +442,7 @@ pub async fn sync(
     compliance_ids.sort();
     let load_errors = load_errors_to_vec(&summary.load_errors);
 
-    *state.registry.write().expect("registry poisoned") = new_registry;
+    *crate::sync_util::write_recovering(&state.registry) = new_registry;
 
     Ok(Json(json!({
         "synced_controls": summary.synced_controls,
@@ -492,7 +503,7 @@ pub async fn create_instance(
     let scope = user.scope();
 
     let manifest = {
-        let reg = state.registry.read().expect("registry poisoned");
+        let reg = crate::sync_util::read_recovering(&state.registry);
         reg.platform_plugins
             .get(&req.plugin_id)
             .map(|p| p.manifest.clone())
@@ -613,7 +624,7 @@ pub async fn update_instance(
     let existing = load_plugin_instance_row(&conn, &scope, &id).map_err(ApiError::not_found)?;
 
     let secret_field_names: Vec<String> = {
-        let reg = state.registry.read().expect("registry poisoned");
+        let reg = crate::sync_util::read_recovering(&state.registry);
         reg.platform_plugins
             .get(&existing.plugin_id)
             .map(|p| {
@@ -776,7 +787,7 @@ pub async fn test_instance(
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Editor)?;
     let scope = user.scope();
-    let reg = state.registry.read().expect("registry poisoned").clone();
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
 
     let res = test_instance_connection(
         &state.db,
@@ -842,7 +853,7 @@ pub async fn collect_instance(
         .map_err(|e| ApiError::internal(format!("Failed recording sync job: {e}")))?;
     }
 
-    let reg = state.registry.read().expect("registry poisoned").clone();
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
     let res = collect_for_instance(
         &state.db,
         &scope,

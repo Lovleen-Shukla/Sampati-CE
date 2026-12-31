@@ -766,41 +766,42 @@ pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|e| format!("CSV UTF-8 error: {e}"))
 }
 
-pub fn generate_export(
-    conn: &Connection,
-    scope: &TenantScope,
-    actor: &str,
-    format: &str,
-    framework: Option<&str>,
-    status: Option<&str>,
-) -> Result<ExportRow, String> {
+fn validate_export_format(format: &str) -> Result<String, String> {
     let fmt = format.trim().to_ascii_lowercase();
     if fmt != "csv" && fmt != "json" && fmt != "pdf" {
         return Err(format!(
             "Unsupported export format '{format}', expected csv, json, or pdf"
         ));
     }
+    Ok(fmt)
+}
 
-    let report = build_audit_report_data(conn, scope, actor, framework, status)?;
-    let now = now_iso();
-    let id = Uuid::new_v4().to_string();
-
-    let (content, checksum, row_count) = if fmt == "csv" {
-        let csv_str = render_csv_report(&report)?;
+/// Render export bytes from already-loaded report data. This is the
+/// expensive part (PDF layout especially) and needs no database
+/// access, so callers must run it without holding a connection.
+fn render_export_content(
+    report: &AuditReportData,
+    fmt: &str,
+    id: &str,
+    scope: &TenantScope,
+    now: &str,
+) -> Result<(String, String, i64), String> {
+    if fmt == "csv" {
+        let csv_str = render_csv_report(report)?;
         let mut hasher = Sha256::new();
         hasher.update(csv_str.as_bytes());
-        (
+        Ok((
             csv_str,
             hex::encode(hasher.finalize()),
             report.rows.len() as i64,
-        )
+        ))
     } else if fmt == "pdf" {
-        let pdf = render_pdf_report(&report, &id)?;
+        let pdf = render_pdf_report(report, id)?;
         let mut hasher = Sha256::new();
         hasher.update(&pdf.bytes);
         let raw_checksum = hex::encode(hasher.finalize());
         let encoded = BASE64_STANDARD.encode(&pdf.bytes);
-        (encoded, raw_checksum, report.rows.len() as i64)
+        Ok((encoded, raw_checksum, report.rows.len() as i64))
     } else {
         // Preserve backward-compatible JSON export containing evaluated findings only.
         let findings: Vec<&FindingRow> = report
@@ -843,9 +844,24 @@ pub fn generate_export(
             .map_err(|e| format!("JSON serialize error: {e}"))?;
         let mut hasher = Sha256::new();
         hasher.update(json_str.as_bytes());
-        (json_str, hex::encode(hasher.finalize()), count)
-    };
+        Ok((json_str, hex::encode(hasher.finalize()), count))
+    }
+}
 
+#[allow(clippy::too_many_arguments)]
+fn persist_export(
+    conn: &Connection,
+    scope: &TenantScope,
+    actor: &str,
+    fmt: &str,
+    framework: Option<&str>,
+    status: Option<&str>,
+    id: &str,
+    now: &str,
+    content: String,
+    checksum: String,
+    row_count: i64,
+) -> Result<ExportRow, String> {
     let scope_val = json!({
         "framework": framework,
         "status": status,
@@ -856,16 +872,16 @@ pub fn generate_export(
         "INSERT INTO exports (id, org_id, entity_id, scope, format, status, created_by, checksum, row_count, content, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, 'ready', ?6, ?7, ?8, ?9, ?10)",
         params![
-            &id,
+            id,
             &scope.org_id,
             &scope.entity_id,
             &scope_str,
-            &fmt,
+            fmt,
             actor,
             &checksum,
             row_count,
             &content,
-            &now
+            now
         ],
     )
     .map_err(|e| format!("Failed saving export row: {e}"))?;
@@ -876,19 +892,64 @@ pub fn generate_export(
         Some(&scope.entity_id),
         actor,
         "export.create",
-        &id,
+        id,
         json!({"format": fmt, "row_count": row_count, "checksum": checksum}),
     )?;
 
     Ok(ExportRow {
-        id,
+        id: id.to_string(),
         scope: Value::Object(scope_val.as_object().cloned().unwrap_or_default()),
-        format: fmt,
+        format: fmt.to_string(),
         status: "ready".to_string(),
         created_by: actor.to_string(),
         checksum,
         row_count,
         content,
-        created_at: parse_dt(&now),
+        created_at: parse_dt(now),
     })
+}
+
+pub fn generate_export(
+    conn: &Connection,
+    scope: &TenantScope,
+    actor: &str,
+    format: &str,
+    framework: Option<&str>,
+    status: Option<&str>,
+) -> Result<ExportRow, String> {
+    let fmt = validate_export_format(format)?;
+    let report = build_audit_report_data(conn, scope, actor, framework, status)?;
+    let now = now_iso();
+    let id = Uuid::new_v4().to_string();
+    let (content, checksum, row_count) = render_export_content(&report, &fmt, &id, scope, &now)?;
+    persist_export(
+        conn, scope, actor, &fmt, framework, status, &id, &now, content, checksum, row_count,
+    )
+}
+
+/// Export generation that never holds a database connection while
+/// rendering (issue #130): load the report data on one pooled
+/// connection, release it, render CSV/JSON/PDF with no connection
+/// held, then check a connection out again only to persist the
+/// result. Dashboard reads and writes proceed throughout the render.
+pub fn generate_export_pooled(
+    db: &crate::db::Database,
+    scope: &TenantScope,
+    actor: &str,
+    format: &str,
+    framework: Option<&str>,
+    status: Option<&str>,
+) -> Result<ExportRow, String> {
+    let fmt = validate_export_format(format)?;
+    let report = {
+        let conn = db.lock();
+        build_audit_report_data(&conn, scope, actor, framework, status)?
+    };
+    let now = now_iso();
+    let id = Uuid::new_v4().to_string();
+    let (content, checksum, row_count) = render_export_content(&report, &fmt, &id, scope, &now)?;
+    let conn = db.lock();
+    persist_export(
+        &conn, scope, actor, &fmt, framework, status, &id, &now, content, checksum, row_count,
+    )
 }

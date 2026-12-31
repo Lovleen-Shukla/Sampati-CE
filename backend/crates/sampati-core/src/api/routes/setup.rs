@@ -87,7 +87,7 @@ pub async fn collect_local(
             json!({ "records": records.len(), "evidence_ids": evidence_ids }),
         );
     }
-    let reg = state.registry.read().expect("registry poisoned").clone();
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
     let summary = evaluate_controls_for_tenant(
         &state.db,
         &scope,

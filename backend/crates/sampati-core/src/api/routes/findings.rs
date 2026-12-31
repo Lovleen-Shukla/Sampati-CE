@@ -319,7 +319,7 @@ pub async fn evaluate_all(
     let user = authenticate(&state, &headers)?;
     require_min_role(&user, Role::Editor)?;
     let scope = user.scope();
-    let reg = state.registry.read().expect("registry poisoned").clone();
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
 
     let summary = evaluate_controls_for_tenant(
         &state.db,
@@ -428,7 +428,7 @@ pub async fn recheck_finding(
         (detail.finding.framework, detail.finding.control_id)
     };
 
-    let reg = state.registry.read().expect("registry poisoned").clone();
+    let reg = crate::sync_util::read_recovering(&state.registry).clone();
     let control_ids = vec![control_id];
     evaluate_controls_for_tenant(
         &state.db,
