@@ -64,7 +64,7 @@ impl Database {
         })
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 6;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 7;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -133,14 +133,15 @@ impl Database {
         if current < 6 {
             // users.token_version: session generation bumped on password
             // reset/change so every older session is revoked at once.
-            let result = Self::migrate_users_token_version(conn).and_then(|()| {
-                conn.execute_batch("PRAGMA user_version = 6;")
-                    .map_err(|e| format!("Failed updating SQLite user_version to 6: {e}"))
-            });
-            match result {
-                Ok(()) => {}
-                Err(err) => return Err(err),
-            }
+            Self::migrate_users_token_version(conn)?;
+            conn.execute_batch("PRAGMA user_version = 6;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 6: {e}"))?;
+        }
+        if current < 7 {
+            // revoked_plugin_versions ships in schema.sql as CREATE TABLE IF
+            // NOT EXISTS, which already ran above; record the version only.
+            conn.execute_batch("PRAGMA user_version = 7;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 7: {e}"))?;
         }
         Ok(())
     }
