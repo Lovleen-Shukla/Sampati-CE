@@ -7,10 +7,13 @@ use sampati_core::api::openapi::generate_openapi_spec;
 use sampati_core::api::routes::auth_users::{bootstrap_admin_in_db, reset_admin_password_in_db};
 use sampati_core::api::{AppState, build_router, serve_with_shutdown};
 use sampati_core::config::Settings;
+use sampati_core::core::backup::{
+    create_backup_dir, export_instance, restore_backup_dir, verify_backup_dir,
+};
 use sampati_core::core::crypto::{KeyRing, rotate_all_secrets};
 use sampati_core::core::plugin_loader::{discover_plugins, reconcile_compliance_plugins};
 use sampati_core::core::webhooks::spawn_worker as spawn_webhook_worker;
-use sampati_core::db::Database;
+use sampati_core::db::{Database, now_iso};
 use sampati_core::worker::spawn_background_worker;
 
 #[derive(Parser)]
@@ -71,11 +74,70 @@ enum Commands {
         #[arg(long)]
         plugins_dir: Option<PathBuf>,
     },
+    /// Back up the instance: consistent database snapshot (including
+    /// recent WAL transactions), evidence blobs and a manifest with
+    /// checksums. Encryption keys are never included.
+    Backup {
+        /// New (or empty) directory to write the backup into
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        database: Option<PathBuf>,
+        #[arg(long)]
+        storage_dir: Option<PathBuf>,
+    },
+    /// Verify a backup directory against its manifest without restoring
+    VerifyBackup {
+        #[arg(long)]
+        from: PathBuf,
+    },
+    /// Restore a verified backup; refuses a corrupt backup and, without
+    /// --force, refuses to replace existing data
+    Restore {
+        #[arg(long)]
+        from: PathBuf,
+        #[arg(long)]
+        database: Option<PathBuf>,
+        #[arg(long)]
+        storage_dir: Option<PathBuf>,
+        /// Replace existing data (kept beside the target as .pre-restore)
+        #[arg(long)]
+        force: bool,
+    },
+    /// Export all instance data as open-format JSON (credential
+    /// material redacted) to keep outside the instance
+    ExportData {
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        database: Option<PathBuf>,
+    },
     /// Export deterministic OpenAPI 3.1 JSON specification
     ExportOpenapi {
         #[arg(long, default_value = "../docs/openapi.json")]
         out: PathBuf,
     },
+}
+
+fn resolve_data_paths(
+    database: Option<PathBuf>,
+    storage_dir: Option<PathBuf>,
+) -> (PathBuf, PathBuf) {
+    let database = database
+        .or_else(|| {
+            std::env::var("SAMPATI_DATABASE_PATH")
+                .ok()
+                .map(PathBuf::from)
+        })
+        .unwrap_or_else(|| PathBuf::from("./data/sampati.db"));
+    let storage_dir = storage_dir
+        .or_else(|| std::env::var("SAMPATI_STORAGE_DIR").ok().map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("./data/evidence_blobs"));
+    (database, storage_dir)
+}
+
+fn now_rfc3339() -> String {
+    now_iso()
 }
 
 async fn shutdown_signal() {
@@ -173,6 +235,101 @@ async fn main() -> ExitCode {
     let cli = Cli::parse();
 
     match cli.command {
+        Commands::Backup {
+            out,
+            database,
+            storage_dir,
+        } => {
+            let (database, storage_dir) = resolve_data_paths(database, storage_dir);
+            match create_backup_dir(&database, &storage_dir, &out, &now_rfc3339()) {
+                Ok(manifest) => {
+                    println!(
+                        "Backup written to {} ({} files, manifest {})",
+                        out.display(),
+                        manifest.entries.len(),
+                        manifest.manifest_sha256
+                    );
+                    println!(
+                        "Keep SAMPATI_ENCRYPTION_KEYS separately: they are not in the backup and encrypted secrets cannot be restored without them."
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("Backup failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+
+        Commands::VerifyBackup { from } => match verify_backup_dir(&from) {
+            Ok(manifest) => {
+                println!(
+                    "Backup at {} is intact: {} files created at {}",
+                    from.display(),
+                    manifest.entries.len(),
+                    manifest.created_at
+                );
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("Backup verification failed: {e}");
+                ExitCode::FAILURE
+            }
+        },
+
+        Commands::Restore {
+            from,
+            database,
+            storage_dir,
+            force,
+        } => {
+            let (database, storage_dir) = resolve_data_paths(database, storage_dir);
+            match restore_backup_dir(&from, &database, &storage_dir, force) {
+                Ok(manifest) => {
+                    println!(
+                        "Restored backup from {} (created {}) into {}",
+                        from.display(),
+                        manifest.created_at,
+                        database.display()
+                    );
+                    println!(
+                        "Start the instance with the same SAMPATI_ENCRYPTION_KEYS the backup was taken with, then check posture and evidence counts."
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("Restore refused/failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+
+        Commands::ExportData { out, database } => {
+            let (database, _) = resolve_data_paths(database, None);
+            match export_instance(&database, &now_rfc3339())
+                .and_then(|export| export.to_json())
+                .and_then(|json| {
+                    if let Some(parent) = out.parent()
+                        && !parent.as_os_str().is_empty()
+                    {
+                        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                    }
+                    std::fs::write(&out, json).map_err(|e| e.to_string())
+                }) {
+                Ok(()) => {
+                    println!(
+                        "Data export written to {} (credential material redacted; use a backup plus your encryption keys for full restore)",
+                        out.display()
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("Export failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+
         Commands::ExportOpenapi { out } => {
             let spec = generate_openapi_spec();
             let serialized = match serde_json::to_string_pretty(&spec) {
