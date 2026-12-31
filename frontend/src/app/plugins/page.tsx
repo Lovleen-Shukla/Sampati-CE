@@ -8,12 +8,14 @@ import {
   Activity,
   AlertTriangle,
   Archive,
+  ArrowUpCircle,
   CheckCircle2,
   Clock,
   ExternalLink,
   FileCode2,
   GitCommitHorizontal,
   KeyRound,
+  Loader2,
   Lock,
   Play,
   PlugZap,
@@ -26,6 +28,7 @@ import {
   ShieldCheck,
   Store,
   Trash2,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ArchiveInstallSection, YamlInstallSection } from "./install-sections";
@@ -33,6 +36,16 @@ import { SchemaConfigForm } from "@/components/SchemaConfigForm";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
+import {
+  countMarketplaceUpdates,
+  filterMarketplaceListings,
+  formatMarketplaceError,
+  getMarketplaceInstallState,
+  installedSourceLabel,
+  pickMarketplaceVersion,
+  type MarketplaceErrorInfo,
+  type MarketplaceStatusFilter,
+} from "@/lib/marketplace";
 import {
   derivePublisherStatus,
   deriveQualityBadges,
@@ -72,10 +85,10 @@ function PluginsPageInner() {
   const catalogFilter = activeTab;
   const [marketplace, setMarketplace] = useState<MarketplaceFetchResponse | null>(null);
   const [mktLoading, setMktLoading] = useState(false);
-  const [mktFilter, setMktFilter] = useState<
-    "all" | "verified" | "unverified" | "platform" | "compliance"
-  >("all");
+  const [mktFilter, setMktFilter] = useState<MarketplaceStatusFilter>("all");
   const [mktSearch, setMktSearch] = useState("");
+  const [mktErrors, setMktErrors] = useState<Record<string, MarketplaceErrorInfo>>({});
+  const mktInstallInFlightRef = useRef(false);
   const [unverifiedTarget, setUnverifiedTarget] = useState<{
     listing: MarketplaceListing;
     versionEntry: MarketplaceVersionEntry;
@@ -127,10 +140,14 @@ function PluginsPageInner() {
 
   const installDialogRef = useDialogFocus(installOpen, () => setInstallOpen(false));
   const unverifiedDialogRef = useDialogFocus(Boolean(unverifiedTarget), () => {
+    if (mktInstallInFlightRef.current) return;
     setUnverifiedTarget(null);
     setUnverifiedAccepted(false);
   });
-  const detailDialogRef = useDialogFocus(Boolean(detailTarget), () => setDetailTarget(null));
+  const detailDialogRef = useDialogFocus(Boolean(detailTarget), () => {
+    if (mktInstallInFlightRef.current) return;
+    setDetailTarget(null);
+  });
   const editInstanceDialogRef = useDialogFocus(Boolean(editingInstance), () =>
     setEditingInstance(null)
   );
@@ -193,22 +210,35 @@ function PluginsPageInner() {
     }
   }, []);
 
+  const clearMktError = (pluginId: string) => {
+    setMktErrors((prev) => {
+      if (!(pluginId in prev)) return prev;
+      const next = { ...prev };
+      delete next[pluginId];
+      return next;
+    });
+  };
+
   const handleInstallFromMarketplace = async (
     listing: MarketplaceListing,
     version?: string,
     acknowledged = false
   ) => {
+    if (mktInstallInFlightRef.current) return;
     const picked = pickMarketplaceVersion(listing, version);
     if (!picked) return;
     const warning = requiresInstallWarning(listing, picked);
     if (warning.required && !acknowledged) {
+      clearMktError(listing.plugin_id);
       setUnverifiedAccepted(false);
       setDetailTarget(null);
       setUnverifiedTarget({ listing, versionEntry: picked });
       return;
     }
     const allowUnverified = !warning.isReviewed;
+    mktInstallInFlightRef.current = true;
     setBusyId(`mkt:${listing.plugin_id}`);
+    clearMktError(listing.plugin_id);
     setError(null);
     setMessage(null);
     try {
@@ -219,6 +249,7 @@ function PluginsPageInner() {
       );
       setUnverifiedTarget(null);
       setUnverifiedAccepted(false);
+      setDetailTarget(null);
       await load();
       const shortSha = res.installed.commit_sha ? res.installed.commit_sha.slice(0, 7) : "";
       setMessage(
@@ -235,8 +266,11 @@ function PluginsPageInner() {
         })
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("plugins.marketplaceInstallFailed"));
+      const info = formatMarketplaceError(err);
+      setMktErrors((prev) => ({ ...prev, [listing.plugin_id]: info }));
+      setError(`${info.title}: ${info.detail}`);
     } finally {
+      mktInstallInFlightRef.current = false;
       setBusyId(null);
     }
   };
@@ -541,47 +575,31 @@ function PluginsPageInner() {
     catalogById[p.id] = p;
   }
 
-  const pickMarketplaceVersion = (
-    listing: MarketplaceListing,
-    requested?: string
-  ): MarketplaceVersionEntry | undefined => {
-    if (requested) return listing.versions.find((v) => v.version === requested);
-    if (listing.latest_verified_version) {
-      const verifiedMatch = listing.versions.find(
-        (v) => v.version === listing.latest_verified_version
-      );
-      if (verifiedMatch) return verifiedMatch;
-    }
-    return (
-      listing.versions.find((v) => v.verification.status === "pending") ?? listing.versions[0]
-    );
-  };
-
   const revokedInstalled = Object.values(installedMeta).filter((rec) => {
     const entry = mktById[rec.plugin_id]?.versions.find((v) => v.version === rec.version);
     return entry?.verification.status === "revoked";
   });
 
-  const visibleCatalog = catalog.filter(
-    (p) => p.plugin_type === catalogFilter
-  );
+  const visibleCatalog = catalog.filter((p) => p.plugin_type === catalogFilter);
 
-  const visibleMarketplace = (marketplace?.plugins ?? []).filter((item) => {
-    const activeVer = pickMarketplaceVersion(item);
-    const isReviewed = isReleaseReviewed(item, activeVer ?? null);
-    const isRevoked = activeVer?.verification.status === "revoked";
-    if (item.plugin_type !== activeTab) return false;
-    if (mktFilter === "verified" && !isReviewed) return false;
-    if (mktFilter === "unverified" && (isReviewed || isRevoked)) return false;
-    const q = mktSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      item.plugin_id.toLowerCase().includes(q) ||
-      item.name.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q) ||
-      (item.framework ?? "").toLowerCase().includes(q)
-    );
-  });
+  const tabMarketplaceListings = (marketplace?.plugins ?? []).filter(
+    (item) => item.plugin_type === activeTab
+  );
+  const tabUpdateCount = countMarketplaceUpdates(
+    marketplace?.plugins ?? [],
+    installedMeta,
+    activeTab
+  );
+  const visibleMarketplace = filterMarketplaceListings(
+    marketplace?.plugins ?? [],
+    installedMeta,
+    {
+      pluginType: activeTab,
+      filter: mktFilter,
+      query: mktSearch,
+    }
+  );
+  const hasMktFilterActive = mktSearch.trim().length > 0 || mktFilter !== "all";
 
   return (
     <AppShell>
@@ -985,30 +1003,40 @@ function PluginsPageInner() {
                         );
                       })()}
                   </div>
-                  {(meta?.source === "marketplace" || meta?.source === "marketplace_unverified") &&
-                    mktById[p.id]?.latest_verified_version &&
-                    mktById[p.id].latest_verified_version !== p.version &&
-                    hasRole("admin") && (
-                      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-accent-line bg-accent-soft px-3 py-2 text-xs text-accent-strong">
-                        <span>
-                          {t("plugins.reverifiedRelease")}{" "}
-                          <strong className="font-mono">
-                            v{mktById[p.id].latest_verified_version}
-                          </strong>{" "}
-                          {t("plugins.releaseAvailable")}
+                  {(() => {
+                    const mktListing = mktById[p.id];
+                    if (!mktListing || !hasRole("admin")) return null;
+                    const mktState = getMarketplaceInstallState(mktListing, installedMeta);
+                    if (!mktState.canUpdateFromMarketplace || !mktState.targetVersion) return null;
+                    const targetVer = mktState.targetVersion.version;
+                    const isUpdating = busyId === `mkt:${p.id}`;
+                    return (
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-line bg-accent-soft px-3 py-2 text-xs text-accent-strong">
+                        <span className="inline-flex items-center gap-1.5">
+                          <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>
+                            Marketplace update{" "}
+                            <strong className="font-mono">
+                              v{p.version} → v{targetVer}
+                            </strong>{" "}
+                            available
+                          </span>
                         </span>
                         <button
                           type="button"
-                          disabled={busyId === `mkt:${p.id}`}
-                          onClick={() => handleInstallFromMarketplace(mktById[p.id])}
-                          className="rounded-lg bg-action px-2.5 py-1 text-[11px] font-semibold text-action-text hover:bg-action-hover"
+                          disabled={isUpdating || busyId !== null}
+                          aria-busy={isUpdating}
+                          onClick={() => handleInstallFromMarketplace(mktListing, targetVer)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-action px-2.5 py-1 text-[11px] font-semibold text-action-text hover:bg-action-hover disabled:opacity-60"
                         >
-                          {busyId === `mkt:${p.id}`
-                            ? t("plugins.verifying")
-                            : t("plugins.updateVersionLabel").replace("{version}", () => String(mktById[p.id].latest_verified_version))}
+                          {isUpdating && (
+                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          )}
+                          {isUpdating ? "Updating..." : `Update to v${targetVer}`}
                         </button>
                       </div>
-                    )}
+                    );
+                  })()}
 
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     {p.plugin_type === "platform" && hasRole("admin") && (
@@ -1075,6 +1103,16 @@ function PluginsPageInner() {
                 <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                 {t("plugins.pinnedReleaseLabel")}
               </span>
+              {tabUpdateCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setMktFilter("updates")}
+                  className="inline-flex items-center gap-1 rounded-full border border-accent-line bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent-strong transition hover:opacity-90"
+                >
+                  <ArrowUpCircle className="h-3 w-3" aria-hidden="true" />
+                  {tabUpdateCount} {tabUpdateCount === 1 ? "update" : "updates"} available
+                </button>
+              )}
             </div>
             <p className="mt-1 text-xs text-muted">
               {t("plugins.marketplaceSubtitle")} {t("plugins.reverificationNote")}
@@ -1100,27 +1138,28 @@ function PluginsPageInner() {
                 aria-label={t("plugins.marketplaceFilterLabel")}
                 className="inline-flex flex-wrap rounded-xl border border-line bg-surface-muted p-0.5"
               >
-                {(["all", "verified", "unverified", "platform", "compliance"] as const).map(
-                  (kind) => (
-                    <button
-                      key={kind}
-                      type="button"
-                      aria-pressed={mktFilter === kind}
-                      onClick={() => setMktFilter(kind)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
-                        mktFilter === kind
-                          ? "bg-action text-action-text"
-                          : "text-muted hover:text-primary"
-                      }`}
-                    >
-                      {t(`plugins.marketplaceFilter.${kind}`)}
-                    </button>
-                  )
-                )}
+                {(["all", "verified", "unverified", "installed", "updates"] as const).map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-pressed={mktFilter === kind}
+                    onClick={() => setMktFilter(kind)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                      mktFilter === kind
+                        ? "bg-action text-action-text"
+                        : "text-muted hover:text-primary"
+                    }`}
+                  >
+                    {kind === "updates" && tabUpdateCount > 0
+                      ? `${t(`plugins.marketplaceFilter.${kind}`)} (${tabUpdateCount})`
+                      : t(`plugins.marketplaceFilter.${kind}`)}
+                  </button>
+                ))}
               </div>
               <button
                 type="button"
                 disabled={mktLoading}
+                aria-busy={mktLoading}
                 onClick={loadMarketplace}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface-muted disabled:opacity-60"
               >
@@ -1133,62 +1172,120 @@ function PluginsPageInner() {
             </div>
           </div>
 
+          {!mktLoading && marketplace?.enabled !== false && !marketplace?.fetch_error && tabMarketplaceListings.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+              <span className="tabular-nums">
+                Showing <strong className="text-primary">{visibleMarketplace.length}</strong> of{" "}
+                <strong className="text-primary">{tabMarketplaceListings.length}</strong>{" "}
+                {activeTab} {tabMarketplaceListings.length === 1 ? "plugin" : "plugins"}
+              </span>
+              {hasMktFilterActive && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMktSearch("");
+                    setMktFilter("all");
+                  }}
+                  className="font-semibold text-primary hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="mt-3 rounded-xl border border-line bg-surface-muted px-3.5 py-2.5 text-[11px] leading-relaxed text-muted">
-            <strong className="text-primary">{t("plugins.communityNoticeTitle")}</strong>{" "}
-            {t("plugins.communityNoticeBody")}
+            <strong className="text-primary">Community &amp; Independent Plugins (AS-IS):</strong>{" "}
+            Every listing pins an exact release version, 40-char Git commit SHA, and SHA-256 artifact checksum. Third-party plugins run under their authors&apos; licenses with zero warranty or liability by VayuX Systems LLP.
           </div>
 
-          <div className="mt-3 rounded-xl border border-success-line bg-success-soft px-3.5 py-2.5 text-[11px] leading-relaxed text-muted">
-            <strong className="text-primary">{t("plugins.verifiedMeaningTitle")}</strong>{" "}
-            {t("plugins.verifiedMeaningBody")}
-          </div>
-
-          {marketplace?.enabled === false ? (
+          {mktLoading && !marketplace ? (
+            <div role="status" aria-live="polite" className="mt-4 grid gap-4 md:grid-cols-2">
+              <span className="sr-only">Loading Marketplace plugins...</span>
+              <div className="h-44 animate-pulse rounded-2xl border border-line bg-surface-muted" />
+              <div className="h-44 animate-pulse rounded-2xl border border-line bg-surface-muted" />
+            </div>
+          ) : marketplace?.enabled === false ? (
             <div className="mt-4 rounded-xl border border-line bg-surface-muted px-4 py-3 text-xs text-muted">
-              {t("plugins.marketplaceDisabledNote")} <strong>{t("plugins.installPlugin")}</strong>.
+              Remote Marketplace discovery is disabled (`SAMPATI_MARKETPLACE_ENABLED=false`). Install verified bundles or YAML packs directly via <strong>Install Plugin</strong>.
             </div>
           ) : marketplace?.fetch_error ? (
-            <div className="mt-4 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-xs text-warning-strong">
-              {t("plugins.marketplaceUnavailablePrefix")}{marketplace.fetch_error}{t("plugins.marketplaceUnavailableSuffix")}
+            <div
+              role="alert"
+              className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-xs text-warning-strong"
+            >
+              <span>
+                Marketplace index unreachable right now ({marketplace.fetch_error}). You can still install local plugin archives or YAML compliance packs directly above.
+              </span>
+              <button
+                type="button"
+                disabled={mktLoading}
+                onClick={loadMarketplace}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-warning-line bg-card px-3 py-1 text-xs font-semibold text-warning-strong hover:bg-surface-muted disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`h-3 w-3 ${mktLoading ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                Retry
+              </button>
             </div>
           ) : visibleMarketplace.length === 0 ? (
-            <div className="mt-4 flex flex-col items-center rounded-xl border border-dashed border-line bg-surface-muted p-7 text-center">
+            <div className="mt-4 flex flex-col items-center rounded-xl border border-dashed border-line bg-surface-muted/50 p-7 text-center">
               <Store className="h-7 w-7 text-faint" aria-hidden="true" />
               <p className="mt-2 max-w-lg text-xs leading-relaxed text-muted">
-                {mktSearch || mktFilter !== "all"
-                  ? t("plugins.marketplaceNoMatches")
-                  : t("plugins.marketplaceEmpty")}
+                {hasMktFilterActive
+                  ? "No Marketplace plugins match your current search or filter."
+                  : "No community plugins published in this Marketplace index yet. Built a plugin with @sampati/sdk or sampati-sdk? Submit it in one command (`sampati-sdk marketplace submit`) with your pinned commit SHA and SHA-256 digest."}
               </p>
-              <a
-                href="https://github.com/VayuX-Systems/sampati-plugin-sdk/tree/main/marketplace"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface-muted"
-              >
-                {t("plugins.browseMarketplace")}
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                {hasMktFilterActive && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMktSearch("");
+                      setMktFilter("all");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-text hover:bg-action-hover"
+                  >
+                    Clear filters
+                  </button>
+                )}
+                <a
+                  href="https://github.com/VayuX-Systems/sampati-plugin-sdk/tree/main/marketplace"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface-muted"
+                >
+                  Submit or browse sampati-sdk Marketplace
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
             </div>
           ) : (
             <div className="mt-4 grid min-w-0 gap-4 md:grid-cols-2">
               {visibleMarketplace.map((item) => {
-                const verEntry = pickMarketplaceVersion(item);
-                const status = verEntry?.verification.status ?? "pending";
-                const isReviewed = isReleaseReviewed(item, verEntry ?? null);
-                const isRevoked = status === "revoked";
-                const installed = installedMeta[item.plugin_id];
-                const isSameInstalled = installed && verEntry && installed.version === verEntry.version;
-                const publisher = derivePublisherStatus(item, verEntry ?? null, t);
-                const badges = deriveQualityBadges(item, verEntry ?? null, t);
+                const installState = getMarketplaceInstallState(item, installedMeta);
+                const verEntry = installState.targetVersion;
+                const isReviewed = isReleaseReviewed(item, verEntry);
+                const isRevoked = installState.status === "revoked";
+                const isUnavailable = installState.status === "unavailable";
+                const installed = installState.installed;
+                const isInstalling = busyId === `mkt:${item.plugin_id}`;
+                const cardError = mktErrors[item.plugin_id];
+                const publisher = derivePublisherStatus(item, verEntry,t);
+                const badges = deriveQualityBadges(item, verEntry,t);
                 return (
                   <div
                     key={item.plugin_id}
                     className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border p-4 transition hover:bg-card ${
                       isRevoked
-                        ? "border-danger-line bg-danger-soft"
-                        : isReviewed
-                          ? "border-line bg-surface-muted hover:border-line"
-                          : "border-warning-line bg-warning-soft hover:border-warning-line"
+                        ? "border-danger-line bg-danger-soft/40"
+                        : installState.status === "update_available"
+                          ? "border-accent-line bg-accent-soft/40 hover:border-accent"
+                          : isReviewed
+                            ? "border-line bg-surface-muted/40 hover:border-line-strong"
+                            : "border-warning-line bg-warning-soft/40 hover:border-warning-line"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1248,12 +1345,68 @@ function PluginsPageInner() {
                           {badge.label}
                         </span>
                       ))}
+                      {installed && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                            installState.isDisabled
+                              ? "border-line-strong bg-surface-muted text-muted"
+                              : installState.status === "up_to_date"
+                                ? "border-success-line bg-success-soft text-success-strong"
+                                : "border-line-strong bg-surface-muted text-primary"
+                          }`}
+                        >
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                          Installed v{installed.version}
+                          {installState.isDisabled ? " (Disabled)" : ""}
+                          {installed.source !== "marketplace" &&
+                          installed.source !== "marketplace_unverified"
+                            ? ` · ${installedSourceLabel(installed.source)}`
+                            : ""}
+                        </span>
+                      )}
+                      {installState.status === "update_available" && verEntry && installed && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-accent-line bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-strong">
+                          <ArrowUpCircle className="h-3 w-3" aria-hidden="true" />
+                          Update available: v{installed.version} → v{verEntry.version}
+                        </span>
+                      )}
+                      {installState.status === "newer_installed" && verEntry && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-muted px-2 py-0.5 text-[10px] font-semibold text-muted">
+                          Newer than v{verEntry.version}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-2 min-w-0 flex-1 break-words text-xs leading-relaxed text-muted">
                       {item.description}
                     </p>
-                    {!isReviewed && !isRevoked && (
-                      <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-warning-line/80 bg-warning-soft px-3 py-2 text-[11px] text-warning-strong">
+                    {installState.status === "update_available" &&
+                      installed &&
+                      installState.isDisabled && (
+                        <p className="mt-2 rounded-lg border border-line bg-surface-muted px-2.5 py-1.5 text-[11px] text-muted">
+                          This plugin is currently <strong>disabled</strong>. Re-enable it in the installed catalog above before updating (updating from Marketplace re-enables the plugin).
+                        </p>
+                      )}
+                    {installState.status === "update_available" &&
+                      installed &&
+                      !installState.isDisabled &&
+                      !installState.canUpdateFromMarketplace && (
+                        <p className="mt-2 rounded-lg border border-line bg-surface-muted px-2.5 py-1.5 text-[11px] text-muted">
+                          Installed locally via <strong>{installedSourceLabel(installed.source)}</strong>. Remove the local copy in the catalog above before switching to the Marketplace release.
+                        </p>
+                      )}
+                    {installState.status === "update_available" &&
+                      verEntry?.release_notes?.trim() && (
+                        <p className="mt-2 line-clamp-2 rounded-lg border border-accent-line bg-accent-soft/60 px-2.5 py-1.5 text-[11px] text-accent-strong">
+                          <strong>v{verEntry.version} notes:</strong> {verEntry.release_notes.trim()}
+                        </p>
+                      )}
+                    {isUnavailable && (
+                      <div className="mt-2.5 rounded-lg border border-line bg-surface-muted px-3 py-2 text-[11px] text-muted">
+                        No installable release version is currently published for this listing.
+                      </div>
+                    )}
+                    {!isReviewed && !isRevoked && !isUnavailable && (
+                      <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-[11px] text-warning-strong">
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning-strong" aria-hidden="true" />
                         <span>
                           <strong>{t("plugins.unreviewedWarningTitle")}</strong> {t("plugins.unreviewedWarningBody")}
@@ -1297,27 +1450,56 @@ function PluginsPageInner() {
                         </div>
                       </div>
                     )}
-                    {isReviewed && verEntry?.verification.reviewed_by && verEntry.verification.reviewed_at && (
-                      <p className="mt-2 text-[11px] font-medium text-success-strong">
-                        {t("plugins.reviewedByLine")
-                          .replace("{reviewer}", () => String(verEntry.verification.reviewed_by))
-                          .replace("{reviewedAt}", () => String(verEntry.verification.reviewed_at))
-                          .replace("{version}", () => String(verEntry.version))}
-                      </p>
+                    {isInstalling && (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="mt-2.5 flex items-center gap-2 rounded-lg border border-line-strong bg-surface-muted px-3 py-2 text-[11px] font-medium text-primary"
+                      >
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+                        <span>Downloading archive, verifying SHA-256 checksum &amp; installing...</span>
+                      </div>
                     )}
-                    {installed &&
-                      item.versions.some(
-                        (v) => v.version === installed.version && v.verification.status === "revoked"
-                      ) && (
-                        <p className="mt-2 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-[11px] font-medium text-danger-strong">
-                          {t("plugins.revokedInstalledNote")}
-                        </p>
-                      )}
+                    {cardError && (
+                      <div
+                        role="alert"
+                        className="mt-2.5 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-[11px] text-danger-strong"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-bold">{cardError.title}</div>
+                            <p className="mt-0.5 text-danger-strong">{cardError.guidance}</p>
+                            <p className="mt-1 break-words font-mono text-[10px] text-danger-strong/90">
+                              {cardError.detail}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`Dismiss error for ${item.name}`}
+                            onClick={() => clearMktError(item.plugin_id)}
+                            className="shrink-0 rounded p-0.5 text-danger-strong hover:bg-card/60"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                        {cardError.retryable && hasRole("admin") && verEntry && !isRevoked && (
+                          <button
+                            type="button"
+                            disabled={busyId !== null}
+                            onClick={() => handleInstallFromMarketplace(item, verEntry.version)}
+                            className="mt-2 inline-flex items-center gap-1 rounded-md border border-danger-line bg-card px-2.5 py-1 text-[11px] font-semibold text-danger-strong hover:bg-surface-muted disabled:opacity-60"
+                          >
+                            <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                            Retry
+                          </button>
+                        )}
+                      </div>
+                    )}
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-3">
                         <button
                           type="button"
-                          onClick={() => setDetailTarget({ listing: item, versionEntry: verEntry ?? null })}
+                          onClick={() => setDetailTarget({ listing: item, versionEntry: verEntry })}
                           className="text-xs font-semibold text-primary hover:underline"
                         >
                           {t("plugins.viewDetails")}
@@ -1339,7 +1521,14 @@ function PluginsPageInner() {
                       {hasRole("admin") && verEntry && !isRevoked && (
                         <button
                           type="button"
-                          disabled={Boolean(isSameInstalled) || busyId === `mkt:${item.plugin_id}`}
+                          disabled={
+                            installState.status === "up_to_date" ||
+                            installState.status === "newer_installed" ||
+                            (installState.status === "update_available" &&
+                              !installState.canUpdateFromMarketplace) ||
+                            busyId !== null
+                          }
+                          aria-busy={isInstalling}
                           onClick={() => handleInstallFromMarketplace(item, verEntry.version)}
                           className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition disabled:bg-surface-strong disabled:text-muted ${
                             isReviewed
@@ -1347,15 +1536,24 @@ function PluginsPageInner() {
                               : "border border-amber-400 bg-warning-soft text-warning-strong hover:bg-amber-200"
                           }`}
                         >
-                          {isSameInstalled
-                            ? t("plugins.installedVersionLabel").replace("{version}", () => String(verEntry.version))
-                            : busyId === `mkt:${item.plugin_id}`
-                              ? t("plugins.verifyingAndInstalling")
-                              : !isReviewed
-                                ? t("plugins.installUnreviewedVersionLabel").replace("{version}", () => String(verEntry.version))
-                                : installed
-                                  ? t("plugins.updateVersionLabel").replace("{version}", () => String(verEntry.version))
-                                  : t("plugins.installVersionLabel").replace("{version}", () => String(verEntry.version))}
+                          {isInstalling && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          )}
+                          {installState.status === "up_to_date"
+                            ? `Installed v${verEntry.version}`
+                            : installState.status === "newer_installed" && installed
+                              ? `Installed v${installed.version}`
+                              : isInstalling
+                                ? "Installing..."
+                                : installState.canUpdateFromMarketplace
+                                  ? `Update to v${verEntry.version}`
+                                  : installState.status === "update_available" && installState.isDisabled
+                                    ? "Disabled"
+                                    : installState.status === "update_available"
+                                      ? "Managed locally"
+                                      : !isReviewed
+                                        ? `Install Unreviewed v${verEntry.version}`
+                                        : `Install v${verEntry.version}`}
                         </button>
                       )}
                     </div>
@@ -1525,13 +1723,19 @@ function PluginsPageInner() {
       )}
 
       {detailTarget && (() => {
-        const dPub = derivePublisherStatus(detailTarget.listing, detailTarget.versionEntry, t);
-        const dBadges = deriveQualityBadges(detailTarget.listing, detailTarget.versionEntry, t);
+        const dState = getMarketplaceInstallState(
+          detailTarget.listing,
+          installedMeta,
+          detailTarget.versionEntry?.version
+        );
+        const dPub = derivePublisherStatus(detailTarget.listing, detailTarget.versionEntry,t);
+        const dBadges = deriveQualityBadges(detailTarget.listing, detailTarget.versionEntry,t);
         const dVer = detailTarget.versionEntry;
         const dReviewed = isReleaseReviewed(detailTarget.listing, dVer);
-        const dRevoked = dVer?.verification.status === "revoked";
-        const dInstalled = installedMeta[detailTarget.listing.plugin_id];
-        const dSame = dInstalled && dVer && dInstalled.version === dVer.version;
+        const dRevoked = dState.status === "revoked";
+        const dInstalled = dState.installed;
+        const dInstalling = busyId === `mkt:${detailTarget.listing.plugin_id}`;
+        const dError = mktErrors[detailTarget.listing.plugin_id];
         return (
           <div
             ref={detailDialogRef}
@@ -1569,8 +1773,9 @@ function PluginsPageInner() {
                 </div>
                 <button
                   type="button"
+                  disabled={dInstalling}
                   onClick={() => setDetailTarget(null)}
-                  className="rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-muted hover:bg-surface-muted"
+                  className="rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-muted hover:bg-surface-muted disabled:opacity-50"
                 >
                   {t("plugins.close")}
                 </button>
@@ -1596,10 +1801,18 @@ function PluginsPageInner() {
               </div>
               {dVer && (
                 <div className="space-y-1.5 rounded-xl border border-line bg-card p-3 font-mono text-[11px] text-muted">
-                  <div>{t("plugins.versionLabel")} {dVer.version}</div>
-                  <div className="break-all">{t("plugins.commitLabel")} {dVer.commit_sha}</div>
-                  <div className="break-all">{t("plugins.artifactHashLabel")} {dVer.artifact_sha256}</div>
-                  <div className="break-all">{t("plugins.manifestHashLabel")} {dVer.manifest_sha256}</div>
+                  <div>
+                    Version: {dVer.version}
+                    {dInstalled ? ` (Installed: v${dInstalled.version})` : ""}
+                  </div>
+                  {dVer.release_notes?.trim() && (
+                    <div className="font-sans text-xs text-primary">
+                      Release notes: {dVer.release_notes.trim()}
+                    </div>
+                  )}
+                  <div className="break-all">Commit: {dVer.commit_sha}</div>
+                  <div className="break-all">Artifact SHA-256: {dVer.artifact_sha256}</div>
+                  <div className="break-all">Manifest SHA-256: {dVer.manifest_sha256}</div>
                 </div>
               )}
               {detailTarget.listing.permissions.length > 0 && (
@@ -1615,26 +1828,95 @@ function PluginsPageInner() {
                   </ul>
                 </div>
               )}
+              {dInstalling && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center gap-2 rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2.5 text-xs font-medium text-primary"
+                >
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
+                  <span>Downloading archive, verifying SHA-256 checksum &amp; installing...</span>
+                </div>
+              )}
+              {dError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-danger-line bg-danger-soft px-3.5 py-2.5 text-xs text-danger-strong"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold">{dError.title}</div>
+                      <p className="mt-0.5 text-danger-strong">{dError.guidance}</p>
+                      <p className="mt-1 break-words font-mono text-[11px] text-danger-strong/90">
+                        {dError.detail}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Dismiss error for ${detailTarget.listing.name}`}
+                      onClick={() => clearMktError(detailTarget.listing.plugin_id)}
+                      className="shrink-0 rounded p-0.5 text-danger-strong hover:bg-card/60"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+              {dState.status === "update_available" && dState.isDisabled && (
+                <p className="rounded-xl border border-line bg-surface-muted px-3 py-2 text-xs text-muted">
+                  This plugin is currently <strong>disabled</strong>. Re-enable it in the installed catalog before updating.
+                </p>
+              )}
+              {dState.status === "update_available" &&
+                dInstalled &&
+                !dState.isDisabled &&
+                !dState.canUpdateFromMarketplace && (
+                  <p className="rounded-xl border border-line bg-surface-muted px-3 py-2 text-xs text-muted">
+                    Installed locally via <strong>{installedSourceLabel(dInstalled.source)}</strong>. Remove the local copy in the catalog above before switching to the Marketplace release.
+                  </p>
+                )}
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
+                  disabled={dInstalling}
                   onClick={() => setDetailTarget(null)}
-                  className="rounded-xl border border-line-strong px-4 py-2 text-xs font-semibold text-primary"
+                  className="rounded-xl border border-line-strong px-4 py-2 text-xs font-semibold text-primary hover:bg-surface-muted disabled:opacity-50"
                 >
                   {t("plugins.close")}
                 </button>
                 {hasRole("admin") && dVer && !dRevoked && (
                   <button
                     type="button"
-                    disabled={Boolean(dSame) || busyId === `mkt:${detailTarget.listing.plugin_id}`}
+                    disabled={
+                      dState.status === "up_to_date" ||
+                      dState.status === "newer_installed" ||
+                      (dState.status === "update_available" && !dState.canUpdateFromMarketplace) ||
+                      busyId !== null
+                    }
+                    aria-busy={dInstalling}
                     onClick={() => handleInstallFromMarketplace(detailTarget.listing, dVer.version)}
-                    className={`rounded-xl px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
                       dReviewed
                         ? "bg-action text-action-text hover:bg-action-hover"
                         : "bg-amber-700 text-white hover:bg-amber-800"
                     }`}
                   >
-                    {dSame ? t("plugins.installedVersionLabel").replace("{version}", () => String(dVer.version)) : t("plugins.installVersionLabel").replace("{version}", () => String(dVer.version))}
+                    {dInstalling && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    )}
+                    {dState.status === "up_to_date"
+                      ? `Installed v${dVer.version}`
+                      : dState.status === "newer_installed" && dInstalled
+                        ? `Installed v${dInstalled.version}`
+                        : dInstalling
+                          ? "Installing..."
+                          : dState.canUpdateFromMarketplace
+                            ? `Update to v${dVer.version}`
+                            : dState.status === "update_available" && dState.isDisabled
+                              ? "Disabled"
+                              : dState.status === "update_available"
+                                ? "Managed locally"
+                                : `Install v${dVer.version}`}
                   </button>
                 )}
               </div>
@@ -1748,20 +2030,49 @@ function PluginsPageInner() {
               </span>
             </label>
 
+            {busyId === `mkt:${unverifiedTarget.listing.plugin_id}` && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center gap-2 rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2.5 text-xs font-medium text-primary"
+              >
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
+                <span>Downloading archive, verifying SHA-256 checksum &amp; installing...</span>
+              </div>
+            )}
+
+            {mktErrors[unverifiedTarget.listing.plugin_id] && (() => {
+              const modalErr = mktErrors[unverifiedTarget.listing.plugin_id];
+              return (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-danger-line bg-danger-soft px-3.5 py-2.5 text-xs text-danger-strong"
+                >
+                  <div className="font-bold">{modalErr.title}</div>
+                  <p className="mt-0.5 text-danger-strong">{modalErr.guidance}</p>
+                  <p className="mt-1 break-words font-mono text-[11px] text-danger-strong/90">
+                    {modalErr.detail}
+                  </p>
+                </div>
+              );
+            })()}
+
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={busyId === `mkt:${unverifiedTarget.listing.plugin_id}`}
                 onClick={() => {
                   setUnverifiedTarget(null);
                   setUnverifiedAccepted(false);
                 }}
-                className="rounded-xl border border-line-strong px-4 py-2 text-xs font-semibold text-primary"
+                className="rounded-xl border border-line-strong px-4 py-2 text-xs font-semibold text-primary hover:bg-surface-muted disabled:opacity-50"
               >
                 {t("settings.cancel")}
               </button>
               <button
                 type="button"
-                disabled={!unverifiedAccepted || busyId === `mkt:${unverifiedTarget.listing.plugin_id}`}
+                disabled={!unverifiedAccepted || busyId !== null}
+                aria-busy={busyId === `mkt:${unverifiedTarget.listing.plugin_id}`}
                 onClick={() =>
                   handleInstallFromMarketplace(
                     unverifiedTarget.listing,
@@ -1769,9 +2080,16 @@ function PluginsPageInner() {
                     true
                   )
                 }
-                className="rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
               >
-                {wReviewed ? t("plugins.installUnsigned") : t("plugins.installUnreviewed")}
+                {busyId === `mkt:${unverifiedTarget.listing.plugin_id}` && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                )}
+                {busyId === `mkt:${unverifiedTarget.listing.plugin_id}`
+                  ? "Installing..."
+                  : wReviewed
+                    ? "Install Unsigned Plugin"
+                    : "Install Unreviewed Plugin"}
               </button>
             </div>
           </div>

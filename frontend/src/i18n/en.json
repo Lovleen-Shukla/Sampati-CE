@@ -593,6 +593,8 @@
       "all": "all",
       "verified": "verified",
       "unverified": "unverified",
+      "installed": "installed",
+      "updates": "updates",
       "platform": "platform",
       "compliance": "compliance"
     },
