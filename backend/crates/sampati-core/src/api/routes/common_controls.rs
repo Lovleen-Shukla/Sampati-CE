@@ -696,3 +696,41 @@ pub async fn resolve_review_queue_handler(
     })?;
     Ok(Json(entry))
 }
+
+/// Framework citation metadata visible to this tier. CE exposes exactly
+/// the eight bundled frameworks; EE unlocks 60+. The response separates
+/// mapping accuracy (our draft crosswalk, confidence/review status shown
+/// elsewhere) from verbatim regulatory text, which Sampati does not
+/// provide for proprietary standards: customers hold their own licensed
+/// copy of ISO/AICPA/PCI publications and read the cited clause there.
+#[derive(Debug, Clone, Serialize)]
+pub struct FrameworkMetadataList {
+    pub tier: String,
+    pub frameworks: Vec<crate::core::citation::FrameworkMetadata>,
+    pub disclaimer: String,
+}
+
+pub async fn list_framework_metadata_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<FrameworkMetadataList>, ApiError> {
+    let _user = authenticate(&state, &headers)?;
+    // CE binary: tier is always Ce. EE injects its own backend and tier.
+    let tier = crate::core::citation::Tier::Ce;
+    let conn = state.db.lock();
+    crate::core::citation::seed_framework_metadata(&conn).map_err(ApiError::internal)?;
+    let frameworks =
+        crate::core::citation::list_framework_metadata(&conn, tier).map_err(ApiError::internal)?;
+    Ok(Json(FrameworkMetadataList {
+        tier: tier.as_str().to_string(),
+        frameworks,
+        disclaimer: "Sampati provides its own control objectives, tests and evidence \
+                     guidance plus factual clause citations. It does not provide the \
+                     verbatim text of proprietary standards (for example ISO/IEC 27001, \
+                     SOC 2, PCI DSS); you are responsible for holding a licensed copy \
+                     and reading the cited clause there. Mapping accuracy is our \
+                     judgement, labelled draft until expert review, and is not a \
+                     certification or legal advice."
+            .to_string(),
+    }))
+}

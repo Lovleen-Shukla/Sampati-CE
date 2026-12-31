@@ -64,7 +64,7 @@ impl Database {
         })
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 4;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 5;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -115,6 +115,13 @@ impl Database {
                     return Err(err);
                 }
             }
+        }
+        if current < 5 {
+            // Citation-architecture tables (framework metadata + clauses)
+            // ship in schema.sql as CREATE TABLE IF NOT EXISTS, which
+            // already ran above; this step only records the version.
+            conn.execute_batch("PRAGMA user_version = 5;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 5: {e}"))?;
         }
         if current < 4 {
             // Auto-mapping tables (review queue + plugin provenance) ship in

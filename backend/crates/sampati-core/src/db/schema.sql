@@ -428,3 +428,56 @@ CREATE TABLE IF NOT EXISTS common_control_plugin_sources (
     PRIMARY KEY(common_control_id, plugin_id, source_control_id)
 );
 CREATE INDEX IF NOT EXISTS ix_cc_plugin_sources_plugin ON common_control_plugin_sources(plugin_id);
+
+-- Citation architecture: framework metadata + clause citations.
+-- Sampati ships its own common-control wording plus factual citation IDs
+-- (for example ISO/IEC 27001:2022 A.5.15). verbatim_text is allowed only
+-- for public-domain / verified open-licence frameworks and is enforced in
+-- code (core::citation::validate_clause_text); proprietary frameworks are
+-- citation-only and customers use their own licensed copy.
+CREATE TABLE IF NOT EXISTS framework_metadata (
+    framework TEXT PRIMARY KEY,
+    pack TEXT,
+    standard_version TEXT NOT NULL,
+    last_reviewed_at TEXT,
+    official_source_url TEXT,
+    is_public_domain INTEGER NOT NULL DEFAULT 0,
+    license_type TEXT NOT NULL DEFAULT 'pending_verification',
+    tier TEXT NOT NULL DEFAULT 'ee',
+    source_bundle TEXT NOT NULL DEFAULT 'ce-bundled',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS framework_clauses (
+    framework TEXT NOT NULL,
+    standard_version TEXT NOT NULL DEFAULT '',
+    clause_id TEXT NOT NULL,
+    verbatim_text TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(framework, standard_version, clause_id)
+);
+CREATE INDEX IF NOT EXISTS ix_framework_clauses_framework ON framework_clauses(framework);
+
+-- Logical control_clause_mappings: common_controls <-> framework clauses.
+-- Physically this is the existing control_mappings table (its control_id
+-- is the pack's clause citation); the view gives EE and future code one
+-- vocabulary without duplicating mapping data.
+CREATE VIEW IF NOT EXISTS control_clause_mappings AS
+SELECT
+    id,
+    pack,
+    framework,
+    framework_version,
+    control_id AS clause_id,
+    common_control_id,
+    mapping_type,
+    delta,
+    confidence,
+    review_status,
+    source,
+    source_bundle,
+    created_at,
+    updated_at
+FROM control_mappings;
