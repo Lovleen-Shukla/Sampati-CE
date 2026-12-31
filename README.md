@@ -256,6 +256,7 @@ Or run `make check-all` from the repository root.
 - **[Architecture Decision Records (`docs/adr/`)](docs/adr/)** — `ADR-0001` through `ADR-0006`
 - **[OpenAPI 3.1 Spec (`docs/openapi.json`)](docs/openapi.json)** — Generated REST API contract
 - **[Compliance Glossary — Hinglish + English (`docs/glossary-hinglish.md`)](docs/glossary-hinglish.md)** — GRC terms explained simply for Indian SMB users
+- **[First Evidence (`docs/first-evidence.md`)](docs/first-evidence.md)** — Bundled local collector, manual evidence and which connector each control needs
 - **[Pricing & CE vs EE (`docs/pricing.md`)](docs/pricing.md)** — Transparent pricing and edition comparison
 - **[Threat Model (`docs/threat-model.md`)](docs/threat-model.md)** — Security mitigations & local-first invariants
 - **[Contributing (`CONTRIBUTING.md`)](CONTRIBUTING.md) & [CLA (`CONTRIBUTOR_LICENSE_AGREEMENT.md`)](CONTRIBUTOR_LICENSE_AGREEMENT.md)** — DCO + one-way CLA (zero licensing rights granted to contributors)

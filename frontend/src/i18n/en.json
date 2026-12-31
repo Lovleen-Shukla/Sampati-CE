@@ -62,7 +62,10 @@
     "redactedPiiLabel": "Redacted PII:",
     "noCandidates": "No candidate controls matched that excerpt.",
     "scoreLabel": "score",
-    "noControls": "No compliance controls synced yet."
+    "noControls": "No compliance controls synced yet.",
+    "evidenceGuidance": "What evidence this control needs",
+    "missingEvidence": "Missing",
+    "evidenceProvider": "Provided by"
   },
   "commonControls": {
     "title": "Common Controls",
@@ -213,7 +216,15 @@
     "severityDistributionSuffix": "evaluated resource check(s)",
     "auditTrailNote": "Append-only SQLite trigger-protected security trail",
     "fullAuditLog": "Full audit log",
-    "noAuditEvents": "No audit events recorded yet."
+    "noAuditEvents": "No audit events recorded yet.",
+    "firstEvidenceTitle": "Get your first real passing control",
+    "firstEvidenceIntro": "No marketplace hunting needed to start: run the bundled local-system collector, upload manual evidence, then connect the specific connector each remaining evidence type needs. Unevaluated controls are unknown, not failing.",
+    "runLocalCollector": "Run bundled local collector",
+    "collectingLocal": "Collecting…",
+    "localCollectorDone": "Local collector ran: {pass} passing, {unknown} still unknown (unevaluated, not failing).",
+    "controlsAffected": "{count} control(s)",
+    "stepDone": "Done",
+    "uploadManualEvidence": "Upload manual evidence"
   },
   "trend": {
     "title": "Posture trend",
