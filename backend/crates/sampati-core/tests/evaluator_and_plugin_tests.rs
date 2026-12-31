@@ -929,7 +929,7 @@ fn test_audit_report_status_filtering_and_unevaluated_controls() {
         generate_export(&conn, &scope_o1, "priya@acme.in", "csv", Some("DPDP"), None).unwrap();
     assert_eq!(exp_all.row_count, 3);
 
-    // JSON export preserves backward compatibility: evaluated findings only (no synthesized rows)
+    // JSON export is at parity with CSV and PDF: unevaluated controls included
     let exp_json = generate_export(
         &conn,
         &scope_o1,
@@ -939,10 +939,14 @@ fn test_audit_report_status_filtering_and_unevaluated_controls() {
         None,
     )
     .unwrap();
-    assert_eq!(exp_json.row_count, 2);
+    assert_eq!(exp_json.row_count, 3);
     let parsed: serde_json::Value = serde_json::from_str(&exp_json.content).unwrap();
-    assert_eq!(parsed["count"], 2);
-    assert_eq!(parsed["findings"].as_array().unwrap().len(), 2);
+    assert_eq!(parsed["count"], 3);
+    assert_eq!(parsed["findings"].as_array().unwrap().len(), 3);
+    assert_eq!(parsed["rows"].as_array().unwrap().len(), 3);
+    assert!(parsed["rows"].as_array().unwrap().iter().any(
+        |row| row["is_unevaluated"] == true && !row["citations"].as_array().unwrap().is_empty()
+    ));
 }
 
 #[test]
@@ -993,6 +997,7 @@ fn test_enriched_csv_columns_and_formula_neutralization_on_new_fields() {
             "evidence_hashes",
             "evidence_refs",
             "pass_basis",
+            "is_unevaluated",
         ]
     );
 
@@ -1175,8 +1180,9 @@ fn test_pdf_export_storage_checksum_isolation_and_empty_scope() {
     assert!(!stream_text.contains("ISO-01"));
     assert!(!stream_text.contains("hash-secret-o2"));
 
-    // Empty scope produces a valid PDF with row_count == 0
-    let empty_exp = generate_export(
+    // An empty scope is refused loudly instead of producing a
+    // successful empty report (issue #144).
+    let empty_err = generate_export(
         &conn,
         &scope_o1,
         "priya@acme.in",
@@ -1184,12 +1190,28 @@ fn test_pdf_export_storage_checksum_isolation_and_empty_scope() {
         Some("DPDP"),
         Some("partial"),
     )
-    .unwrap();
-    assert_eq!(empty_exp.row_count, 0);
-    let empty_decoded = BASE64_STANDARD.decode(&empty_exp.content).unwrap();
-    assert!(empty_decoded.starts_with(b"%PDF-1.4\n"));
-    let empty_text = extract_pdf_stream_text(&empty_decoded);
-    assert!(
-        empty_text.contains("No assessment rows match the selected framework or status scope.")
-    );
+    .unwrap_err();
+    assert!(empty_err.contains("No rows match"), "{empty_err}");
+
+    // A mistyped framework or status also fails, naming the valid values.
+    let typo_err = generate_export(
+        &conn,
+        &scope_o1,
+        "priya@acme.in",
+        "csv",
+        Some("DPDPP"),
+        None,
+    )
+    .unwrap_err();
+    assert!(typo_err.contains("DPDP"), "{typo_err}");
+    let status_err = generate_export(
+        &conn,
+        &scope_o1,
+        "priya@acme.in",
+        "csv",
+        Some("DPDP"),
+        Some("passed"),
+    )
+    .unwrap_err();
+    assert!(status_err.contains("pass, fail"), "{status_err}");
 }

@@ -443,6 +443,41 @@ export interface ExportRecord {
   checksum: string;
   row_count: number;
   created_at: string;
+  expires_at: string;
+}
+
+export interface ExportPreviewRow {
+  framework: string;
+  control_id: string;
+  control_title: string;
+  severity: string;
+  status: string;
+  is_unevaluated: boolean;
+}
+
+export interface ExportPreview {
+  framework: string | null;
+  status: string | null;
+  row_count: number;
+  total_controls: number;
+  pass_count: number;
+  fail_count: number;
+  partial_count: number;
+  unknown_count: number;
+  unevaluated_count: number;
+  evidence_reference_count: number;
+  citation_count: number;
+  readiness: {
+    audit_ready: boolean;
+    label: string;
+    note: string;
+    evaluated_controls: number;
+    unknown_controls: number;
+    unknown_share_percent: number;
+  };
+  warning: string | null;
+  recommended_framework: string | null;
+  sample_rows: ExportPreviewRow[];
 }
 
 export interface JobRun {

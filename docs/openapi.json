@@ -981,6 +981,9 @@
           "created_by": {
             "type": "string"
           },
+          "expires_at": {
+            "type": "string"
+          },
           "format": {
             "enum": [
               "csv",
@@ -1010,7 +1013,8 @@
           "created_by",
           "checksum",
           "row_count",
-          "created_at"
+          "created_at",
+          "expires_at"
         ],
         "type": "object"
       },
@@ -3940,6 +3944,39 @@
           }
         },
         "summary": "Generate CSV, JSON, or PDF compliance report with SHA-256 checksum"
+      }
+    },
+    "/v1/exports/preview": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Export preview with row counts, readiness and sample rows"
+          },
+          "400": {
+            "description": "Unknown framework or status"
+          }
+        },
+        "summary": "Preview what an export scope would contain without generating it"
+      }
+    },
+    "/v1/exports/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Export deleted"
+          }
+        },
+        "summary": "Delete a stored export before it expires"
       }
     },
     "/v1/exports/{id}/download": {
