@@ -6,7 +6,14 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+cleanup() {
+  # Never leave test services behind, even when a check fails.
+  if [ -x "$tmp/ctl-app/bin/sampati-ctl" ]; then
+    "$tmp/ctl-app/bin/sampati-ctl" stop >/dev/null 2>&1 || true
+  fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 
@@ -335,5 +342,90 @@ if command -v shellcheck >/dev/null 2>&1; then
 else
   printf 'ok: shellcheck not installed here; CI runs it\n'
 fi
+# 14. sampati-ctl lifecycle truth (issue #151): verified pid identity,
+# no duplicate start, stop waits and never kills a reused pid,
+# restart works, backup uses the shipped command with a manifest and
+# never copies the database file by hand.
+ctl_app="$tmp/ctl-app"
+mkdir -p "$ctl_app/bin" "$ctl_app/web" "$ctl_app/data/evidence_blobs"
+# Extract the ctl script exactly as the installer writes it.
+{
+  printf '#!/usr/bin/env bash\nset -euo pipefail\n\nAPP_DIR=%q\n' "$ctl_app"
+  awk '/^write_sampati_ctl\(\) \{/{found=1} found' "$repo_root/scripts/install.sh" \
+    | sed -n "/cat <<'EOF'/,/^EOF$/p" | sed '1d;$d'
+} >"$ctl_app/bin/sampati-ctl"
+chmod +x "$ctl_app/bin/sampati-ctl"
+bash -n "$ctl_app/bin/sampati-ctl" || fail "extracted sampati-ctl must parse"
+
+# Fake core: `serve` runs a tiny health server; `backup` writes a
+# manifest like the real command.
+cat >"$ctl_app/bin/sampati-ce" <<'FAKE'
+#!/usr/bin/env bash
+if [ "${1:-}" = "backup" ]; then
+  out=""
+  while [ $# -gt 0 ]; do
+    if [ "$1" = "--out" ]; then out="$2"; fi
+    shift
+  done
+  mkdir -p "$out/db"
+  printf 'snapshot' >"$out/db/sampati.db"
+  printf '{"entries":[]}' >"$out/manifest.json"
+  exit 0
+fi
+node -e "require('http').createServer((req,res)=>{res.writeHead(200);res.end('ok')}).listen(process.env.SAMPATI_API_PORT||8000,'127.0.0.1')" &
+child=$!
+trap 'kill "$child" 2>/dev/null; wait "$child" 2>/dev/null; exit 0' TERM INT
+wait "$child"
+FAKE
+chmod +x "$ctl_app/bin/sampati-ce"
+cat >"$ctl_app/web/server.js" <<'FAKE'
+require('http').createServer((req,res)=>{res.writeHead(200);res.end('ok')}).listen(process.env.PORT||3000,'127.0.0.1');
+FAKE
+cat >"$ctl_app/.env" <<ENVEOF
+SAMPATI_API_PORT=18099
+SAMPATI_WEB_PORT=13099
+SAMPATI_DATABASE_PATH=$ctl_app/data/sampati.db
+SAMPATI_STORAGE_DIR=$ctl_app/data/evidence_blobs
+SAMPATI_PLUGINS_DIR=$ctl_app/plugins
+ENVEOF
+printf 'db' >"$ctl_app/data/sampati.db"
+ctl="$ctl_app/bin/sampati-ctl"
+
+"$ctl" start >"$tmp/ctl-start.log" 2>&1 || { cat "$tmp/ctl-start.log" >&2; fail "ctl start failed"; }
+core_pid_1="$(awk '{print $1}' "$ctl_app/run/core.pid")"
+status_out="$("$ctl" status)"
+printf '%s' "$status_out" | grep -q "core: running (pid $core_pid_1)" || fail "ctl status must report verified core pid: $status_out"
+# Second start must not spawn a duplicate.
+"$ctl" start >"$tmp/ctl-start2.log" 2>&1 || { cat "$tmp/ctl-start2.log" >&2; fail "ctl second start failed"; }
+grep -q 'already running' "$tmp/ctl-start2.log" || fail "second start must say already running"
+[ "$(awk '{print $1}' "$ctl_app/run/core.pid")" = "$core_pid_1" ] || fail "second start must keep the same core pid"
+# Restart replaces the process and ends healthy.
+"$ctl" restart >"$tmp/ctl-restart.log" 2>&1 || { cat "$tmp/ctl-restart.log" >&2; fail "ctl restart failed"; }
+core_pid_2="$(awk '{print $1}' "$ctl_app/run/core.pid")"
+[ "$core_pid_2" != "$core_pid_1" ] || fail "restart must replace the core process"
+kill -0 "$core_pid_1" 2>/dev/null && fail "restart must actually stop the old core" || true
+# Stop waits for exit and tells the truth.
+"$ctl" stop >"$tmp/ctl-stop.log" 2>&1 || { cat "$tmp/ctl-stop.log" >&2; fail "ctl stop failed"; }
+kill -0 "$core_pid_2" 2>/dev/null && fail "stop must wait until core has exited" || true
+status_out="$("$ctl" status)"
+printf '%s' "$status_out" | grep -q 'core: stopped' || fail "status after stop must say stopped: $status_out"
+# Stale pid file pointing at an unrelated live process: status says
+# stopped, stop must NOT kill that process.
+sleep 60 &
+innocent_pid=$!
+printf '%s 12345\n' "$innocent_pid" >"$ctl_app/run/core.pid"
+status_out="$("$ctl" status)"
+printf '%s' "$status_out" | grep -q 'core: stopped (stale pid file)' || fail "reused pid must be reported stopped: $status_out"
+"$ctl" stop >"$tmp/ctl-stale.log" 2>&1 || { cat "$tmp/ctl-stale.log" >&2; fail "ctl stop with stale pid failed"; }
+kill -0 "$innocent_pid" 2>/dev/null || fail "stop must never kill a reused pid"
+kill "$innocent_pid" 2>/dev/null || true
+# Backup goes through the shipped command and carries a manifest.
+"$ctl" backup "$tmp/ctl-backup.tar.gz" >"$tmp/ctl-backup.log" 2>&1 \
+  || { cat "$tmp/ctl-backup.log" >&2; fail "ctl backup failed"; }
+tar -tzf "$tmp/ctl-backup.tar.gz" | grep -q 'backup/manifest.json' \
+  || fail "ctl backup tar must contain the manifest"
+! grep -qF "cp \"\$SAMPATI_DATABASE_PATH\"" "$repo_root/scripts/install.sh" \
+  || fail "installer must never copy the database file by hand"
+printf 'ok: sampati-ctl lifecycle tells the truth and backup carries a manifest\n'
 
 printf 'All installer tests passed.\n'

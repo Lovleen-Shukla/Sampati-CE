@@ -228,13 +228,52 @@ CREATE TABLE IF NOT EXISTS audit_events (
     action TEXT NOT NULL,
     target TEXT NOT NULL,
     metadata_json TEXT NOT NULL DEFAULT '{}',
-    at TEXT NOT NULL
+    at TEXT NOT NULL,
+    -- Hash chain (schema v9, issue #151): prev/entry link each event
+    -- to its predecessor per organisation; salted commitments let
+    -- lawful erasure scrub actor/metadata without breaking the chain.
+    prev_hash TEXT,
+    entry_hash TEXT,
+    actor_commitment TEXT,
+    actor_salt TEXT,
+    metadata_commitment TEXT,
+    metadata_salt TEXT
+);
+
+-- One row per automatic schema upgrade of an existing installation,
+-- including the pre-migration backup taken before it ran.
+CREATE TABLE IF NOT EXISTS migration_history (
+    id TEXT PRIMARY KEY,
+    from_version INTEGER NOT NULL,
+    to_version INTEGER NOT NULL,
+    backup_file TEXT,
+    applied_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_audit_events_org_at ON audit_events(org_id, at);
 CREATE INDEX IF NOT EXISTS ix_audit_events_action ON audit_events(action);
 
+-- Append-only, with one narrow exception: a lawful erasure redaction
+-- (actor scrubbed to 'erased:<id>' and/or metadata scrubbed, salts
+-- destroyed, every chain field identical). Keep in sync with
+-- AUDIT_NO_UPDATE_TRIGGER_SQL in db/mod.rs.
 CREATE TRIGGER IF NOT EXISTS trg_audit_events_no_update
 BEFORE UPDATE ON audit_events
+WHEN NOT (
+    NEW.id = OLD.id AND NEW.org_id = OLD.org_id
+    AND NEW.entity_id IS OLD.entity_id
+    AND NEW.action = OLD.action AND NEW.target = OLD.target
+    AND NEW.at = OLD.at
+    AND NEW.prev_hash IS OLD.prev_hash
+    AND NEW.entry_hash IS OLD.entry_hash
+    AND NEW.actor_commitment IS OLD.actor_commitment
+    AND NEW.metadata_commitment IS OLD.metadata_commitment
+    AND (
+        (NEW.actor LIKE 'erased:%' AND NEW.actor_salt IS NULL
+            AND (NEW.metadata_salt IS OLD.metadata_salt OR NEW.metadata_salt IS NULL))
+        OR (NEW.actor = OLD.actor AND NEW.actor_salt IS OLD.actor_salt
+            AND NEW.metadata_salt IS NULL AND OLD.metadata_salt IS NOT NULL)
+    )
+)
 BEGIN
     SELECT RAISE(ABORT, 'audit_events table is immutable and append-only');
 END;

@@ -524,7 +524,7 @@ fn commit_staged_plugin(
     reconcile_compliance_plugins(conn, &registry)?;
 
     if let Some(oid) = org_id {
-        let _ = append_audit_event(
+        append_audit_event(
             conn,
             oid,
             entity_id,
@@ -545,7 +545,7 @@ fn commit_staged_plugin(
                 "commit_sha": provenance.commit_sha,
                 "artifact_sha256": provenance.artifact_sha256,
             }),
-        );
+        )?;
     }
 
     Ok((registry, rec))
@@ -940,7 +940,7 @@ pub fn set_plugin_enabled(
     }
 
     let summary = reconcile_compliance_plugins(conn, registry)?;
-    let _ = append_audit_event(
+    append_audit_event(
         conn,
         org_id,
         Some(entity_id),
@@ -948,7 +948,7 @@ pub fn set_plugin_enabled(
         "plugin.toggle",
         plugin_id,
         serde_json::json!({ "enabled": enabled }),
-    );
+    )?;
     Ok(summary)
 }
 
@@ -1032,7 +1032,7 @@ pub fn uninstall_plugin(
     let next_registry = discover_plugins(plugins_dir);
     let summary = reconcile_compliance_plugins(conn, &next_registry)?;
 
-    let _ = append_audit_event(
+    append_audit_event(
         conn,
         org_id,
         Some(entity_id),
@@ -1043,7 +1043,7 @@ pub fn uninstall_plugin(
             "pruned_controls": summary.pruned_controls,
             "pruned_chunks": summary.pruned_chunks,
         }),
-    );
+    )?;
 
     Ok((next_registry, summary))
 }

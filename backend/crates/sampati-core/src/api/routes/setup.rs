@@ -77,7 +77,7 @@ pub async fn collect_local(
                 .map_err(ApiError::internal)?;
             evidence_ids.push(id);
         }
-        let _ = append_audit_event(
+        append_audit_event(
             &conn,
             &user.org_id,
             Some(&user.entity_id),
@@ -85,7 +85,8 @@ pub async fn collect_local(
             "local_collector.collect",
             LOCAL_COLLECTOR_PLUGIN_ID,
             json!({ "records": records.len(), "evidence_ids": evidence_ids }),
-        );
+        )
+        .map_err(ApiError::internal)?;
     }
     let reg = crate::sync_util::read_recovering(&state.registry).clone();
     let summary = evaluate_controls_for_tenant(

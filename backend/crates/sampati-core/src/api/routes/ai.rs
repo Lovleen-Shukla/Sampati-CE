@@ -11,7 +11,34 @@ use crate::ai::pii_redactor::{RedactionResult, redact_indian_pii};
 use crate::api::AppState;
 use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
+use crate::core::audit::append_audit_event;
 use crate::core::security::Role;
+use sha2::{Digest, Sha256};
+
+/// Assistant queries are audited before the answer is returned,
+/// fail-closed (issue #151). Raw query text is never stored: only
+/// its SHA-256 and length, so the log proves who asked what kind of
+/// thing without becoming a second copy of sensitive policy text.
+fn audit_assistant_query(
+    state: &AppState,
+    user: &crate::api::auth::AuthUser,
+    action: &str,
+    target: &str,
+    metadata: serde_json::Value,
+) -> Result<(), ApiError> {
+    let conn = state.db.lock();
+    append_audit_event(
+        &conn,
+        &user.org_id,
+        Some(&user.entity_id),
+        &user.email,
+        action,
+        target,
+        metadata,
+    )
+    .map_err(ApiError::internal)?;
+    Ok(())
+}
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateAiConfigRequest {
@@ -85,8 +112,20 @@ pub async fn redact_preview(
     headers: HeaderMap,
     Json(req): Json<RedactPreviewRequest>,
 ) -> Result<Json<RedactionResult>, ApiError> {
-    let _user = authenticate(&state, &headers)?;
-    Ok(Json(redact_indian_pii(&req.text)))
+    let user = authenticate(&state, &headers)?;
+    let result = redact_indian_pii(&req.text);
+    audit_assistant_query(
+        &state,
+        &user,
+        "ai.redact_preview",
+        "assistant",
+        serde_json::json!({
+            "text_sha256": hex::encode(Sha256::digest(req.text.as_bytes())),
+            "text_length": req.text.len(),
+            "redaction_counts": result.counts,
+        }),
+    )?;
+    Ok(Json(result))
 }
 
 pub async fn explain_finding_handler(
@@ -99,6 +138,13 @@ pub async fn explain_finding_handler(
     let res = explain_finding(&state.db, &scope, &state.settings, &state.keyring, &id)
         .await
         .map_err(ApiError::not_found)?;
+    audit_assistant_query(
+        &state,
+        &user,
+        "ai.explain_finding",
+        &id,
+        serde_json::json!({}),
+    )?;
     Ok(Json(res))
 }
 
@@ -122,5 +168,16 @@ pub async fn suggest_mappings_handler(
     )
     .await
     .map_err(ApiError::internal)?;
+    audit_assistant_query(
+        &state,
+        &user,
+        "ai.suggest_mappings",
+        req.framework.as_deref().unwrap_or("assistant"),
+        serde_json::json!({
+            "policy_text_sha256": hex::encode(Sha256::digest(req.policy_text.as_bytes())),
+            "policy_text_length": req.policy_text.len(),
+            "framework": req.framework,
+        }),
+    )?;
     Ok(Json(res))
 }

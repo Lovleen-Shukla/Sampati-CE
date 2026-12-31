@@ -400,7 +400,7 @@ pub async fn update_finding(
     )
     .map_err(|e| ApiError::internal(format!("Failed updating finding: {e}")))?;
 
-    let _ = append_audit_event(
+    append_audit_event(
         &conn,
         &scope.org_id,
         Some(&scope.entity_id),
@@ -408,7 +408,8 @@ pub async fn update_finding(
         "finding.update",
         &id,
         json!({"owner_user_id": next_owner}),
-    );
+    )
+    .map_err(ApiError::internal)?;
 
     Ok(Json(load_finding_detail(&conn, &scope, &id)?.finding))
 }

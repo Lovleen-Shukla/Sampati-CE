@@ -586,7 +586,7 @@ pub async fn set_focus_framework(
         ],
     )
     .map_err(|e| ApiError::internal(format!("Failed saving focus framework: {e}")))?;
-    let _ = append_audit_event(
+    append_audit_event(
         &conn,
         &user.org_id,
         Some(&user.entity_id),
@@ -594,7 +594,8 @@ pub async fn set_focus_framework(
         "overview.focus_framework",
         framework.as_deref().unwrap_or(""),
         json!({ "framework": framework }),
-    );
+    )
+    .map_err(ApiError::internal)?;
     Ok(Json(json!({ "focus_framework": framework })))
 }
 

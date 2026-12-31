@@ -10,15 +10,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::api::AppState;
-use crate::api::auth::authenticate;
+use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
 use sha2::{Digest, Sha256};
 
-use crate::core::audit::append_audit_event;
+use crate::core::audit::{append_audit_event, verify_audit_chain};
 use crate::core::exporters::{
     ExportPreview, export_expires_at, export_is_expired, generate_export_pooled, preview_export,
     purge_expired_exports,
 };
+use crate::core::security::Role;
 use crate::core::storage::sanitize_filename;
 use crate::db::{AuditEventRow, JobRunRow, parse_dt};
 use crate::worker::list_job_runs;
@@ -373,4 +374,18 @@ pub async fn list_audit_events(
         out.push(ev);
     }
     Ok(Json(out))
+}
+
+/// Recompute the audit hash chain for the caller's organisation
+/// (issue #151). Admin only. A broken chain is a 500 naming the
+/// first broken link, never a quiet "ok".
+pub async fn verify_audit_events(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<crate::core::audit::AuditChainReport>, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Admin)?;
+    let conn = state.db.lock();
+    let report = verify_audit_chain(&conn, &user.org_id).map_err(ApiError::internal)?;
+    Ok(Json(report))
 }

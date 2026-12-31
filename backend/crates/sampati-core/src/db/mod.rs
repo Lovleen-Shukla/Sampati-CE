@@ -11,6 +11,34 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 const SCHEMA_SQL: &str = include_str!("schema.sql");
+
+/// Audit rows are append-only. The single exception is a lawful
+/// erasure redaction: actor/metadata personal data is scrubbed and
+/// its salt destroyed while every chain field stays identical, so
+/// verification still passes and the redaction itself is visible.
+/// Keep in sync with the trigger in schema.sql.
+pub const AUDIT_NO_UPDATE_TRIGGER_SQL: &str = "
+CREATE TRIGGER IF NOT EXISTS trg_audit_events_no_update
+BEFORE UPDATE ON audit_events
+WHEN NOT (
+    NEW.id = OLD.id AND NEW.org_id = OLD.org_id
+    AND NEW.entity_id IS OLD.entity_id
+    AND NEW.action = OLD.action AND NEW.target = OLD.target
+    AND NEW.at = OLD.at
+    AND NEW.prev_hash IS OLD.prev_hash
+    AND NEW.entry_hash IS OLD.entry_hash
+    AND NEW.actor_commitment IS OLD.actor_commitment
+    AND NEW.metadata_commitment IS OLD.metadata_commitment
+    AND (
+        (NEW.actor LIKE 'erased:%' AND NEW.actor_salt IS NULL
+            AND (NEW.metadata_salt IS OLD.metadata_salt OR NEW.metadata_salt IS NULL))
+        OR (NEW.actor = OLD.actor AND NEW.actor_salt IS OLD.actor_salt
+            AND NEW.metadata_salt IS NULL AND OLD.metadata_salt IS NOT NULL)
+    )
+)
+BEGIN
+    SELECT RAISE(ABORT, 'audit_events table is immutable and append-only');
+END;";
 const INTEGRATION_V2_SQL: &str = include_str!("integration_v2.sql");
 
 #[derive(Debug, Clone)]
@@ -77,9 +105,75 @@ impl Drop for PooledConnection {
     }
 }
 
+/// What happened to the database schema when this process opened it.
+/// Surfaced on `/healthz` and `/readyz` so an upgrade is visible
+/// instead of silent (issue #151).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MigrationStatus {
+    pub from_version: i64,
+    pub to_version: i64,
+    pub migrated: bool,
+    /// File name (not full path) of the automatic pre-migration
+    /// backup, when one was taken.
+    pub pre_migration_backup: Option<String>,
+}
+
 #[derive(Clone)]
 pub struct Database {
     pool: Arc<ConnectionPool>,
+    migration: Arc<MigrationStatus>,
+}
+
+/// Genesis link for the first audit event of an organisation.
+pub const AUDIT_GENESIS_HASH: &str =
+    "0000000000000000000000000000000000000000000000000000000000000000";
+
+/// Salted commitment to a piece of audit content. The salt is stored
+/// beside the row while the content is retained; lawful erasure
+/// deletes the salt and scrubs the content, after which the
+/// commitment proves a row existed in the chain without revealing
+/// (or allowing dictionary attacks against) what it said.
+pub fn audit_commitment(salt: &str, content: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(salt.as_bytes());
+    hasher.update([0u8]);
+    hasher.update(content.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
+/// Hash-chain link for one audit event. Covers the previous link and
+/// every immutable field plus the actor/metadata commitments, so
+/// editing, deleting or reordering history breaks verification.
+#[allow(clippy::too_many_arguments)]
+pub fn audit_entry_hash(
+    prev_hash: &str,
+    id: &str,
+    org_id: &str,
+    entity_id: Option<&str>,
+    action: &str,
+    target: &str,
+    at: &str,
+    actor_commitment: &str,
+    metadata_commitment: &str,
+) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    for part in [
+        prev_hash,
+        id,
+        org_id,
+        entity_id.unwrap_or(""),
+        action,
+        target,
+        at,
+        actor_commitment,
+        metadata_commitment,
+    ] {
+        hasher.update(part.as_bytes());
+        hasher.update([0u8]);
+    }
+    hex::encode(hasher.finalize())
 }
 
 impl Database {
@@ -90,8 +184,64 @@ impl Database {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("Failed creating DB directory: {e}"))?;
         }
+        // Issue #151: an upgrade must never migrate an existing
+        // installation without a backup, and a downgrade must refuse
+        // visibly with the data untouched. Peek at the schema version
+        // before anything writes to the file.
+        let mut backup_file: Option<String> = None;
+        let mut from_version = 0i64;
+        let mut had_data = false;
+        if path.is_file() && std::fs::metadata(path).map(|m| m.len()).unwrap_or(0) > 0 {
+            let peek =
+                Connection::open(path).map_err(|e| format!("Failed opening SQLite DB: {e}"))?;
+            from_version = peek
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .map_err(|e| format!("Failed reading SQLite user_version: {e}"))?;
+            let table_count: i64 = peek
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+                    [],
+                    |row| row.get(0),
+                )
+                .map_err(|e| format!("Failed inspecting SQLite schema: {e}"))?;
+            had_data = table_count > 0;
+            if from_version > Self::CURRENT_SCHEMA_VERSION {
+                return Err(format!(
+                    "Database schema version {from_version} is newer than this build supports ({}); refusing to downgrade. Your data was not touched. Run the newer Sampati version, or restore a backup taken before that upgrade.",
+                    Self::CURRENT_SCHEMA_VERSION
+                ));
+            }
+            if had_data && from_version < Self::CURRENT_SCHEMA_VERSION {
+                let backup_path = Self::pre_migration_backup_path(path, from_version);
+                eprintln!(
+                    "Sampati: upgrading database schema v{from_version} -> v{}; taking automatic pre-migration backup at {}",
+                    Self::CURRENT_SCHEMA_VERSION,
+                    backup_path.display()
+                );
+                peek.execute(
+                    "VACUUM INTO ?1",
+                    rusqlite::params![backup_path.to_string_lossy()],
+                )
+                .map_err(|e| {
+                    format!(
+                        "Refusing to migrate schema v{from_version} -> v{}: automatic pre-migration backup to '{}' failed ({e}). Your data was not touched; free disk space or fix permissions and restart.",
+                        Self::CURRENT_SCHEMA_VERSION,
+                        backup_path.display()
+                    )
+                })?;
+                backup_file = backup_path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string());
+            }
+            drop(peek);
+        }
         let first = Connection::open(path).map_err(|e| format!("Failed opening SQLite DB: {e}"))?;
-        let first = Self::init_conn(first)?;
+        let first = Self::init_conn(first).map_err(|e| match &backup_file {
+            Some(name) => format!(
+                "{e} Migration stopped; the pre-migration backup '{name}' beside the database holds your data as it was before the upgrade."
+            ),
+            None => e,
+        })?;
         let mut conns = vec![first];
         for _ in 1..DB_POOL_SIZE {
             let conn = Connection::open(path)
@@ -99,7 +249,65 @@ impl Database {
             Self::configure_conn(&conn)?;
             conns.push(conn);
         }
-        Ok(Self::from_connections(conns))
+        let migrated = had_data && from_version < Self::CURRENT_SCHEMA_VERSION;
+        let db = Self::from_connections(
+            conns,
+            MigrationStatus {
+                from_version: if had_data {
+                    from_version
+                } else {
+                    Self::CURRENT_SCHEMA_VERSION
+                },
+                to_version: Self::CURRENT_SCHEMA_VERSION,
+                migrated,
+                pre_migration_backup: backup_file.clone(),
+            },
+        );
+        if migrated {
+            eprintln!(
+                "Sampati: database schema upgraded v{from_version} -> v{} successfully",
+                Self::CURRENT_SCHEMA_VERSION
+            );
+            let conn = db.lock();
+            if let Err(e) = conn.execute(
+                "INSERT INTO migration_history (id, from_version, to_version, backup_file, applied_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![
+                    uuid::Uuid::new_v4().to_string(),
+                    from_version,
+                    Self::CURRENT_SCHEMA_VERSION,
+                    backup_file,
+                    now_iso()
+                ],
+            ) {
+                // Loud, not silent: the upgrade itself succeeded and
+                // health still reports it for this process.
+                eprintln!("Sampati: WARNING failed recording migration history: {e}");
+            }
+        }
+        Ok(db)
+    }
+
+    fn pre_migration_backup_path(path: &Path, from_version: i64) -> std::path::PathBuf {
+        let stamp = Utc::now().format("%Y%m%d%H%M%S");
+        let stem = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "sampati".to_string());
+        let dir = path.parent().unwrap_or_else(|| Path::new("."));
+        let mut candidate = dir.join(format!(
+            "{stem}.pre-migration-v{from_version}-to-v{}-{stamp}.db.bak",
+            Self::CURRENT_SCHEMA_VERSION
+        ));
+        let mut n = 1;
+        while candidate.exists() {
+            n += 1;
+            candidate = dir.join(format!(
+                "{stem}.pre-migration-v{from_version}-to-v{}-{stamp}-{n}.db.bak",
+                Self::CURRENT_SCHEMA_VERSION
+            ));
+        }
+        candidate
     }
 
     pub fn open_in_memory() -> Result<Self, String> {
@@ -128,16 +336,35 @@ impl Database {
             Self::configure_conn(&conn)?;
             conns.push(conn);
         }
-        Ok(Self::from_connections(conns))
+        Ok(Self::from_connections(
+            conns,
+            MigrationStatus {
+                from_version: Self::CURRENT_SCHEMA_VERSION,
+                to_version: Self::CURRENT_SCHEMA_VERSION,
+                migrated: false,
+                pre_migration_backup: None,
+            },
+        ))
     }
 
-    fn from_connections(conns: Vec<Connection>) -> Self {
+    fn from_connections(conns: Vec<Connection>, migration: MigrationStatus) -> Self {
         Self {
             pool: Arc::new(ConnectionPool {
                 idle: Mutex::new(conns),
                 available: Condvar::new(),
             }),
+            migration: Arc::new(migration),
         }
+    }
+
+    pub fn migration_status(&self) -> &MigrationStatus {
+        &self.migration
+    }
+
+    pub fn schema_version(&self) -> Result<i64, String> {
+        let conn = self.lock();
+        conn.query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(|e| format!("Failed reading SQLite user_version: {e}"))
     }
 
     /// Per-connection pragmas. `foreign_keys` and `busy_timeout` are
@@ -163,7 +390,7 @@ impl Database {
             .map_err(|e| format!("Failed reading SQLite user_version: {e}"))?;
         if current > Self::CURRENT_SCHEMA_VERSION {
             return Err(format!(
-                "Database schema version {current} is newer than supported version {}; refusing to downgrade.",
+                "Database schema version {current} is newer than this build supports ({}); refusing to downgrade. Your data was not touched. Run the newer Sampati version, or restore a backup taken before that upgrade.",
                 Self::CURRENT_SCHEMA_VERSION
             ));
         }
@@ -174,7 +401,7 @@ impl Database {
         Ok(conn)
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 8;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 9;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -269,6 +496,149 @@ impl Database {
             conn.execute_batch("PRAGMA user_version = 8;")
                 .map_err(|e| format!("Failed updating SQLite user_version to 8: {e}"))?;
         }
+        if current < 9 {
+            // Audit hash chain + salted commitments (issue #151):
+            // tampering with history becomes detectable, and lawful
+            // erasure can scrub personal data without breaking the
+            // chain. One transaction: either the whole chain lands
+            // or the database stays at v8.
+            conn.execute_batch("BEGIN IMMEDIATE;")
+                .map_err(|e| format!("Failed starting audit-chain migration: {e}"))?;
+            let result = Self::migrate_audit_hash_chain(conn).and_then(|()| {
+                conn.execute_batch("PRAGMA user_version = 9;")
+                    .map_err(|e| format!("Failed updating SQLite user_version to 9: {e}"))
+            });
+            match result {
+                Ok(()) => {
+                    conn.execute_batch("COMMIT;")
+                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
+                }
+                Err(err) => {
+                    let _ = conn.execute_batch("ROLLBACK;");
+                    return Err(err);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn migrate_audit_hash_chain(conn: &Connection) -> Result<(), String> {
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(audit_events)")
+            .map_err(|e| format!("Failed inspecting audit_events columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing audit_events columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(stmt);
+        for col in [
+            "prev_hash",
+            "entry_hash",
+            "actor_commitment",
+            "actor_salt",
+            "metadata_commitment",
+            "metadata_salt",
+        ] {
+            if !existing.contains(col) {
+                conn.execute(
+                    &format!("ALTER TABLE audit_events ADD COLUMN {col} TEXT"),
+                    [],
+                )
+                .map_err(|e| format!("Failed adding column '{col}' to audit_events: {e}"))?;
+            }
+        }
+        // Backfill needs UPDATEs, which the immutability trigger
+        // blocks; drop it for the backfill and recreate it with the
+        // narrow lawful-erasure redaction exception.
+        conn.execute_batch("DROP TRIGGER IF EXISTS trg_audit_events_no_update;")
+            .map_err(|e| format!("Failed replacing audit immutability trigger: {e}"))?;
+        // (rowid, id, org, entity, actor, action, target, metadata, at)
+        type AuditRow = (
+            i64,
+            String,
+            String,
+            Option<String>,
+            String,
+            String,
+            String,
+            String,
+            String,
+        );
+        let rows: Vec<AuditRow> = {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT rowid, id, org_id, entity_id, actor, action, target, metadata_json, at
+                     FROM audit_events ORDER BY rowid ASC",
+                )
+                .map_err(|e| format!("Failed reading audit history for chaining: {e}"))?;
+            let mapped = stmt
+                .query_map([], |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                        row.get(6)?,
+                        row.get(7)?,
+                        row.get(8)?,
+                    ))
+                })
+                .map_err(|e| format!("Failed reading audit history for chaining: {e}"))?;
+            mapped
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| format!("Failed reading audit history for chaining: {e}"))?
+        };
+        let mut heads: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        for (rowid, id, org_id, entity_id, actor, action, target, metadata, at) in rows {
+            let prev = heads
+                .get(&org_id)
+                .cloned()
+                .unwrap_or_else(|| AUDIT_GENESIS_HASH.to_string());
+            let actor_salt = uuid::Uuid::new_v4().to_string();
+            let metadata_salt = uuid::Uuid::new_v4().to_string();
+            let actor_commitment = audit_commitment(&actor_salt, &actor);
+            let metadata_commitment = audit_commitment(&metadata_salt, &metadata);
+            let entry = audit_entry_hash(
+                &prev,
+                &id,
+                &org_id,
+                entity_id.as_deref(),
+                &action,
+                &target,
+                &at,
+                &actor_commitment,
+                &metadata_commitment,
+            );
+            conn.execute(
+                "UPDATE audit_events SET prev_hash = ?1, entry_hash = ?2,
+                        actor_commitment = ?3, actor_salt = ?4,
+                        metadata_commitment = ?5, metadata_salt = ?6
+                 WHERE rowid = ?7",
+                rusqlite::params![
+                    prev,
+                    entry,
+                    actor_commitment,
+                    actor_salt,
+                    metadata_commitment,
+                    metadata_salt,
+                    rowid
+                ],
+            )
+            .map_err(|e| format!("Failed chaining audit event {id}: {e}"))?;
+            heads.insert(org_id, entry);
+        }
+        conn.execute_batch(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_audit_events_entry_hash
+                 ON audit_events(entry_hash) WHERE entry_hash IS NOT NULL;
+             CREATE UNIQUE INDEX IF NOT EXISTS ix_audit_events_org_prev
+                 ON audit_events(org_id, prev_hash) WHERE prev_hash IS NOT NULL;",
+        )
+        .map_err(|e| format!("Failed indexing audit hash chain: {e}"))?;
+        conn.execute_batch(AUDIT_NO_UPDATE_TRIGGER_SQL)
+            .map_err(|e| format!("Failed recreating audit immutability trigger: {e}"))?;
         Ok(())
     }
 
@@ -614,7 +984,15 @@ mod tests {
     #[test]
     fn test_migration_upgrades_v0_to_v1() {
         let conn = Connection::open_in_memory().unwrap();
-        let db = Database::from_connections(vec![Database::init_conn(conn).unwrap()]);
+        let db = Database::from_connections(
+            vec![Database::init_conn(conn).unwrap()],
+            MigrationStatus {
+                from_version: 0,
+                to_version: Database::CURRENT_SCHEMA_VERSION,
+                migrated: false,
+                pre_migration_backup: None,
+            },
+        );
         let ver: i64 = db
             .lock()
             .query_row("PRAGMA user_version", [], |r| r.get(0))
@@ -782,7 +1160,7 @@ mod tests {
         conn.execute_batch("PRAGMA user_version = 99;").unwrap();
         let err = Database::init_conn(conn).err().unwrap_or_default();
         assert!(
-            err.contains("newer than supported") && err.contains("99"),
+            err.contains("newer than this build supports") && err.contains("99"),
             "unexpected error: {err}"
         );
     }

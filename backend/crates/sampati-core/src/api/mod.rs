@@ -251,6 +251,7 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
             get(routes::auth_users::list_users).post(routes::auth_users::create_user),
         )
         .route("/v1/users/{id}", patch(routes::auth_users::update_user))
+        .route("/v1/users/{id}/erase", post(routes::auth_users::erase_user))
         // Overview, Frameworks, Controls
         .route("/v1/overview", get(routes::overview::overview))
         .route(
@@ -397,6 +398,10 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         .route(
             "/v1/audit-events",
             get(routes::exports_jobs::list_audit_events),
+        )
+        .route(
+            "/v1/audit-events/verify",
+            get(routes::exports_jobs::verify_audit_events),
         )
         // AI Assistant
         .route("/v1/ai/status", get(routes::ai::status))

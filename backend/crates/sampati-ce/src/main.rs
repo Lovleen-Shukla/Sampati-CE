@@ -7,6 +7,9 @@ use sampati_core::api::openapi::generate_openapi_spec;
 use sampati_core::api::routes::auth_users::{bootstrap_admin_in_db, reset_admin_password_in_db};
 use sampati_core::api::{AppState, build_router, serve_with_shutdown};
 use sampati_core::config::Settings;
+use sampati_core::core::audit::{
+    erase_user_personal_data, find_user_by_email, list_organization_ids, verify_audit_chain,
+};
 use sampati_core::core::backup::{
     create_backup_dir, export_instance, restore_backup_dir, verify_backup_dir,
 };
@@ -112,6 +115,26 @@ enum Commands {
     ExportData {
         #[arg(long)]
         out: PathBuf,
+        #[arg(long)]
+        database: Option<PathBuf>,
+    },
+    /// Verify the audit log hash chain for every organisation.
+    /// Exits non-zero naming the first broken link if history was
+    /// edited, deleted or reordered. Opening the database first
+    /// takes the usual automatic pre-migration backup if an upgrade
+    /// is pending.
+    VerifyAudit {
+        #[arg(long)]
+        database: Option<PathBuf>,
+    },
+    /// Erase one user's personal data locally (owner path, like
+    /// reset-admin-password: requires access to this server and its
+    /// database). Evidence contents are retained; see
+    /// docs/data-erasure-and-retention.md.
+    EraseUser {
+        /// Email of the user to erase
+        #[arg(long)]
+        email: String,
         #[arg(long)]
         database: Option<PathBuf>,
     },
@@ -328,6 +351,87 @@ async fn main() -> ExitCode {
                 }
                 Err(e) => {
                     eprintln!("Export failed: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+
+        Commands::VerifyAudit { database } => {
+            let (database, _) = resolve_data_paths(database, None);
+            let db = match Database::open(&database) {
+                Ok(d) => d,
+                Err(e) => {
+                    eprintln!("Database error: {e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let conn = db.lock();
+            let orgs = match list_organization_ids(&conn) {
+                Ok(orgs) => orgs,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            if orgs.is_empty() {
+                println!("No organisations yet; audit log is empty.");
+                return ExitCode::SUCCESS;
+            }
+            let mut ok = true;
+            for org_id in &orgs {
+                match verify_audit_chain(&conn, org_id) {
+                    Ok(report) => println!(
+                        "Audit chain OK for organisation {}: {} events ({} redacted by erasure), head {}",
+                        report.org_id, report.events, report.redacted_events, report.head_hash
+                    ),
+                    Err(e) => {
+                        ok = false;
+                        eprintln!("Audit chain verification FAILED for organisation {org_id}: {e}");
+                    }
+                }
+            }
+            if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+
+        Commands::EraseUser { email, database } => {
+            let (database, _) = resolve_data_paths(database, None);
+            let db = match Database::open(&database) {
+                Ok(d) => d,
+                Err(e) => {
+                    eprintln!("Database error: {e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let conn = db.lock();
+            let email = email.trim().to_ascii_lowercase();
+            let found = match find_user_by_email(&conn, &email) {
+                Ok(found) => found,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let Some((user_id, org_id)) = found else {
+                eprintln!("No user with email {email}");
+                return ExitCode::FAILURE;
+            };
+            match erase_user_personal_data(&conn, &org_id, &user_id, "local-operator") {
+                Ok(summary) => {
+                    println!(
+                        "Erased personal data for user {}: {} audit events redacted, {} manual evidence rows and {} export rows scrubbed. Evidence contents retained; backups taken before now still contain the data until they rotate out.",
+                        summary.user_id,
+                        summary.audit_events_redacted,
+                        summary.manual_evidence_rows_scrubbed,
+                        summary.export_rows_scrubbed
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("Erasure refused/failed: {e}");
                     ExitCode::FAILURE
                 }
             }

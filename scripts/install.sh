@@ -882,12 +882,84 @@ load_env() {
   set +a
 }
 
+# --- Service lifecycle (issue #151) -------------------------------------
+# A pid file alone is not proof: pids are reused, and killing whatever
+# now holds a stale pid can kill an unrelated process. The pid file
+# records "<pid> <start-time>"; a service counts as running only when
+# the pid is alive, its start time still matches (where /proc exists)
+# and its command line is really ours. Stop waits for actual exit and
+# reports failure instead of claiming success; start never spawns a
+# duplicate; a lock serialises concurrent ctl invocations.
+
+proc_start_time() {
+  # Field 22 of /proc/<pid>/stat; comm may contain spaces/parens, so
+  # strip everything up to the last ") " first.
+  local stat rest
+  stat="$(cat "/proc/$1/stat" 2>/dev/null || true)"
+  [ -n "$stat" ] || return 1
+  rest="${stat##*) }"
+  # rest starts at field 3 (state); starttime is field 22 => 20th word.
+  printf '%s' "$rest" | awk '{print $20}'
+}
+
+proc_cmdline() {
+  tr '\0' ' ' <"/proc/$1/cmdline" 2>/dev/null || true
+}
+
+service_marker() {
+  case "$1" in
+    core) printf 'sampati-ce' ;;
+    web) printf 'server.js' ;;
+  esac
+}
+
+# Echoes the verified pid for a service, or nothing. Return 0 only
+# when the recorded process is alive and really is that service.
+verified_pid() {
+  local svc="$1" pf="${PID_DIR}/$1.pid"
+  [ -f "$pf" ] || return 1
+  local pid recorded_start
+  read -r pid recorded_start <"$pf" || true
+  case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$pid" -gt 1 ] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  if [ -d /proc ]; then
+    local cmdline
+    cmdline="$(proc_cmdline "$pid")"
+    case "$cmdline" in
+      *"$(service_marker "$svc")"*) ;;
+      *) return 1 ;;
+    esac
+    if [ -n "${recorded_start:-}" ]; then
+      [ "$(proc_start_time "$pid" || true)" = "$recorded_start" ] || return 1
+    fi
+  fi
+  printf '%s' "$pid"
+}
+
 is_running() {
-  local pid_file="$1"
-  [ -f "$pid_file" ] || return 1
-  local pid
-  pid="$(cat "$pid_file" 2>/dev/null || true)"
-  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+  verified_pid "$1" >/dev/null
+}
+
+write_pid_file() {
+  local svc="$1" pid="$2" start_time=""
+  if [ -d /proc ]; then
+    start_time="$(proc_start_time "$pid" || true)"
+  fi
+  printf '%s %s\n' "$pid" "$start_time" >"${PID_DIR}/${svc}.pid"
+}
+
+acquire_ctl_lock() {
+  local lock_dir="${PID_DIR}/.ctl-lock" waited=0
+  while ! mkdir "$lock_dir" 2>/dev/null; do
+    waited=$((waited + 1))
+    if [ "$waited" -gt 100 ]; then
+      echo "ERROR: another sampati-ctl command is running (lock: $lock_dir). If none is, remove that directory and retry." >&2
+      return 1
+    fi
+    sleep 0.1
+  done
+  trap 'rmdir "${PID_DIR}/.ctl-lock" 2>/dev/null || true' EXIT
 }
 
 wait_core_ready() {
@@ -931,30 +1003,70 @@ start_services() {
   local web_port="${SAMPATI_WEB_PORT:-3000}"
   export SAMPATI_INTERNAL_API_URL="${SAMPATI_INTERNAL_API_URL:-http://127.0.0.1:${api_port}}"
 
-  if ! is_running "${PID_DIR}/core.pid"; then
+  if is_running core; then
+    echo "core: already running (pid $(verified_pid core))"
+  else
+    rm -f "${PID_DIR}/core.pid"
     nohup "${APP_DIR}/bin/sampati-ce" serve </dev/null >>"${LOG_DIR}/core.log" 2>&1 &
-    echo $! >"${PID_DIR}/core.pid"
+    write_pid_file core "$!"
   fi
   wait_core_ready "$api_port"
+  if ! is_running core; then
+    echo "ERROR: core process exited during startup. Check ${LOG_DIR}/core.log" >&2
+    rm -f "${PID_DIR}/core.pid"
+    return 1
+  fi
 
-  if ! is_running "${PID_DIR}/web.pid"; then
+  if is_running web; then
+    echo "web: already running (pid $(verified_pid web))"
+  else
+    rm -f "${PID_DIR}/web.pid"
     PORT="$web_port" HOSTNAME="0.0.0.0" nohup node "${APP_DIR}/web/server.js" </dev/null >>"${LOG_DIR}/web.log" 2>&1 &
-    echo $! >"${PID_DIR}/web.pid"
+    write_pid_file web "$!"
   fi
   wait_web_ready "$web_port"
+  if ! is_running web; then
+    echo "ERROR: web process exited during startup. Check ${LOG_DIR}/web.log" >&2
+    rm -f "${PID_DIR}/web.pid"
+    return 1
+  fi
 
   echo "Sampati CE started (API 127.0.0.1:${api_port}, Dashboard 0.0.0.0:${web_port})"
 }
 
-stop_services() {
-  local svc
-  for svc in web core; do
-    local pf="${PID_DIR}/${svc}.pid"
-    if is_running "$pf"; then
-      kill "$(cat "$pf")" 2>/dev/null || true
+stop_one() {
+  local svc="$1" pf="${PID_DIR}/$1.pid" pid
+  if ! pid="$(verified_pid "$svc")"; then
+    if [ -f "$pf" ]; then
+      echo "${svc}: not running (stale pid file removed; recorded process was not killed)"
       rm -f "$pf"
+    else
+      echo "${svc}: not running"
     fi
+    return 0
+  fi
+  kill "$pid" 2>/dev/null || true
+  local waited=0
+  while kill -0 "$pid" 2>/dev/null; do
+    waited=$((waited + 1))
+    if [ "$waited" -gt 100 ]; then
+      echo "ERROR: ${svc} (pid ${pid}) did not stop within 10s; leaving pid file in place. Check the process before retrying." >&2
+      return 1
+    fi
+    sleep 0.1
   done
+  rm -f "$pf"
+  echo "${svc}: stopped (pid ${pid})"
+}
+
+stop_services() {
+  local rc=0
+  stop_one web || rc=1
+  stop_one core || rc=1
+  if [ "$rc" -ne 0 ]; then
+    echo "Sampati CE did NOT fully stop; see errors above." >&2
+    return 1
+  fi
   echo "Sampati CE stopped"
 }
 
@@ -973,9 +1085,12 @@ foreground_services() {
 }
 
 status_services() {
+  local svc pid
   for svc in core web; do
-    if is_running "${PID_DIR}/${svc}.pid"; then
-      echo "${svc}: running (pid $(cat "${PID_DIR}/${svc}.pid"))"
+    if pid="$(verified_pid "$svc")"; then
+      echo "${svc}: running (pid ${pid})"
+    elif [ -f "${PID_DIR}/${svc}.pid" ]; then
+      echo "${svc}: stopped (stale pid file)"
     else
       echo "${svc}: stopped"
     fi
@@ -987,24 +1102,36 @@ backup_data() {
   local out="${1:-${APP_DIR}/sampati-backup-$(date +%Y%m%d-%H%M%S).tar.gz}"
   local tmp
   tmp="$(mktemp -d)"
-  mkdir -p "${tmp}/backup"
-  if command -v sqlite3 >/dev/null 2>&1 && [ -f "$SAMPATI_DATABASE_PATH" ]; then
-    sqlite3 "$SAMPATI_DATABASE_PATH" ".backup '${tmp}/backup/sampati.db'"
-  elif [ -f "$SAMPATI_DATABASE_PATH" ]; then
-    cp "$SAMPATI_DATABASE_PATH" "${tmp}/backup/sampati.db"
+  # Never copy the .db file by hand: recent committed transactions
+  # can still live in the WAL and would be silently missed. Use the
+  # shipped backup command (consistent snapshot + manifest with
+  # checksums); fall back to sqlite3 .backup plus a checksum
+  # manifest; otherwise fail loudly instead of writing a bad backup.
+  if [ -x "${APP_DIR}/bin/sampati-ce" ] && [ -f "$SAMPATI_DATABASE_PATH" ]; then
+    "${APP_DIR}/bin/sampati-ce" backup --out "${tmp}/backup" \
+      --database "$SAMPATI_DATABASE_PATH" \
+      --storage-dir "${SAMPATI_STORAGE_DIR:-${APP_DIR}/data/evidence_blobs}"
+  elif command -v sqlite3 >/dev/null 2>&1 && [ -f "$SAMPATI_DATABASE_PATH" ]; then
+    mkdir -p "${tmp}/backup/db"
+    sqlite3 "$SAMPATI_DATABASE_PATH" ".backup '${tmp}/backup/db/sampati.db'"
+    [ -d "${SAMPATI_STORAGE_DIR:-}" ] && cp -a "$SAMPATI_STORAGE_DIR" "${tmp}/backup/evidence_blobs"
+    (cd "${tmp}/backup" && find . -type f -exec sha256sum {} + >manifest.sha256)
+  else
+    rm -rf "$tmp"
+    echo "ERROR: cannot take a consistent backup: sampati-ce binary or sqlite3 not found, or database missing at ${SAMPATI_DATABASE_PATH:-<unset>}. Refusing to copy the database file by hand because recent transactions could be silently missed." >&2
+    return 1
   fi
-  [ -d "$SAMPATI_STORAGE_DIR" ] && cp -a "$SAMPATI_STORAGE_DIR" "${tmp}/backup/evidence_blobs"
-  [ -d "$SAMPATI_PLUGINS_DIR" ] && cp -a "$SAMPATI_PLUGINS_DIR" "${tmp}/backup/plugins"
+  [ -d "${SAMPATI_PLUGINS_DIR:-}" ] && cp -a "$SAMPATI_PLUGINS_DIR" "${tmp}/backup/plugins"
   tar -C "${tmp}" -czf "$out" backup
   rm -rf "$tmp"
-  echo "Backup written: $out (remember to back up $ENV_FILE separately in a secret manager)"
+  echo "Backup written: $out (consistent snapshot with manifest; remember to back up $ENV_FILE separately in a secret manager)"
 }
 
 case "${1:-status}" in
-  start) start_services ;;
+  start) acquire_ctl_lock; start_services ;;
   wait) wait_ready ;;
-  stop) stop_services ;;
-  restart) stop_services; start_services ;;
+  stop) acquire_ctl_lock; stop_services ;;
+  restart) acquire_ctl_lock; stop_services && start_services ;;
   foreground) foreground_services ;;
   status) status_services ;;
   logs)
