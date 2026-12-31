@@ -284,10 +284,17 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
-pub(crate) fn verify_bootstrap_token(req_headers: &HeaderMap) -> Result<(), ApiError> {
-    if let Ok(expected) = std::env::var("SAMPATI_BOOTSTRAP_TOKEN") {
-        let expected = expected.trim();
-        if !expected.is_empty() {
+pub(crate) fn verify_bootstrap_token(
+    settings: &crate::config::Settings,
+    req_headers: &HeaderMap,
+) -> Result<(), ApiError> {
+    let expected = settings
+        .bootstrap_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    match expected {
+        Some(expected) => {
             let provided = req_headers
                 .get("x-bootstrap-token")
                 .and_then(|v| v.to_str().ok())
@@ -295,12 +302,23 @@ pub(crate) fn verify_bootstrap_token(req_headers: &HeaderMap) -> Result<(), ApiE
                 .unwrap_or("");
             if !constant_time_eq(expected.as_bytes(), provided.as_bytes()) {
                 return Err(ApiError::unauthorized(
-                    "Valid X-Bootstrap-Token header required for initial instance bootstrap",
+                    "Valid bootstrap token required: enter the SAMPATI_BOOTSTRAP_TOKEN value from the installer .env file",
                 ));
             }
+            Ok(())
         }
+        // Fail closed in production: without a configured token the first
+        // visitor could claim the admin account, so refuse bootstrap and
+        // pre-setup demo mutations until the owner sets one. Already
+        // bootstrapped instances are unaffected (this gate only runs
+        // before setup). Development/test keep the token optional.
+        None if matches!(settings.env.as_str(), "production" | "staging") => {
+            Err(ApiError::unauthorized(
+                "Bootstrap is locked: SAMPATI_BOOTSTRAP_TOKEN is not configured on this instance. Set it in the installer .env file and restart, then enter that value here",
+            ))
+        }
+        None => Ok(()),
     }
-    Ok(())
 }
 
 pub async fn bootstrap(
@@ -308,7 +326,7 @@ pub async fn bootstrap(
     req_headers: HeaderMap,
     Json(req): Json<BootstrapRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
-    verify_bootstrap_token(&req_headers)?;
+    verify_bootstrap_token(&state.settings, &req_headers)?;
     // Hash off the async executor, before taking the database lock.
     let password_hash = hash_password_async(req.admin_password.clone())
         .await
