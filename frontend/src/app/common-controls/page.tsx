@@ -2,7 +2,7 @@
 
 import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Layers, Search, UserRound } from "lucide-react";
+import { AlertTriangle, ArrowRight, Inbox, Layers, Search, UserRound } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MappingReviewChip, coversLabel } from "@/components/CommonControlBadges";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -24,6 +24,24 @@ export default function CommonControlsPage() {
   const [unavailable, setUnavailable] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"" | EvaluationStatus>("");
+  const [reviewPending, setReviewPending] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listReviewQueue("pending")
+      .then((data) => {
+        if (!cancelled) setReviewPending(data.pendingCount);
+      })
+      .catch(() => {
+        // Older backend without the review queue: hide the link rather than
+        // showing a count we do not know.
+        if (!cancelled) setReviewPending(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,6 +94,23 @@ export default function CommonControlsPage() {
             )}
           </div>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">{t("commonControls.subtitle")}</p>
+          {reviewPending !== null && (
+            <Link
+              href="/common-controls/review-queue"
+              className="mt-3 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy-800 shadow-2xs transition hover:border-navy-300"
+            >
+              <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("commonControls.reviewQueueLink")}
+              {reviewPending > 0 && (
+                <span className="tabular-nums rounded-full bg-[#c8102e] px-2 py-0.5 text-[11px] font-bold text-white">
+                  {t("commonControls.reviewQueuePending").replace(
+                    "{count}",
+                    String(reviewPending)
+                  )}
+                </span>
+              )}
+            </Link>
+          )}
         </div>
         {!loading && !unavailable && controls.length > 0 && (
           <dl

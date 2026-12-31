@@ -46,6 +46,14 @@ import {
   type CommonControlDetail,
   type CommonControlSummary,
 } from "./common-controls";
+import {
+  normalizeReviewQueueEntry,
+  normalizeReviewQueueList,
+  type ReviewQueueEntry,
+  type ReviewQueueList,
+  type ReviewQueueStatus,
+  type ReviewResolveAction,
+} from "./review-queue";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
@@ -247,6 +255,32 @@ export const api = {
     normalizeCommonControlDetail(
       await request<unknown>(`/v1/common-controls/${encodeURIComponent(id)}`),
       id
+    ),
+  // Auto-mapping review queue: uncertain plugin-control matches waiting for
+  // a human. Resolving is admin-only on the server; the UI also hides the
+  // actions from non-admins instead of letting them fail.
+  listReviewQueue: async (status?: ReviewQueueStatus): Promise<ReviewQueueList> =>
+    normalizeReviewQueueList(
+      await request<unknown>(
+        `/v1/common-controls/review-queue${status ? `?status=${encodeURIComponent(status)}` : ""}`
+      )
+    ),
+  resolveReviewQueueEntry: async (
+    id: string,
+    action: ReviewResolveAction,
+    commonControlId?: string
+  ): Promise<ReviewQueueEntry | null> =>
+    normalizeReviewQueueEntry(
+      await request<unknown>(
+        `/v1/common-controls/review-queue/${encodeURIComponent(id)}/resolve`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            action,
+            ...(commonControlId ? { common_control_id: commonControlId } : {}),
+          }),
+        }
+      )
     ),
   pluginCatalog: () =>
     request<{
