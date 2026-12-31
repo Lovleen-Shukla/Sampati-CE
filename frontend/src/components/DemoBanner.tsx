@@ -22,7 +22,7 @@ export function DemoBanner() {
     try {
       await action();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Demo action failed");
+      setError(err instanceof Error ? err.message : t("demo.actionFailed"));
       setBusy(false);
     }
   };
@@ -173,7 +173,7 @@ export function ExploreDemoButton({
     try {
       await enterDemo(bootstrapToken);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not start the demo");
+      setError(err instanceof Error ? err.message : t("demo.startFailed"));
       setBusy(false);
     }
   };
