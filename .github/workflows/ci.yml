@@ -30,7 +30,7 @@ jobs:
         with:
           repository: VayuX-Systems/sampati-plugin-sdk
           # Pinned: bump deliberately in a PR that runs full CI; do not float on a branch.
-          ref: 1a44454bc2d79ecca07f61816782fde6704722d7
+          ref: b8a0301f32b474c239b07fed50089fd2d4e8d5ac
           path: sampati-sdk
 
       - name: Setup Node.js 22

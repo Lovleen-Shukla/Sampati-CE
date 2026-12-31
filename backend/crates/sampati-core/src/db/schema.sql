@@ -385,3 +385,46 @@ CREATE TABLE IF NOT EXISTS common_control_findings (
     UNIQUE(org_id, entity_id, common_control_id, resource_id)
 );
 CREATE INDEX IF NOT EXISTS ix_cc_findings_tenant_status ON common_control_findings(org_id, entity_id, status);
+
+-- Plugin auto-mapping review queue: incoming plugin controls whose match
+-- against the common control catalogue is uncertain. Strong text matches
+-- also get a draft `related` mapping (never auto-pass); weak/ambiguous
+-- matches get no mapping at all until a human resolves the queue entry.
+CREATE TABLE IF NOT EXISTS common_control_review_queue (
+    id TEXT PRIMARY KEY,
+    plugin_id TEXT NOT NULL,
+    pack TEXT NOT NULL DEFAULT '',
+    framework TEXT NOT NULL,
+    framework_version TEXT NOT NULL DEFAULT '',
+    control_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    keywords TEXT NOT NULL DEFAULT '[]',
+    evidence_types TEXT NOT NULL DEFAULT '[]',
+    declared_common_control_id TEXT,
+    candidates TEXT NOT NULL DEFAULT '[]',
+    best_score REAL NOT NULL DEFAULT 0,
+    reason TEXT NOT NULL DEFAULT 'weak_match',
+    status TEXT NOT NULL DEFAULT 'pending',
+    resolved_common_control_id TEXT,
+    resolved_by TEXT,
+    resolved_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(plugin_id, framework, framework_version, control_id)
+);
+CREATE INDEX IF NOT EXISTS ix_cc_review_queue_status ON common_control_review_queue(status);
+
+-- Provenance/reuse ledger: which plugin brought (or later reused) each
+-- catalogue control, so a plugin's contributions can be audited and a
+-- second plugin needing the same control reuses it instead of duplicating.
+CREATE TABLE IF NOT EXISTS common_control_plugin_sources (
+    common_control_id TEXT NOT NULL REFERENCES common_controls(id) ON DELETE CASCADE,
+    plugin_id TEXT NOT NULL,
+    source_control_id TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    PRIMARY KEY(common_control_id, plugin_id, source_control_id)
+);
+CREATE INDEX IF NOT EXISTS ix_cc_plugin_sources_plugin ON common_control_plugin_sources(plugin_id);

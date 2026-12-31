@@ -79,8 +79,8 @@ impl AppState {
         {
             let conn = db.lock();
             sync_installed_plugins_table(&settings.plugins_dir, &conn, &registry)?;
-            reconcile_compliance_plugins(&conn, &registry)?;
             crate::core::common_controls::sync_bundle(&conn)?;
+            reconcile_compliance_plugins(&conn, &registry)?;
         }
 
         let exec = executor.unwrap_or_else(|| Arc::new(SubprocessPluginExecutor::default()));
@@ -264,6 +264,14 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         .route(
             "/v1/common-controls/posture",
             get(routes::common_controls::common_control_posture),
+        )
+        .route(
+            "/v1/common-controls/review-queue",
+            get(routes::common_controls::list_review_queue_handler),
+        )
+        .route(
+            "/v1/common-controls/review-queue/{id}/resolve",
+            post(routes::common_controls::resolve_review_queue_handler),
         )
         .route(
             "/v1/common-controls/{id}",

@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::contracts::{
     CheckContext, CheckResult, CollectContext, ControlDefinition, ControlsFile, EvidenceBatch,
-    HealthCheckResult, PROTOCOL_VERSION, PluginManifest, PluginType, ProtocolMethod,
+    HealthCheckResult, MappingType, PROTOCOL_VERSION, PluginManifest, PluginType, ProtocolMethod,
     ProtocolRequest, ProtocolResponse, RuleEngine, RuntimeKind, redact_string, validate_control,
     validate_manifest,
 };
@@ -39,6 +39,15 @@ pub struct LoadedPlatformPlugin {
     pub command: Vec<String>,
 }
 
+/// One exact declaration from a pack's `mapping_file`: this pack control
+/// is that common control, with the author's asserted mapping type.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeclaredMapping {
+    pub control_id: String,
+    pub common_control_id: String,
+    pub mapping_type: MappingType,
+}
+
 #[derive(Debug, Clone)]
 pub struct LoadedCompliancePlugin {
     pub manifest: PluginManifest,
@@ -46,6 +55,9 @@ pub struct LoadedCompliancePlugin {
     pub command: Option<Vec<String>>,
     pub controls: Vec<ControlDefinition>,
     pub law_chunks: Vec<LawChunkSpec>,
+    /// Exact declarations from the manifest `mapping_file`, if any.
+    /// Auto-mapping applies these before any text matching.
+    pub declared_mappings: Vec<DeclaredMapping>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -58,6 +70,9 @@ pub struct PluginRegistry {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncSummary {
     pub synced_controls: usize,
+    /// What plugin auto-mapping did during this reconcile (exact-ID maps,
+    /// draft strong matches, review-queue entries, catalogue additions).
+    pub auto_mapping: crate::core::auto_mapping::AutoMappingSummary,
     pub pruned_controls: usize,
     pub pruned_chunks: usize,
     pub platform_plugins: usize,
@@ -538,6 +553,73 @@ fn load_law_chunks_for_plugin(
     chunks
 }
 
+/// Read a compliance pack's declared `mapping_file` (exact control ->
+/// common-control declarations). A missing or malformed file is a load
+/// error for that plugin, never silently ignored: the author asserted
+/// these mappings and auto-mapping must not guess instead.
+fn load_declared_mappings(
+    plugin_dir: &Path,
+    manifest: &PluginManifest,
+) -> Result<Vec<DeclaredMapping>, String> {
+    let Some(mapping_file) = &manifest.mapping_file else {
+        return Ok(vec![]);
+    };
+    let path = plugin_dir.join(mapping_file);
+    // validate_manifest already rejects absolute/`..` paths; re-check the
+    // resolved path stays inside the plugin directory.
+    let canonical_dir = plugin_dir
+        .canonicalize()
+        .map_err(|e| format!("Failed resolving plugin dir: {e}"))?;
+    let canonical_path = path
+        .canonicalize()
+        .map_err(|e| format!("mapping_file '{mapping_file}' cannot be read: {e}"))?;
+    if !canonical_path.starts_with(&canonical_dir) {
+        return Err(format!(
+            "mapping_file '{mapping_file}' resolves outside the plugin directory"
+        ));
+    }
+    let val = parse_yaml_file_to_json(&canonical_path)?;
+    let entries = val
+        .get("mappings")
+        .and_then(|m| m.as_array())
+        .ok_or_else(|| format!("mapping_file '{mapping_file}' must contain a 'mappings' list"))?;
+    let mut out = Vec::new();
+    for entry in entries {
+        let control_id = entry
+            .get("control_id")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| format!("mapping_file '{mapping_file}' entry is missing control_id"))?;
+        let common_control_id = entry
+            .get("common_control_id")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| {
+                format!("mapping_file '{mapping_file}' entry for '{control_id}' is missing common_control_id")
+            })?;
+        if !crate::contracts::is_common_control_id(common_control_id) {
+            return Err(format!(
+                "mapping_file '{mapping_file}' entry for '{control_id}' declares common_control_id '{common_control_id}', which is not a catalogue ID like 'IAM-07'"
+            ));
+        }
+        let mapping_type = match entry.get("mapping_type").and_then(|v| v.as_str()) {
+            Some("equivalent") => MappingType::Equivalent,
+            Some("subset") => MappingType::Subset,
+            Some("superset") => MappingType::Superset,
+            Some("related") => MappingType::Related,
+            other => {
+                return Err(format!(
+                    "mapping_file '{mapping_file}' entry for '{control_id}' has invalid mapping_type {other:?}; use equivalent, subset, superset or related"
+                ));
+            }
+        };
+        out.push(DeclaredMapping {
+            control_id: control_id.to_string(),
+            common_control_id: common_control_id.to_string(),
+            mapping_type,
+        });
+    }
+    Ok(out)
+}
+
 pub fn discover_plugins(plugins_dir: &Path) -> PluginRegistry {
     let mut registry = PluginRegistry::default();
     if !plugins_dir.is_dir() {
@@ -610,6 +692,7 @@ pub fn discover_plugins(plugins_dir: &Path) -> PluginRegistry {
                     if registry.compliance_plugins.contains_key(&id) {
                         return Err(format!("Duplicate compliance plugin id '{id}'"));
                     }
+                    let declared_mappings = load_declared_mappings(&dir, &manifest)?;
                     registry.compliance_plugins.insert(
                         id,
                         LoadedCompliancePlugin {
@@ -618,6 +701,7 @@ pub fn discover_plugins(plugins_dir: &Path) -> PluginRegistry {
                             command: cmd,
                             controls,
                             law_chunks,
+                            declared_mappings,
                         },
                     );
                 }
@@ -838,8 +922,16 @@ fn reconcile_compliance_plugins_inner(
         }
     }
 
+    // Auto-map every enabled plugin's controls to the common control
+    // catalogue. Uncertain matches wait in the review queue and never
+    // auto-pass; unique controls join the catalogue with their source
+    // plugin recorded. Runs inside the reconcile transaction.
+    let auto_mapping =
+        crate::core::auto_mapping::run_for_registry(conn, registry, &disabled_plugins)?;
+
     Ok(SyncSummary {
         synced_controls,
+        auto_mapping,
         pruned_controls,
         pruned_chunks,
         platform_plugins: registry.platform_plugins.len(),
