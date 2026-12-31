@@ -22,8 +22,7 @@ history keep working exactly as before.
 ## What ships
 
 - `backend/crates/sampati-core/common-controls/definitions.yaml` — 211 common
-  control definitions (210 with at least one mapped CE requirement, plus
-  DAT-02 encryption in transit, which has no CE row mapped yet). Each has
+  control definitions, every one with at least one mapped CE requirement. Each has
   a stable id (`IAM-07`, `PRI-02`, …), category, evidence types, a test,
   manual-evidence guidance, owner hint and review interval.
 - `backend/crates/sampati-core/common-controls/mappings/<pack>.yaml` — row-level
@@ -78,7 +77,7 @@ against a single requirement keep working.
 ## Honest counts
 
 Reports must distinguish **unique controls** from **framework
-mappings**: 210 common controls carrying 985 mappings is not "985
+mappings**: 211 common controls carrying 985 mappings is not "985
 controls". The API returns both, plus coverage (mapped vs total
 requirements) overall and per framework, and the tests verify they
 reconcile.
