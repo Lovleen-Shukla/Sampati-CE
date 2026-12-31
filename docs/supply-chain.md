@@ -84,7 +84,10 @@ and compose health checks; the core `/healthz` covers the API.
 The last successfully fetched marketplace index is cached next to the
 database (`SAMPATI_MARKETPLACE_CACHE_PATH` overrides the location). When
 the index cannot be fetched, the plugins page serves the cached listings
-with a stale notice instead of an empty marketplace. Cached listings pass
-the same commit-SHA and SHA-256 pinning filter as a live fetch, revocation
-state is not rewritten from a stale index, and installing a plugin still
-requires network access to download and verify the archive.
+with a stale notice instead of an empty marketplace. The cache keeps the
+exact registry and detached-signature bytes and re-authenticates them on
+every read, cached listings pass the same commit-SHA, SHA-256 and
+source-binding filter as a live fetch, revocation state is not rewritten
+from a stale index, and installing a plugin still requires network access
+to download and verify the archive. See
+[Marketplace trust model](marketplace-trust.md) for the full chain.

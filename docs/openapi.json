@@ -4519,7 +4519,7 @@
             "description": "Marketplace index"
           }
         },
-        "summary": "Fetch Sampati Plugin Marketplace index (verified & commit-pinned unverified listings)"
+        "summary": "Fetch Sampati Plugin Marketplace index (signature-authenticated registry, verified & commit-pinned unverified listings)"
       }
     },
     "/v1/marketplace/install": {
@@ -4529,7 +4529,7 @@
             "description": "Installed Marketplace plugin"
           }
         },
-        "summary": "Verify SHA-256 + pinned commit SHA and atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes; overwriting pack files edited on disk requires confirm_overwrite_local_edits"
+        "summary": "Verify registry signature, archive source binding and approved version/commit/SHA-256 pin, then atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes; overwriting pack files edited on disk requires confirm_overwrite_local_edits"
       }
     },
     "/v1/organization": {

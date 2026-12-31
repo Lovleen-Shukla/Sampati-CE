@@ -2203,7 +2203,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Fetch Sampati Plugin Marketplace index (verified & commit-pinned unverified listings) */
+        /** Fetch Sampati Plugin Marketplace index (signature-authenticated registry, verified & commit-pinned unverified listings) */
         get: {
             parameters: {
                 query?: never;
@@ -2239,7 +2239,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify SHA-256 + pinned commit SHA and atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes */
+        /** Verify registry signature, archive source binding and approved version/commit/SHA-256 pin, then atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes */
         post: {
             parameters: {
                 query?: never;

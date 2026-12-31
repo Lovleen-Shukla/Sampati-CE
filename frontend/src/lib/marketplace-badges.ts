@@ -120,27 +120,33 @@ export function isReleaseReviewed(
 
 export function requiresInstallWarning(
   listing: MarketplaceListing,
-  version: MarketplaceVersionEntry | null
+  version: MarketplaceVersionEntry | null,
+  registrySignatureStatus?: string | null
 ): InstallWarningInfo {
   if (!version || version.verification.status === "revoked") {
     return {
       required: false,
       isReviewed: false,
-      isUnsigned: true,
+      isUnsigned: registrySignatureStatus !== "verified",
       reason: "Release is unavailable or revoked.",
     };
   }
   const reviewed = isReleaseReviewed(listing, version);
+  // The registry itself is the root of trust for every listing in it: when
+  // its detached Ed25519 signature could not be verified against a trusted
+  // key, even a maintainer-reviewed release needs explicit acknowledgement
+  // before install. A verified registry plus a reviewed release installs
+  // without the warning.
+  const unsignedRegistry = registrySignatureStatus !== "verified";
   return {
-    // A verified release installs without the unreviewed warning. Registry
-    // v1 has no signature metadata yet; that limit is stated in the
-    // "what verified means" note where users install, not as a warning.
-    required: !reviewed,
+    required: !reviewed || unsignedRegistry,
     isReviewed: reviewed,
-    isUnsigned: true,
-    reason: reviewed
-      ? "Maintainer-reviewed release (unsigned: no cryptographic signature metadata in registry v1 yet)."
-      : "Unreviewed and unsigned community submission awaiting complete maintainer review.",
+    isUnsigned: unsignedRegistry,
+    reason: !reviewed
+      ? "Unreviewed community submission awaiting complete maintainer review."
+      : unsignedRegistry
+        ? "Maintainer-reviewed release, but the marketplace registry signature could not be verified."
+        : "Maintainer-reviewed release from a signature-verified registry.",
   };
 }
 

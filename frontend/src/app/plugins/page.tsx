@@ -236,7 +236,7 @@ function PluginsPageInner() {
     if (mktInstallInFlightRef.current) return;
     const picked = pickMarketplaceVersion(listing, version);
     if (!picked) return;
-    const warning = requiresInstallWarning(listing, picked);
+    const warning = requiresInstallWarning(listing, picked, marketplace?.signature_status);
     if (warning.required && !acknowledged) {
       setPendingOverwritePluginId(
         confirmOverwriteLocalEdits ? listing.plugin_id : null
@@ -259,7 +259,14 @@ function PluginsPageInner() {
         picked.version,
         allowUnverified,
         acknowledgeChanges,
-        confirmOverwriteLocalEdits
+        confirmOverwriteLocalEdits,
+        {
+          // Pin the exact release the user approved; the backend refuses
+          // if the registry changed after this page loaded.
+          expected_artifact_sha256: picked.artifact_sha256,
+          expected_commit_sha: picked.commit_sha,
+          allow_unsigned_registry: acknowledged && warning.isUnsigned,
+        }
       );
       setUnverifiedTarget(null);
       setUnverifiedAccepted(false);

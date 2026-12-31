@@ -199,8 +199,37 @@ export function MarketplaceSection({
 
         <div className="mt-3 rounded-xl border border-line bg-surface-muted px-3.5 py-2.5 text-[11px] leading-relaxed text-muted">
           <strong className="text-primary">Community &amp; Independent Plugins (AS-IS):</strong>{" "}
-          Every listing pins an exact release version, 40-char Git commit SHA, and SHA-256 artifact checksum. Third-party plugins run under their authors&apos; licenses with zero warranty or liability by VayuX Systems LLP.
+          Every listing pins an exact release version, 40-char Git commit SHA, and SHA-256 artifact checksum. Archives must be served from the claimed source repository, and an install only proceeds with the exact version, commit and checksum you approved. Third-party plugins run under their authors&apos; licenses with zero warranty or liability by VayuX Systems LLP.
         </div>
+
+        {marketplace && marketplace.enabled && !mktLoading && (
+          marketplace.signature_status === "verified" ? (
+            <div
+              role="status"
+              className="mt-3 flex items-start gap-2 rounded-xl border border-success-line bg-success-soft px-3.5 py-2.5 text-[11px] leading-relaxed text-success-strong"
+            >
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                <strong>{t("plugins.registryVerifiedTitle")}</strong>{" "}
+                {t("plugins.registryVerifiedBody").replace(
+                  "{keyId}",
+                  marketplace.signing_key_id ? ` (key ${marketplace.signing_key_id})` : ""
+                )}
+              </span>
+            </div>
+          ) : (
+            <div
+              role="status"
+              className="mt-3 flex items-start gap-2 rounded-xl border border-warning-line bg-warning-soft px-3.5 py-2.5 text-[11px] leading-relaxed text-warning-strong"
+            >
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                <strong>{t("plugins.registryUnsignedTitle")}</strong>{" "}
+                {marketplace.signature_detail ?? t("plugins.registryUnsignedBody")}
+              </span>
+            </div>
+          )
+        )}
 
         {marketplace?.cached && (
           <div

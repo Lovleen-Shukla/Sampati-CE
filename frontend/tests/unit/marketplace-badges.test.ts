@@ -87,10 +87,19 @@ describe("marketplace quality badges", () => {
   it("requires install warning only for unreviewed releases, not verified or revoked", () => {
     const reviewed = makeVersion();
     const reviewedListing = makeListing(reviewed);
-    const reviewedWarn = requiresInstallWarning(reviewedListing, reviewed);
+    // Reviewed release + signature-verified registry: no warning.
+    const reviewedWarn = requiresInstallWarning(reviewedListing, reviewed, "verified");
     assert.equal(reviewedWarn.required, false);
     assert.equal(reviewedWarn.isReviewed, true);
-    assert.equal(reviewedWarn.isUnsigned, true);
+    assert.equal(reviewedWarn.isUnsigned, false);
+
+    // Reviewed release but the registry signature could not be verified:
+    // explicit acknowledgement is required before install.
+    const unsignedRegistryWarn = requiresInstallWarning(reviewedListing, reviewed, "unsigned");
+    assert.equal(unsignedRegistryWarn.required, true);
+    assert.equal(unsignedRegistryWarn.isReviewed, true);
+    assert.equal(unsignedRegistryWarn.isUnsigned, true);
+    assert.equal(requiresInstallWarning(reviewedListing, reviewed).required, true);
 
     const pending = makeVersion({
       verification: { status: "pending", reviewed_by: null, reviewed_at: null },

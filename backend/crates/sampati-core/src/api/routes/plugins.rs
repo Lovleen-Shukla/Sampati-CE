@@ -16,9 +16,16 @@ use crate::contracts::{PluginManifest, redact_secrets_value};
 use crate::core::audit::append_audit_event;
 use crate::core::crypto::{decrypt_instance_secrets, store_encrypted_secret};
 use crate::core::marketplace::{
-    fetch_marketplace_index, install_from_marketplace, marketplace_cache_path,
-    sync_revoked_versions,
+    MarketplaceInstallApproval, MarketplaceTrustConfig, fetch_marketplace_index,
+    install_from_marketplace, marketplace_cache_path, sync_revoked_versions,
 };
+
+fn marketplace_trust_config(settings: &crate::config::Settings) -> MarketplaceTrustConfig {
+    MarketplaceTrustConfig {
+        public_keys: settings.marketplace_registry_public_keys.clone(),
+        require_signature: settings.marketplace_require_signature,
+    }
+}
 use crate::core::pipeline::{
     collect_for_instance, load_plugin_instance_row, test_connector_credentials,
     test_instance_connection,
@@ -186,6 +193,17 @@ pub struct InstallMarketplacePluginRequest {
     pub acknowledge_changes: bool,
     #[serde(default)]
     pub confirm_overwrite_local_edits: bool,
+    /// Archive SHA-256 the user saw and approved; install refuses if the
+    /// registry entry changed in between.
+    #[serde(default)]
+    pub expected_artifact_sha256: Option<String>,
+    /// Commit SHA the user saw and approved, pinned the same way.
+    #[serde(default)]
+    pub expected_commit_sha: Option<String>,
+    /// Explicit acknowledgement for installing from a remote registry whose
+    /// signature could not be verified.
+    #[serde(default)]
+    pub allow_unsigned_registry: bool,
 }
 
 pub async fn marketplace_index(
@@ -200,6 +218,7 @@ pub async fn marketplace_index(
         &state.settings.marketplace_index_url,
         &state.settings.env,
         Some(&cache_path),
+        &marketplace_trust_config(&state.settings),
     )
     .await;
     // Persist revocations from every successful live registry fetch so
@@ -227,6 +246,11 @@ pub async fn marketplace_install(
         return Err(ApiError::bad_request("plugin_id is required"));
     }
 
+    let approval = MarketplaceInstallApproval {
+        expected_artifact_sha256: req.expected_artifact_sha256.clone(),
+        expected_commit_sha: req.expected_commit_sha.clone(),
+        allow_unsigned_registry: req.allow_unsigned_registry,
+    };
     let (new_reg, record) = install_from_marketplace(
         &state.settings.plugins_dir,
         &state.db,
@@ -238,6 +262,8 @@ pub async fn marketplace_install(
         req.allow_unverified,
         req.acknowledge_changes,
         req.confirm_overwrite_local_edits,
+        &approval,
+        &marketplace_trust_config(&state.settings),
         &user.email,
         &user.org_id,
         &user.entity_id,

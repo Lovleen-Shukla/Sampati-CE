@@ -14,6 +14,7 @@ use sampati_core::core::backup::{
     create_backup_dir, export_instance, restore_backup_dir, verify_backup_dir,
 };
 use sampati_core::core::crypto::{KeyRing, rotate_all_secrets};
+use sampati_core::core::marketplace::{generate_registry_keypair, sign_registry_bytes};
 use sampati_core::core::plugin_loader::{discover_plugins, reconcile_compliance_plugins};
 use sampati_core::core::webhooks::spawn_worker as spawn_webhook_worker;
 use sampati_core::db::{Database, now_iso};
@@ -138,6 +139,30 @@ enum Commands {
         email: String,
         #[arg(long)]
         database: Option<PathBuf>,
+    },
+    /// Generate an Ed25519 keypair for signing the marketplace registry.
+    /// The private key is written to a new owner-only file and never
+    /// printed; keep it offline. Printout is the public key to pin in
+    /// `SAMPATI_MARKETPLACE_REGISTRY_PUBLIC_KEYS` (and later embed in the
+    /// product) plus its key id.
+    MarketplaceKeygen {
+        /// New file to write the base64 private key to (must not exist)
+        #[arg(long)]
+        out_private_key: PathBuf,
+    },
+    /// Sign a marketplace registry file, writing the detached Ed25519
+    /// signature envelope next to it as `<registry>.sig` for publication
+    /// alongside the registry.
+    MarketplaceSignRegistry {
+        /// Registry JSON file to sign (exact bytes are signed)
+        #[arg(long)]
+        registry: PathBuf,
+        /// File containing the base64 private key from marketplace-keygen
+        #[arg(long)]
+        private_key_file: PathBuf,
+        /// Signature output path (default: `<registry>.sig`)
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// Export deterministic OpenAPI 3.1 JSON specification
     ExportOpenapi {
@@ -439,6 +464,89 @@ async fn main() -> ExitCode {
                     ExitCode::FAILURE
                 }
             }
+        }
+
+        Commands::MarketplaceKeygen { out_private_key } => {
+            if out_private_key.exists() {
+                eprintln!(
+                    "Refusing to overwrite existing file '{}'. Move it aside first if you                      really mean to replace a registry signing key.",
+                    out_private_key.display()
+                );
+                return ExitCode::FAILURE;
+            }
+            let (private_key, public_key, key_id) = generate_registry_keypair();
+            let write_result = (|| -> std::io::Result<()> {
+                use std::io::Write as _;
+                let mut options = std::fs::OpenOptions::new();
+                options.write(true).create_new(true);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::OpenOptionsExt as _;
+                    options.mode(0o600);
+                }
+                let mut file = options.open(&out_private_key)?;
+                writeln!(file, "{private_key}")
+            })();
+            if let Err(e) = write_result {
+                eprintln!(
+                    "Failed writing private key file '{}': {e}",
+                    out_private_key.display()
+                );
+                return ExitCode::FAILURE;
+            }
+            println!("Marketplace registry signing keypair generated.");
+            println!(
+                "Private key written to {} (keep it offline, never commit it).",
+                out_private_key.display()
+            );
+            println!("Public key (pin via SAMPATI_MARKETPLACE_REGISTRY_PUBLIC_KEYS): {public_key}");
+            println!("Key id: {key_id}");
+            ExitCode::SUCCESS
+        }
+
+        Commands::MarketplaceSignRegistry {
+            registry,
+            private_key_file,
+            out,
+        } => {
+            let raw_registry = match std::fs::read(&registry) {
+                Ok(bytes) => bytes,
+                Err(e) => {
+                    eprintln!("Failed reading registry '{}': {e}", registry.display());
+                    return ExitCode::FAILURE;
+                }
+            };
+            let private_key = match std::fs::read_to_string(&private_key_file) {
+                Ok(raw) => raw.trim().to_string(),
+                Err(e) => {
+                    eprintln!(
+                        "Failed reading private key file '{}': {e}",
+                        private_key_file.display()
+                    );
+                    return ExitCode::FAILURE;
+                }
+            };
+            let (envelope, public_key, key_id) =
+                match sign_registry_bytes(&raw_registry, &private_key) {
+                    Ok(signed) => signed,
+                    Err(e) => {
+                        eprintln!("Signing failed: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                };
+            let out_path = out.unwrap_or_else(|| {
+                let mut name = registry.as_os_str().to_os_string();
+                name.push(".sig");
+                PathBuf::from(name)
+            });
+            if let Err(e) = std::fs::write(&out_path, format!("{envelope}\n")) {
+                eprintln!("Failed writing signature '{}': {e}", out_path.display());
+                return ExitCode::FAILURE;
+            }
+            println!("Signed {} -> {}", registry.display(), out_path.display());
+            println!("Public key: {public_key}");
+            println!("Key id: {key_id}");
+            ExitCode::SUCCESS
         }
 
         Commands::ExportOpenapi { out } => {
