@@ -1090,3 +1090,10 @@ mappings:
   delta:
     description: GDPR/ePrivacy regime mapping to avoid gaps/duplication
     evaluation: direct_row
+
+# Rows classified outside the control count: not standalone control obligations.
+non_control_rows:
+- control_id: GDPR-108
+  title: Suspension of proceedings awareness
+  classification: not_an_operator_duty
+  reason: Court suspension/consolidation of parallel proceedings is procedural awareness, not an organisational control.
