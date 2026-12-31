@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Database, Eye, EyeOff, KeyRound, Lock } from "lucide-react";
 import { ExploreDemoButton } from "@/components/DemoBanner";
+import { EnterpriseUpgradeLink } from "@/components/EnterpriseUpgrade";
 import { BrandMark } from "@/components/BrandMark";
 import { ThemeSelect } from "@/components/ThemeSelect";
 import { t } from "@/i18n";
@@ -348,7 +349,14 @@ export default function LoginPage() {
         </form>
       </div>
 
-      <p className="mt-6 text-center text-xs text-navy-200/80">
+      <p className="mt-6 text-center text-xs leading-relaxed text-navy-200/80">
+        {t("enterprise.loginNote")}{" "}
+        <EnterpriseUpgradeLink
+          surface="login"
+          className="inline-flex items-center gap-1 font-bold text-saffron-300 hover:underline"
+        />
+      </p>
+      <p className="mt-2 text-center text-xs text-navy-200/80">
         {t("auth.footer")}
       </p>
     </main>

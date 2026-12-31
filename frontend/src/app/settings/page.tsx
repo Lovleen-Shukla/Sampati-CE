@@ -8,6 +8,7 @@ import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
+import { EnterpriseUpgradeCard } from "@/components/EnterpriseUpgrade";
 import { IntegrationSettings } from "@/components/IntegrationSettings";
 import type { AIStatus, AuditEvent, User } from "@/lib/openapi.types";
 
@@ -150,6 +151,7 @@ export default function SettingsPage() {
               <h2 className="text-base font-bold tracking-tight text-primary">{t("settings.usersHeading")}</h2>
             </div>
             <p className="mt-2 text-sm text-muted">{t("settings.singleAdminNote")}</p>
+            <EnterpriseUpgradeCard />
           </div>
 
           <form
