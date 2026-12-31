@@ -384,11 +384,13 @@ export const api = {
   listManualEvidence: () => request<ManualEvidence[]>("/v1/evidence/manual"),
   createManualEvidence: (body: {
     control_id: string;
+    framework?: string;
     title: string;
     document_ref: string;
     file_type: string;
     summary: string;
-    expires_at?: string;
+    attestation: string;
+    expires_at: string;
   }) => request<ManualEvidence>("/v1/evidence/manual", { method: "POST", body: JSON.stringify(body) }),
   uploadManualEvidence: (formData: FormData) =>
     request<ManualEvidence>("/v1/evidence/manual/upload", { method: "POST", body: formData }),

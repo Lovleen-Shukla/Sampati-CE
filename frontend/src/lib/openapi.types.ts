@@ -177,6 +177,16 @@ export interface Overview {
   plugin_counts: Record<string, number>;
   frameworks: FrameworkSummary[];
   recent_audit_events: AuditEvent[];
+  next_actions?: NextAction[];
+}
+
+export interface NextAction {
+  kind: string;
+  title: string;
+  detail: string;
+  control_id: string;
+  expires_at: string | null;
+  days_until_expiry: number | null;
 }
 
 export interface ConfigField {
@@ -320,6 +330,7 @@ export interface ManualEvidence {
   document_ref: string;
   file_type: string;
   summary: string;
+  attestation?: string;
   content_hash: string;
   submitted_by: string;
   expires_at: string | null;

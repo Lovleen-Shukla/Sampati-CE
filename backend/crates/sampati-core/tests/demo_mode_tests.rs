@@ -388,7 +388,9 @@ async fn reset_restores_the_seed_and_remove_deletes_the_workspace() {
             "title": "Added while exploring",
             "document_ref": "demo://extra",
             "file_type": "pdf",
-            "summary": ""
+            "summary": "",
+            "attestation": "I attest this demo document is current for the demo.",
+            "expires_at": (chrono::Utc::now() + chrono::Duration::days(90)).to_rfc3339()
         })),
     )
     .await;
@@ -603,9 +605,15 @@ async fn demo_mode_can_be_switched_off_and_needs_a_pack() {
 async fn upload(app: &Router, token: &str, control_id: &str, size: usize) -> (StatusCode, Value) {
     let boundary = "demo-test-boundary";
     let mut body = Vec::new();
+    let expiry = (chrono::Utc::now() + chrono::Duration::days(180)).to_rfc3339();
     for (name, value) in [
         ("control_id", control_id),
         ("title", "Uploaded in the demo"),
+        (
+            "attestation",
+            "I attest this demo document is current for the demo.",
+        ),
+        ("expires_at", expiry.as_str()),
     ] {
         body.extend_from_slice(
             format!(

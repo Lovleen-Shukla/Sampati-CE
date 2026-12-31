@@ -46,6 +46,99 @@ pub struct OverviewOut {
     /// per-framework posture above.
     pub common_control_posture: CommonControlOverview,
     pub recent_audit_events: Vec<AuditEventRow>,
+    /// Things the admin should do next, soonest first: manual evidence
+    /// expiring within 30 days (warned before it lapses) or already
+    /// expired (control back to unknown until renewed).
+    pub next_actions: Vec<NextAction>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct NextAction {
+    pub kind: String,
+    pub title: String,
+    pub detail: String,
+    pub control_id: String,
+    pub expires_at: Option<String>,
+    pub days_until_expiry: Option<i64>,
+}
+
+/// Manual-evidence expiry reminders for the next-actions view. Only the
+/// newest upload per control counts: a renewed document silences the
+/// reminder for the one it replaced.
+fn manual_expiry_next_actions(
+    conn: &rusqlite::Connection,
+    org_id: &str,
+    entity_id: &str,
+) -> Result<Vec<NextAction>, ApiError> {
+    let now = Utc::now();
+    let mut stmt = conn
+        .prepare(
+            "SELECT control_id, title, expires_at, attestation FROM manual_evidence_uploads
+             WHERE org_id = ?1 AND entity_id = ?2 ORDER BY created_at DESC",
+        )
+        .map_err(|e| ApiError::internal(format!("Failed querying manual evidence expiry: {e}")))?;
+    let rows: Vec<(String, String, Option<String>, String)> = stmt
+        .query_map(params![org_id, entity_id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .map_err(|e| ApiError::internal(format!("Failed reading manual evidence expiry: {e}")))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| ApiError::internal(format!("Failed decoding manual evidence expiry: {e}")))?;
+    drop(stmt);
+    let mut seen = std::collections::HashSet::new();
+    let mut actions = Vec::new();
+    for (control_id, title, expires_at, attestation) in rows {
+        if !seen.insert(control_id.clone()) {
+            continue;
+        }
+        let expires = expires_at
+            .as_deref()
+            .and_then(|v| chrono::DateTime::parse_from_rfc3339(v).ok())
+            .map(|d| d.with_timezone(&Utc));
+        match expires {
+            None => actions.push(NextAction {
+                kind: "manual_evidence_missing_expiry".to_string(),
+                title: format!("Re-submit manual evidence for {control_id}"),
+                detail: format!(
+                    "'{title}' has no expiry date{} and cannot pass the control. Upload it again with an attestation and expiry date.",
+                    if attestation.trim().is_empty() {
+                        " or attestation"
+                    } else {
+                        ""
+                    }
+                ),
+                control_id,
+                expires_at: None,
+                days_until_expiry: None,
+            }),
+            Some(exp) if exp <= now => actions.push(NextAction {
+                kind: "manual_evidence_expired".to_string(),
+                title: format!("Renew expired manual evidence for {control_id}"),
+                detail: format!(
+                    "'{title}' expired on {}. The control is unknown until fresh evidence is attested.",
+                    exp.format("%Y-%m-%d")
+                ),
+                control_id,
+                expires_at: Some(exp.to_rfc3339()),
+                days_until_expiry: Some((exp - now).num_days()),
+            }),
+            Some(exp) if exp <= now + Duration::days(30) => actions.push(NextAction {
+                kind: "manual_evidence_expiring".to_string(),
+                title: format!("Manual evidence for {control_id} expires soon"),
+                detail: format!(
+                    "'{title}' expires on {} ({} day(s) left). Renew it before then or the control returns to unknown.",
+                    exp.format("%Y-%m-%d"),
+                    (exp - now).num_days()
+                ),
+                control_id,
+                expires_at: Some(exp.to_rfc3339()),
+                days_until_expiry: Some((exp - now).num_days()),
+            }),
+            _ => {}
+        }
+    }
+    actions.sort_by_key(|a| a.days_until_expiry.unwrap_or(i64::MIN));
+    Ok(actions)
 }
 
 #[derive(Debug, Deserialize)]
@@ -208,6 +301,7 @@ pub async fn overview(
 
     let common_control_posture =
         overview_summary(&conn, &user.scope(), assigned.as_deref()).map_err(ApiError::internal)?;
+    let next_actions = manual_expiry_next_actions(&conn, &user.org_id, &user.entity_id)?;
 
     Ok(Json(OverviewOut {
         organization_name: org_name,
@@ -222,6 +316,7 @@ pub async fn overview(
         frameworks,
         common_control_posture,
         recent_audit_events,
+        next_actions,
     }))
 }
 

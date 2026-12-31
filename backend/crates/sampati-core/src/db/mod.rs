@@ -143,6 +143,34 @@ impl Database {
             conn.execute_batch("PRAGMA user_version = 7;")
                 .map_err(|e| format!("Failed updating SQLite user_version to 7: {e}"))?;
         }
+        if current < 7 {
+            // manual_evidence_uploads.attestation: the uploader's statement
+            // that the document is what it claims to be. Legacy rows keep
+            // '' and therefore no longer pass a control on upload alone.
+            Self::migrate_manual_evidence_attestation(conn)?;
+            conn.execute_batch("PRAGMA user_version = 7;")
+                .map_err(|e| format!("Failed updating SQLite user_version to 7: {e}"))?;
+        }
+        Ok(())
+    }
+
+    fn migrate_manual_evidence_attestation(conn: &Connection) -> Result<(), String> {
+        let mut stmt = conn
+            .prepare("PRAGMA table_info(manual_evidence_uploads)")
+            .map_err(|e| format!("Failed inspecting manual_evidence_uploads columns: {e}"))?;
+        let existing: std::collections::HashSet<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Failed listing manual_evidence_uploads columns: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(stmt);
+        if !existing.contains("attestation") {
+            conn.execute(
+                "ALTER TABLE manual_evidence_uploads ADD COLUMN attestation TEXT NOT NULL DEFAULT ''",
+                [],
+            )
+            .map_err(|e| format!("Failed adding attestation to manual_evidence_uploads: {e}"))?;
+        }
         Ok(())
     }
 
@@ -335,6 +363,10 @@ pub struct ManualEvidenceRow {
     pub document_ref: String,
     pub file_type: String,
     pub summary: String,
+    /// Uploader's attestation statement. Empty on rows created before
+    /// attestation was required; such rows never pass a control.
+    #[serde(default)]
+    pub attestation: String,
     pub content_hash: String,
     pub submitted_by: String,
     pub expires_at: Option<DateTime<Utc>>,

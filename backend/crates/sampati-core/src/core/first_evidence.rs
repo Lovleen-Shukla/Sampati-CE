@@ -832,13 +832,16 @@ pub fn tenant_evidence_state(
     let mut manual = HashSet::new();
     let mut stmt = conn
         .prepare(
-            "SELECT DISTINCT control_id FROM manual_evidence_uploads WHERE org_id = ?1 AND entity_id = ?2",
+            "SELECT DISTINCT control_id FROM manual_evidence_uploads
+             WHERE org_id = ?1 AND entity_id = ?2
+               AND TRIM(attestation) <> '' AND expires_at IS NOT NULL AND expires_at > ?3",
         )
         .map_err(|e| e.to_string())?;
     let rows = stmt
-        .query_map(rusqlite::params![org_id, entity_id], |r| {
-            r.get::<_, String>(0)
-        })
+        .query_map(
+            rusqlite::params![org_id, entity_id, chrono::Utc::now().to_rfc3339()],
+            |r| r.get::<_, String>(0),
+        )
         .map_err(|e| e.to_string())?;
     for row in rows {
         manual.insert(row.map_err(|e| e.to_string())?);

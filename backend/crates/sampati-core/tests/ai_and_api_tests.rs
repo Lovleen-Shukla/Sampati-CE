@@ -581,10 +581,14 @@ async fn test_full_http_vertical_slice_and_security_controls() {
 
     // 8. Multipart manual evidence upload + download + oversized guard
     let boundary = "----SampatiTestBoundary";
+    let manual_expiry = (chrono::Utc::now() + chrono::Duration::days(180)).to_rfc3339();
     let valid_multipart = format!(
         "--{boundary}\r\nContent-Disposition: form-data; name=\"control_id\"\r\n\r\nUNIT-004\r\n\
+         --{boundary}\r\nContent-Disposition: form-data; name=\"framework\"\r\n\r\nUNIT-BASE\r\n\
          --{boundary}\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nIR Policy 2026\r\n\
          --{boundary}\r\nContent-Disposition: form-data; name=\"summary\"\r\n\r\nBoard approved\r\n\
+         --{boundary}\r\nContent-Disposition: form-data; name=\"attestation\"\r\n\r\nI attest this IR policy is current and board approved.\r\n\
+         --{boundary}\r\nContent-Disposition: form-data; name=\"expires_at\"\r\n\r\n{manual_expiry}\r\n\
          --{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"ir_policy.txt\"\r\nContent-Type: text/plain\r\n\r\nSigned IR policy v1\r\n\
          --{boundary}--\r\n"
     );

@@ -61,6 +61,30 @@ evidence, so nothing is silently impossible to pass.
 | `threat_intelligence` | Threat-intel feed connector or dated review note |
 | Anything else a pack requires | A connector declaring that type in `provides_evidence_types`, or manual upload where the control accepts it — the control page names the route either way |
 
+## Manual evidence: attestation and expiry
+
+Uploading a document does not pass a control by itself. A manual pass
+needs three things together:
+
+- a document (upload or reference) against a control that exists, in
+  the stated framework, and accepts manual evidence — automated
+  controls reject manual uploads;
+- an **attestation statement** from the uploader, stored with the
+  evidence and shown in the dashboard and in CSV/JSON/PDF reports; and
+- an **expiry date** in the future, at most one year out or the
+  control's review interval when that is shorter.
+
+Manual passes are labelled as such everywhere (findings show a
+"Manual evidence pass" badge with the expiry; reports carry
+`pass_basis: manual_attestation` and count manual passes separately),
+so they are never read as independently collected evidence. The
+overview's **Next actions** list warns 30 days before manual evidence
+expires; once it lapses the control returns to **unknown** (not fail)
+until fresh evidence is attested. Evidence recorded before attestation
+and expiry were required no longer passes — re-submit it with both.
+Multi-person reviewer approval is an Enterprise Edition workflow; in
+this edition the named uploader's attestation is the record.
+
 ## Enterprise Edition
 
 No bundled Community Edition control requires the Enterprise Edition to

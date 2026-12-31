@@ -290,6 +290,9 @@ fn count_report_normalizations(report: &AuditReportData) -> usize {
         if let Some(ref sub) = ev.submitted_by {
             scan(sub);
         }
+        if let Some(ref att) = ev.attestation {
+            scan(att);
+        }
     }
     total
 }
@@ -1060,7 +1063,11 @@ fn draw_evidence_appendix(canvas: &mut PdfCanvas, appendix: &[EvidenceReference]
             EvidenceReferenceKind::Manual => {
                 let title = ev.title.as_deref().unwrap_or("-");
                 let by = ev.submitted_by.as_deref().unwrap_or("-");
-                format!("{} | ref: {} | by: {}", title, ev.source, by)
+                let att = ev.attestation.as_deref().unwrap_or("");
+                format!(
+                    "{} | ref: {} | attested by: {} | attestation: {}",
+                    title, ev.source, by, att
+                )
             }
             EvidenceReferenceKind::Unresolved => {
                 "Record not found in tenant evidence store".to_string()
@@ -1226,6 +1233,7 @@ mod tests {
             overall_posture_score: 0.0,
             total_controls: rows.len(),
             passing_controls: 0,
+            manual_passing_controls: 0,
             rows,
             evidence_appendix: appendix,
         }
@@ -1280,6 +1288,7 @@ mod tests {
                 collected_at: Some(Utc::now()),
                 expires_at: Some(Utc::now()),
                 submitted_by: Some("प्रिया@acme.in".to_string()),
+                attestation: Some("मैं पुष्टि करती हूँ".to_string()),
                 content_hash: Some("हैश-मान-1234567890".to_string()),
                 expired: true,
             }],

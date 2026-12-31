@@ -33,10 +33,11 @@ export default function EvidencePage() {
   const [collected, setCollected] = useState<EvidenceRecord[]>([]);
   const [manual, setManual] = useState<ManualEvidence[]>([]);
   const [controls, setControls] = useState<Control[]>([]);
-  const [controlId, setControlId] = useState("");
+  const [selectedControl, setSelectedControl] = useState("");
   const [title, setTitle] = useState("");
   const [docRef, setDocRef] = useState("");
   const [summary, setSummary] = useState("");
+  const [attestation, setAttestation] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -54,7 +55,8 @@ export default function EvidencePage() {
       setManual(m);
       setControls(ctrls);
       const defaultCtrl = ctrls.find((x) => x.manual_evidence !== null) || ctrls[0];
-      if (defaultCtrl && !controlId) setControlId(defaultCtrl.control_id);
+      if (defaultCtrl && !selectedControl)
+        setSelectedControl(`${defaultCtrl.framework}::${defaultCtrl.control_id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("evidence.loadFailed"));
     }
@@ -69,19 +71,25 @@ export default function EvidencePage() {
     setError(null);
     setMessage(null);
     try {
-      const expIso = expiresAt ? `${expiresAt}T23:59:59Z` : undefined;
+      const expIso = `${expiresAt}T23:59:59Z`;
+      const [framework, controlId] = selectedControl.includes("::")
+        ? selectedControl.split("::", 2)
+        : ["", selectedControl];
       if (uploadFile) {
         const fd = new FormData();
         fd.append("control_id", controlId);
+        if (framework) fd.append("framework", framework);
         fd.append("title", title);
         fd.append("summary", summary);
-        if (expIso) fd.append("expires_at", expIso);
+        fd.append("attestation", attestation);
+        fd.append("expires_at", expIso);
         fd.append("file", uploadFile);
         await api.uploadManualEvidence(fd);
         const uploadedName = uploadFile.name;
         setTitle("");
         setDocRef("");
         setSummary("");
+        setAttestation("");
         setExpiresAt("");
         setUploadFile(null);
         if (fileInputRef.current) fileInputRef.current.value = "";
@@ -96,15 +104,18 @@ export default function EvidencePage() {
       } else {
         await api.createManualEvidence({
           control_id: controlId,
+          framework: framework || undefined,
           title,
           document_ref: docRef,
           file_type: "pdf",
           summary,
+          attestation,
           expires_at: expIso,
         });
         setTitle("");
         setDocRef("");
         setSummary("");
+        setAttestation("");
         setExpiresAt("");
         await load();
         setMessage(t("evidence.recordedNotice").replace("{controlId}", () => String(controlId)));
@@ -289,15 +300,17 @@ export default function EvidencePage() {
                 </label>
                 <select
                   id="manual-ctrl"
-                  value={controlId}
-                  onChange={(e) => setControlId(e.target.value)}
+                  value={selectedControl}
+                  onChange={(e) => setSelectedControl(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-sm"
                 >
-                  {controls.map((c) => (
-                    <option key={c.id} value={c.control_id}>
-                      {c.control_id} — {c.title}
-                    </option>
-                  ))}
+                  {controls
+                    .filter((c) => c.manual_evidence !== null)
+                    .map((c) => (
+                      <option key={c.id} value={`${c.framework}::${c.control_id}`}>
+                        {c.control_id} ({c.framework}) — {c.title}
+                      </option>
+                    ))}
                 </select>
               </div>
               <div>
@@ -355,20 +368,45 @@ export default function EvidencePage() {
                 />
               </div>
               <div>
+                <label htmlFor="manual-attestation" className="block text-xs font-bold text-primary">
+                  {t("evidence.attestation")}
+                </label>
+                <textarea
+                  id="manual-attestation"
+                  required
+                  minLength={10}
+                  maxLength={1000}
+                  rows={2}
+                  placeholder={t("evidence.attestationPlaceholder")}
+                  value={attestation}
+                  onChange={(e) => setAttestation(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-2 text-sm focus:bg-card"
+                />
+                <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                  {t("evidence.attestationHint")}
+                </p>
+              </div>
+              <div>
                 <label htmlFor="manual-expiry" className="block text-xs font-bold text-primary">
                   {t("evidence.reviewExpiry")}
                 </label>
                 <input
                   id="manual-expiry"
                   type="date"
+                  required
+                  min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+                  max={new Date(Date.now() + 366 * 86400000).toISOString().slice(0, 10)}
                   value={expiresAt}
                   onChange={(e) => setExpiresAt(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-line-strong bg-surface-muted px-3 py-2 text-sm focus:bg-card"
                 />
+                <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                  {t("evidence.expiryHint")}
+                </p>
               </div>
               <button
                 type="submit"
-                disabled={!controlId}
+                disabled={!selectedControl}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-action px-4 py-2.5 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
@@ -394,6 +432,16 @@ export default function EvidencePage() {
                     <CopyChip value={m.content_hash} display={m.content_hash.slice(0, 12)} prefix="sha256:" />
                   </div>
                   {m.summary && <p className="mt-2 text-xs leading-relaxed text-muted">{m.summary}</p>}
+                  {m.attestation ? (
+                    <p className="mt-2 rounded-lg bg-surface-muted px-3 py-2 text-xs leading-relaxed text-primary">
+                      <span className="font-bold">{t("evidence.attestedBy")} {m.submitted_by}: </span>
+                      {m.attestation}
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-xs font-semibold text-danger-strong">
+                      {t("evidence.noAttestation")}
+                    </p>
+                  )}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-[11px] text-primary">
@@ -401,11 +449,32 @@ export default function EvidencePage() {
                           ? `${m.original_filename} (${Math.max(1, Math.round((m.size_bytes || 0) / 1024))} KB)`
                           : m.document_ref}
                       </span>
-                      {m.expires_at && (
-                        <span className="tabular-nums rounded bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-strong">
-                          {t("evidence.expires")} {formatDateTime(currentLocale(), m.expires_at)}
-                        </span>
-                      )}
+                      {m.expires_at &&
+                        (() => {
+                          const days = Math.ceil(
+                            (new Date(m.expires_at).getTime() - Date.now()) / 86400000
+                          );
+                          const state =
+                            days < 0
+                              ? t("evidence.expired")
+                              : days <= 30
+                                ? t("evidence.expiringSoon")
+                                : null;
+                          return (
+                            <span
+                              className={`tabular-nums rounded px-2 py-0.5 text-[10px] font-semibold ${
+                                days < 0
+                                  ? "bg-danger-soft text-danger-strong"
+                                  : days <= 30
+                                    ? "bg-warning-soft text-warning-strong"
+                                    : "bg-accent-soft text-accent-strong"
+                              }`}
+                            >
+                              {state ? `${state} · ` : ""}
+                              {t("evidence.expires")} {formatDateTime(currentLocale(), m.expires_at)}
+                            </span>
+                          );
+                        })()}
                     </div>
                     {m.storage_key && (
                       <button
