@@ -31,7 +31,7 @@ function makeVersion(overrides: Partial<MarketplaceVersionEntry> = {}): Marketpl
     published_at: "2026-12-01T00:00:00Z",
     verification: {
       status: "verified",
-      reviewed_by: "maintainer@vayux.in",
+      reviewed_by: "Priya Nair",
       reviewed_at: "2026-12-02T00:00:00Z",
       notes: null,
     },

@@ -1011,7 +1011,7 @@ function PluginsPageInner() {
                     const targetVer = mktState.targetVersion.version;
                     const isUpdating = busyId === `mkt:${p.id}`;
                     return (
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-saffron-200 bg-saffron-50 px-3 py-2 text-xs text-saffron-700">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-line bg-accent-soft px-3 py-2 text-xs text-accent-strong">
                         <span className="inline-flex items-center gap-1.5">
                           <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           <span>
@@ -1027,7 +1027,7 @@ function PluginsPageInner() {
                           disabled={isUpdating || busyId !== null}
                           aria-busy={isUpdating}
                           onClick={() => handleInstallFromMarketplace(mktListing, targetVer)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-navy-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-navy-700 disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-action px-2.5 py-1 text-[11px] font-semibold text-action-text hover:bg-action-hover disabled:opacity-60"
                         >
                           {isUpdating && (
                             <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -1107,7 +1107,7 @@ function PluginsPageInner() {
                 <button
                   type="button"
                   onClick={() => setMktFilter("updates")}
-                  className="inline-flex items-center gap-1 rounded-full border border-saffron-300 bg-saffron-50 px-2.5 py-0.5 text-[11px] font-semibold text-saffron-800 transition hover:bg-saffron-100"
+                  className="inline-flex items-center gap-1 rounded-full border border-accent-line bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent-strong transition hover:opacity-90"
                 >
                   <ArrowUpCircle className="h-3 w-3" aria-hidden="true" />
                   {tabUpdateCount} {tabUpdateCount === 1 ? "update" : "updates"} available
@@ -1138,27 +1138,21 @@ function PluginsPageInner() {
                 aria-label={t("plugins.marketplaceFilterLabel")}
                 className="inline-flex flex-wrap rounded-xl border border-line bg-surface-muted p-0.5"
               >
-                {(
-                  [
-                    ["all", "All"],
-                    ["verified", "Reviewed"],
-                    ["unverified", "Unreviewed"],
-                    ["installed", "Installed"],
-                    ["updates", tabUpdateCount > 0 ? `Updates (${tabUpdateCount})` : "Updates"],
-                  ] as const
-                ).map(([kind, label]) => (
+                {(["all", "verified", "unverified", "installed", "updates"] as const).map((kind) => (
                   <button
                     key={kind}
                     type="button"
                     aria-pressed={mktFilter === kind}
                     onClick={() => setMktFilter(kind)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-600 ${
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
                       mktFilter === kind
-                        ? "bg-navy-600 text-white"
-                        : "text-slate-600 hover:text-navy-900"
+                        ? "bg-action text-action-text"
+                        : "text-muted hover:text-primary"
                     }`}
                   >
-                    {label}
+                    {kind === "updates" && tabUpdateCount > 0
+                      ? `${t(`plugins.marketplaceFilter.${kind}`)} (${tabUpdateCount})`
+                      : t(`plugins.marketplaceFilter.${kind}`)}
                   </button>
                 ))}
               </div>
@@ -1179,10 +1173,10 @@ function PluginsPageInner() {
           </div>
 
           {!mktLoading && marketplace?.enabled !== false && !marketplace?.fetch_error && tabMarketplaceListings.length > 0 && (
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
               <span className="tabular-nums">
-                Showing <strong className="text-navy-900">{visibleMarketplace.length}</strong> of{" "}
-                <strong className="text-navy-900">{tabMarketplaceListings.length}</strong>{" "}
+                Showing <strong className="text-primary">{visibleMarketplace.length}</strong> of{" "}
+                <strong className="text-primary">{tabMarketplaceListings.length}</strong>{" "}
                 {activeTab} {tabMarketplaceListings.length === 1 ? "plugin" : "plugins"}
               </span>
               {hasMktFilterActive && (
@@ -1192,7 +1186,7 @@ function PluginsPageInner() {
                     setMktSearch("");
                     setMktFilter("all");
                   }}
-                  className="font-semibold text-navy-700 hover:underline"
+                  className="font-semibold text-primary hover:underline"
                 >
                   Clear filters
                 </button>
@@ -1200,25 +1194,25 @@ function PluginsPageInner() {
             </div>
           )}
 
-          <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-[11px] leading-relaxed text-slate-600">
-            <strong className="text-navy-900">Community &amp; Independent Plugins (AS-IS):</strong>{" "}
+          <div className="mt-3 rounded-xl border border-line bg-surface-muted px-3.5 py-2.5 text-[11px] leading-relaxed text-muted">
+            <strong className="text-primary">Community &amp; Independent Plugins (AS-IS):</strong>{" "}
             Every listing pins an exact release version, 40-char Git commit SHA, and SHA-256 artifact checksum. Third-party plugins run under their authors&apos; licenses with zero warranty or liability by VayuX Systems LLP.
           </div>
 
           {mktLoading && !marketplace ? (
             <div role="status" aria-live="polite" className="mt-4 grid gap-4 md:grid-cols-2">
               <span className="sr-only">Loading Marketplace plugins...</span>
-              <div className="h-44 animate-pulse rounded-2xl border border-slate-200/80 bg-slate-50" />
-              <div className="h-44 animate-pulse rounded-2xl border border-slate-200/80 bg-slate-50" />
+              <div className="h-44 animate-pulse rounded-2xl border border-line bg-surface-muted" />
+              <div className="h-44 animate-pulse rounded-2xl border border-line bg-surface-muted" />
             </div>
           ) : marketplace?.enabled === false ? (
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+            <div className="mt-4 rounded-xl border border-line bg-surface-muted px-4 py-3 text-xs text-muted">
               Remote Marketplace discovery is disabled (`SAMPATI_MARKETPLACE_ENABLED=false`). Install verified bundles or YAML packs directly via <strong>Install Plugin</strong>.
             </div>
           ) : marketplace?.fetch_error ? (
             <div
               role="alert"
-              className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+              className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-xs text-warning-strong"
             >
               <span>
                 Marketplace index unreachable right now ({marketplace.fetch_error}). You can still install local plugin archives or YAML compliance packs directly above.
@@ -1227,7 +1221,7 @@ function PluginsPageInner() {
                 type="button"
                 disabled={mktLoading}
                 onClick={loadMarketplace}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-warning-line bg-card px-3 py-1 text-xs font-semibold text-warning-strong hover:bg-surface-muted disabled:opacity-60"
               >
                 <RefreshCw
                   className={`h-3 w-3 ${mktLoading ? "animate-spin" : ""}`}
@@ -1237,9 +1231,9 @@ function PluginsPageInner() {
               </button>
             </div>
           ) : visibleMarketplace.length === 0 ? (
-            <div className="mt-4 flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-7 text-center">
-              <Store className="h-7 w-7 text-slate-400" aria-hidden="true" />
-              <p className="mt-2 max-w-lg text-xs leading-relaxed text-slate-600">
+            <div className="mt-4 flex flex-col items-center rounded-xl border border-dashed border-line bg-surface-muted/50 p-7 text-center">
+              <Store className="h-7 w-7 text-faint" aria-hidden="true" />
+              <p className="mt-2 max-w-lg text-xs leading-relaxed text-muted">
                 {hasMktFilterActive
                   ? "No Marketplace plugins match your current search or filter."
                   : "No community plugins published in this Marketplace index yet. Built a plugin with @sampati/sdk or sampati-sdk? Submit it in one command (`sampati-sdk marketplace submit`) with your pinned commit SHA and SHA-256 digest."}
@@ -1252,7 +1246,7 @@ function PluginsPageInner() {
                       setMktSearch("");
                       setMktFilter("all");
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-navy-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy-700"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-action-text hover:bg-action-hover"
                   >
                     Clear filters
                   </button>
@@ -1261,7 +1255,7 @@ function PluginsPageInner() {
                   href="https://github.com/VayuX-Systems/sampati-plugin-sdk/tree/main/marketplace"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-navy-200 bg-white px-3 py-1.5 text-xs font-semibold text-navy-700 hover:bg-navy-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface-muted"
                 >
                   Submit or browse sampati-sdk Marketplace
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1286,12 +1280,12 @@ function PluginsPageInner() {
                     key={item.plugin_id}
                     className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border p-4 transition hover:bg-card ${
                       isRevoked
-                        ? "border-rose-300 bg-rose-50/40"
+                        ? "border-danger-line bg-danger-soft/40"
                         : installState.status === "update_available"
-                          ? "border-saffron-300 bg-saffron-50/25 hover:border-saffron-400"
+                          ? "border-accent-line bg-accent-soft/40 hover:border-accent"
                           : isReviewed
-                            ? "border-slate-200/80 bg-slate-50/40 hover:border-navy-200"
-                            : "border-amber-200 bg-amber-50/30 hover:border-amber-300"
+                            ? "border-line bg-surface-muted/40 hover:border-line-strong"
+                            : "border-warning-line bg-warning-soft/40 hover:border-warning-line"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1355,10 +1349,10 @@ function PluginsPageInner() {
                         <span
                           className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
                             installState.isDisabled
-                              ? "border-slate-300 bg-slate-100 text-slate-700"
+                              ? "border-line-strong bg-surface-muted text-muted"
                               : installState.status === "up_to_date"
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                : "border-navy-200 bg-navy-50 text-navy-800"
+                                ? "border-success-line bg-success-soft text-success-strong"
+                                : "border-line-strong bg-surface-muted text-primary"
                           }`}
                         >
                           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
@@ -1371,13 +1365,13 @@ function PluginsPageInner() {
                         </span>
                       )}
                       {installState.status === "update_available" && verEntry && installed && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-saffron-300 bg-saffron-50 px-2 py-0.5 text-[10px] font-semibold text-saffron-800">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-accent-line bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-strong">
                           <ArrowUpCircle className="h-3 w-3" aria-hidden="true" />
                           Update available: v{installed.version} → v{verEntry.version}
                         </span>
                       )}
                       {installState.status === "newer_installed" && verEntry && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-muted px-2 py-0.5 text-[10px] font-semibold text-muted">
                           Newer than v{verEntry.version}
                         </span>
                       )}
@@ -1388,7 +1382,7 @@ function PluginsPageInner() {
                     {installState.status === "update_available" &&
                       installed &&
                       installState.isDisabled && (
-                        <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
+                        <p className="mt-2 rounded-lg border border-line bg-surface-muted px-2.5 py-1.5 text-[11px] text-muted">
                           This plugin is currently <strong>disabled</strong>. Re-enable it in the installed catalog above before updating (updating from Marketplace re-enables the plugin).
                         </p>
                       )}
@@ -1396,24 +1390,24 @@ function PluginsPageInner() {
                       installed &&
                       !installState.isDisabled &&
                       !installState.canUpdateFromMarketplace && (
-                        <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600">
+                        <p className="mt-2 rounded-lg border border-line bg-surface-muted px-2.5 py-1.5 text-[11px] text-muted">
                           Installed locally via <strong>{installedSourceLabel(installed.source)}</strong>. Remove the local copy in the catalog above before switching to the Marketplace release.
                         </p>
                       )}
                     {installState.status === "update_available" &&
                       verEntry?.release_notes?.trim() && (
-                        <p className="mt-2 line-clamp-2 rounded-lg border border-saffron-200/80 bg-saffron-50/60 px-2.5 py-1.5 text-[11px] text-saffron-900">
+                        <p className="mt-2 line-clamp-2 rounded-lg border border-accent-line bg-accent-soft/60 px-2.5 py-1.5 text-[11px] text-accent-strong">
                           <strong>v{verEntry.version} notes:</strong> {verEntry.release_notes.trim()}
                         </p>
                       )}
                     {isUnavailable && (
-                      <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                      <div className="mt-2.5 rounded-lg border border-line bg-surface-muted px-3 py-2 text-[11px] text-muted">
                         No installable release version is currently published for this listing.
                       </div>
                     )}
                     {!isReviewed && !isRevoked && !isUnavailable && (
-                      <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-300/80 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+                      <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-[11px] text-warning-strong">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning-strong" aria-hidden="true" />
                         <span>
                           <strong>{t("plugins.unreviewedWarningTitle")}</strong> {t("plugins.unreviewedWarningBody")}
                         </span>
@@ -1460,22 +1454,22 @@ function PluginsPageInner() {
                       <div
                         role="status"
                         aria-live="polite"
-                        className="mt-2.5 flex items-center gap-2 rounded-lg border border-navy-200 bg-navy-50 px-3 py-2 text-[11px] font-medium text-navy-800"
+                        className="mt-2.5 flex items-center gap-2 rounded-lg border border-line-strong bg-surface-muted px-3 py-2 text-[11px] font-medium text-primary"
                       >
-                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-navy-600" aria-hidden="true" />
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
                         <span>Downloading archive, verifying SHA-256 checksum &amp; installing...</span>
                       </div>
                     )}
                     {cardError && (
                       <div
                         role="alert"
-                        className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-900"
+                        className="mt-2.5 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-[11px] text-danger-strong"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="font-bold">{cardError.title}</div>
-                            <p className="mt-0.5 text-rose-800">{cardError.guidance}</p>
-                            <p className="mt-1 break-words font-mono text-[10px] text-rose-700">
+                            <p className="mt-0.5 text-danger-strong">{cardError.guidance}</p>
+                            <p className="mt-1 break-words font-mono text-[10px] text-danger-strong/90">
                               {cardError.detail}
                             </p>
                           </div>
@@ -1483,7 +1477,7 @@ function PluginsPageInner() {
                             type="button"
                             aria-label={`Dismiss error for ${item.name}`}
                             onClick={() => clearMktError(item.plugin_id)}
-                            className="shrink-0 rounded p-0.5 text-rose-700 hover:bg-rose-100"
+                            className="shrink-0 rounded p-0.5 text-danger-strong hover:bg-card/60"
                           >
                             <X className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -1493,7 +1487,7 @@ function PluginsPageInner() {
                             type="button"
                             disabled={busyId !== null}
                             onClick={() => handleInstallFromMarketplace(item, verEntry.version)}
-                            className="mt-2 inline-flex items-center gap-1 rounded-md border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-60"
+                            className="mt-2 inline-flex items-center gap-1 rounded-md border border-danger-line bg-card px-2.5 py-1 text-[11px] font-semibold text-danger-strong hover:bg-surface-muted disabled:opacity-60"
                           >
                             <RefreshCw className="h-3 w-3" aria-hidden="true" />
                             Retry
@@ -1506,7 +1500,7 @@ function PluginsPageInner() {
                         <button
                           type="button"
                           onClick={() => setDetailTarget({ listing: item, versionEntry: verEntry })}
-                          className="text-xs font-semibold text-navy-700 hover:underline"
+                          className="text-xs font-semibold text-primary hover:underline"
                         >
                           {t("plugins.viewDetails")}
                         </button>
@@ -1781,7 +1775,7 @@ function PluginsPageInner() {
                   type="button"
                   disabled={dInstalling}
                   onClick={() => setDetailTarget(null)}
-                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                  className="rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-muted hover:bg-surface-muted disabled:opacity-50"
                 >
                   {t("plugins.close")}
                 </button>
@@ -1806,13 +1800,13 @@ function PluginsPageInner() {
                 </ul>
               </div>
               {dVer && (
-                <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3 font-mono text-[11px] text-slate-600">
+                <div className="space-y-1.5 rounded-xl border border-line bg-card p-3 font-mono text-[11px] text-muted">
                   <div>
                     Version: {dVer.version}
                     {dInstalled ? ` (Installed: v${dInstalled.version})` : ""}
                   </div>
                   {dVer.release_notes?.trim() && (
-                    <div className="font-sans text-xs text-slate-700">
+                    <div className="font-sans text-xs text-primary">
                       Release notes: {dVer.release_notes.trim()}
                     </div>
                   )}
@@ -1838,22 +1832,22 @@ function PluginsPageInner() {
                 <div
                   role="status"
                   aria-live="polite"
-                  className="flex items-center gap-2 rounded-xl border border-navy-200 bg-navy-50 px-3.5 py-2.5 text-xs font-medium text-navy-800"
+                  className="flex items-center gap-2 rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2.5 text-xs font-medium text-primary"
                 >
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-navy-600" aria-hidden="true" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
                   <span>Downloading archive, verifying SHA-256 checksum &amp; installing...</span>
                 </div>
               )}
               {dError && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
+                  className="rounded-xl border border-danger-line bg-danger-soft px-3.5 py-2.5 text-xs text-danger-strong"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-bold">{dError.title}</div>
-                      <p className="mt-0.5 text-rose-800">{dError.guidance}</p>
-                      <p className="mt-1 break-words font-mono text-[11px] text-rose-700">
+                      <p className="mt-0.5 text-danger-strong">{dError.guidance}</p>
+                      <p className="mt-1 break-words font-mono text-[11px] text-danger-strong/90">
                         {dError.detail}
                       </p>
                     </div>
@@ -1861,7 +1855,7 @@ function PluginsPageInner() {
                       type="button"
                       aria-label={`Dismiss error for ${detailTarget.listing.name}`}
                       onClick={() => clearMktError(detailTarget.listing.plugin_id)}
-                      className="shrink-0 rounded p-0.5 text-rose-700 hover:bg-rose-100"
+                      className="shrink-0 rounded p-0.5 text-danger-strong hover:bg-card/60"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -1869,7 +1863,7 @@ function PluginsPageInner() {
                 </div>
               )}
               {dState.status === "update_available" && dState.isDisabled && (
-                <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                <p className="rounded-xl border border-line bg-surface-muted px-3 py-2 text-xs text-muted">
                   This plugin is currently <strong>disabled</strong>. Re-enable it in the installed catalog before updating.
                 </p>
               )}
@@ -1877,7 +1871,7 @@ function PluginsPageInner() {
                 dInstalled &&
                 !dState.isDisabled &&
                 !dState.canUpdateFromMarketplace && (
-                  <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                  <p className="rounded-xl border border-line bg-surface-muted px-3 py-2 text-xs text-muted">
                     Installed locally via <strong>{installedSourceLabel(dInstalled.source)}</strong>. Remove the local copy in the catalog above before switching to the Marketplace release.
                   </p>
                 )}
@@ -1886,7 +1880,7 @@ function PluginsPageInner() {
                   type="button"
                   disabled={dInstalling}
                   onClick={() => setDetailTarget(null)}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                  className="rounded-xl border border-line-strong px-4 py-2 text-xs font-semibold text-primary hover:bg-surface-muted disabled:opacity-50"
                 >
                   {t("plugins.close")}
                 </button>
@@ -2040,9 +2034,9 @@ function PluginsPageInner() {
               <div
                 role="status"
                 aria-live="polite"
-                className="flex items-center gap-2 rounded-xl border border-navy-200 bg-navy-50 px-3.5 py-2.5 text-xs font-medium text-navy-800"
+                className="flex items-center gap-2 rounded-xl border border-line-strong bg-surface-muted px-3.5 py-2.5 text-xs font-medium text-primary"
               >
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-navy-600" aria-hidden="true" />
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
                 <span>Downloading archive, verifying SHA-256 checksum &amp; installing...</span>
               </div>
             )}
@@ -2052,11 +2046,11 @@ function PluginsPageInner() {
               return (
                 <div
                   role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
+                  className="rounded-xl border border-danger-line bg-danger-soft px-3.5 py-2.5 text-xs text-danger-strong"
                 >
                   <div className="font-bold">{modalErr.title}</div>
-                  <p className="mt-0.5 text-rose-800">{modalErr.guidance}</p>
-                  <p className="mt-1 break-words font-mono text-[11px] text-rose-700">
+                  <p className="mt-0.5 text-danger-strong">{modalErr.guidance}</p>
+                  <p className="mt-1 break-words font-mono text-[11px] text-danger-strong/90">
                     {modalErr.detail}
                   </p>
                 </div>
@@ -2071,7 +2065,7 @@ function PluginsPageInner() {
                   setUnverifiedTarget(null);
                   setUnverifiedAccepted(false);
                 }}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                className="rounded-xl border border-line-strong px-4 py-2 text-xs font-semibold text-primary hover:bg-surface-muted disabled:opacity-50"
               >
                 {t("settings.cancel")}
               </button>

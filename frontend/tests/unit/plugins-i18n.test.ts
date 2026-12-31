@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { translateWith } from "../../src/i18n/locale.ts";
 import * as badges from "../../src/lib/marketplace-badges.ts";
+import * as marketplace from "../../src/lib/marketplace.ts";
 
 const catalogueText = readFileSync(new URL("../../src/i18n/en.json", import.meta.url), "utf8");
 const catalogue = JSON.parse(catalogueText);
@@ -66,6 +67,7 @@ function load(file: string, options: { states?: unknown[]; translate?: (key: str
       if (name === "@/components/SchemaConfigForm") return { SchemaConfigForm: "schema-form" };
       if (name === "./install-sections") return { ArchiveInstallSection: "archive-section", YamlInstallSection: "yaml-section" };
       if (name === "@/lib/marketplace-badges") return badges;
+      if (name === "@/lib/marketplace") return marketplace;
       if (name === "@/lib/api-client") return { api: {} };
       if (name === "@/lib/auth-context") return { useAuth: () => ({ hasRole: () => true }) };
       if (name === "@/lib/use-dialog-focus") return { useDialogFocus: () => undefined };
@@ -99,7 +101,7 @@ test("plugin catalogue has unique keys and all static and filter references reso
     }
     visit(source);
   }
-  for (const kind of ["all", "verified", "unverified", "platform", "compliance"]) assert.equal(translate(`plugins.marketplaceFilter.${kind}`), kind);
+  for (const kind of ["all", "verified", "unverified", "installed", "updates", "platform", "compliance"]) assert.equal(translate(`plugins.marketplaceFilter.${kind}`), kind);
 });
 
 const unusual = "$&$1$`$' {name} {version} {commit} {state} <plugin>";
@@ -127,7 +129,7 @@ test("connection and framework notices replace only the original template placeh
 test("translated marketplace filter labels keep their underlying values and click behavior", () => {
   const page = load("app/plugins/page.tsx", { translate: (key) => key.startsWith("plugins.marketplaceFilter.") ? `localized:${key.split(".").at(-1)}` : translate(key) });
   const buttons = elements(page.exports.default({})).filter((element) => element.type === "button");
-  for (const kind of ["all", "verified", "unverified", "platform", "compliance"]) {
+  for (const kind of ["all", "verified", "unverified", "installed", "updates"]) {
     const button = buttons.find((element) => element.props.children === `localized:${kind}`)!;
     assert.ok(button, kind);
     assert.equal(button.key, kind);
