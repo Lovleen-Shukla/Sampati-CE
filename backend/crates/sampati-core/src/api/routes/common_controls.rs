@@ -12,14 +12,16 @@ use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
 use crate::api::AppState;
-use crate::api::auth::authenticate;
+use crate::api::auth::{authenticate, require_min_role};
 use crate::api::error::ApiError;
 use crate::contracts::{EvaluationStatus, ManualEvidenceSpec, MappingDelta};
+use crate::core::auto_mapping::{ReviewQueueEntry, list_review_queue, resolve_review_entry};
 use crate::core::common_controls::{
     CommonControl, CoverageCounts, coverage_percent, load_from_db, resolve_legacy_alias,
     sync_bundle, worst_status,
 };
 use crate::core::posture::posture_score;
+use crate::core::security::Role;
 use crate::db::TenantScope;
 
 #[derive(Debug, Clone, Serialize)]
@@ -198,9 +200,13 @@ fn load_layer(
     // an empty layer.
     for cc in &mut controls {
         cc.mappings.retain(|m| {
-            assigned.is_none_or(|allowed| allowed.iter().any(|a| a == &m.framework))
-                && (installed.is_empty()
-                    || installed_keys.contains(&(m.framework.as_str(), m.control_id.as_str())))
+            // Plugin-declared controls (framework `plugin:<id>`) are not
+            // installed framework requirements, but their auto-mappings are
+            // part of the catalogue and stay visible.
+            m.framework.starts_with("plugin:")
+                || (assigned.is_none_or(|allowed| allowed.iter().any(|a| a == &m.framework))
+                    && (installed.is_empty()
+                        || installed_keys.contains(&(m.framework.as_str(), m.control_id.as_str()))))
         });
     }
     if assigned.is_some() {
@@ -607,4 +613,86 @@ pub async fn common_control_posture(
         frameworks: framework_coverage(&layer),
         coverage: coverage_of(&layer),
     }))
+}
+
+/// Auto-mapping review queue: plugin controls whose match against the
+/// catalogue was uncertain. Strong matches carry a draft `related`
+/// mapping (never auto-pass); weak/ambiguous matches have no mapping at
+/// all until a human resolves them here.
+#[derive(Debug, Deserialize)]
+pub struct ReviewQueueQuery {
+    pub status: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ReviewQueueResponse {
+    pub entries: Vec<ReviewQueueEntry>,
+    pub pending_count: usize,
+}
+
+pub async fn list_review_queue_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<ReviewQueueQuery>,
+) -> Result<Json<ReviewQueueResponse>, ApiError> {
+    let _user = authenticate(&state, &headers)?;
+    if let Some(status) = q.status.as_deref().map(str::trim).filter(|s| !s.is_empty())
+        && !matches!(
+            status,
+            "pending" | "approved" | "rejected" | "created_unique"
+        )
+    {
+        return Err(ApiError::bad_request(
+            "'status' must be one of pending, approved, rejected, created_unique",
+        ));
+    }
+    let conn = state.db.lock();
+    let entries = list_review_queue(&conn, q.status.as_deref()).map_err(ApiError::internal)?;
+    let pending_count = list_review_queue(&conn, Some("pending"))
+        .map_err(ApiError::internal)?
+        .len();
+    Ok(Json(ReviewQueueResponse {
+        entries,
+        pending_count,
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ResolveReviewRequest {
+    /// `approve`, `create_unique` or `reject`.
+    pub action: String,
+    /// Catalogue control to approve against; defaults to the best
+    /// candidate when omitted.
+    pub common_control_id: Option<String>,
+}
+
+pub async fn resolve_review_queue_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(body): Json<ResolveReviewRequest>,
+) -> Result<Json<ReviewQueueEntry>, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    require_min_role(&user, Role::Admin)?;
+    if !matches!(body.action.as_str(), "approve" | "create_unique" | "reject") {
+        return Err(ApiError::bad_request(
+            "'action' must be one of approve, create_unique, reject",
+        ));
+    }
+    let conn = state.db.lock();
+    let entry = resolve_review_entry(
+        &conn,
+        &id,
+        &body.action,
+        body.common_control_id.as_deref(),
+        &user.email,
+    )
+    .map_err(|e| {
+        if e.contains("not found") {
+            ApiError::not_found(e)
+        } else {
+            ApiError::bad_request(e)
+        }
+    })?;
+    Ok(Json(entry))
 }

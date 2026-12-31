@@ -776,10 +776,14 @@ pub struct DerivedStatus {
 /// - `related` and unmapped requirements: direct evaluation, unchanged.
 ///
 /// With several mappings the weakest contribution wins
-/// (fail > unknown > partial > pass). One guard: a direct pass is never
-/// downgraded by an unknown/partial common control — direct evidence that
-/// the requirement itself passes is stronger than missing common-control
-/// evidence — but a failing common control still fails the requirement.
+/// (fail > unknown > partial > pass). Guards, all in the safe direction:
+/// a direct pass is never downgraded by an unknown/partial common control
+/// (direct evidence that the requirement itself passes is stronger than
+/// missing common-control evidence), and a direct fail or partial — both
+/// positive evidence about the requirement itself — is never masked by an
+/// unknown common control. A failing common control still fails the
+/// requirement. Without the fail guard, an auto-mapped unique control
+/// with no evidence yet (unknown) would hide a directly-evaluated failure.
 pub fn derive_row_status(
     direct: EvaluationStatus,
     evaluations: &[MappingEvaluation],
@@ -846,6 +850,19 @@ pub fn derive_row_status(
     if direct == EvaluationStatus::Pass && worst != EvaluationStatus::Fail {
         return DerivedStatus {
             status: EvaluationStatus::Pass,
+            derived: false,
+            reasons,
+        };
+    }
+    if matches!(direct, EvaluationStatus::Fail | EvaluationStatus::Partial)
+        && worst != EvaluationStatus::Fail
+    {
+        // Direct evidence of failure/partial stands: an unknown common
+        // control must not mask it, and a passing common control against
+        // a failing direct evaluation is a conflict where fail wins.
+        // Only a failing common control changes a direct fail/partial.
+        return DerivedStatus {
+            status: direct,
             derived: false,
             reasons,
         };

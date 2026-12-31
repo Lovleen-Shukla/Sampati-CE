@@ -210,12 +210,66 @@ pub struct PluginManifest {
     pub provides_evidence_types: Vec<String>,
     #[serde(default)]
     pub requires_evidence_types: Vec<String>,
+    /// Common controls this plugin's evidence can satisfy, by stable ID
+    /// (for example "IAM-07"). Optional; auto-mapping treats each entry as
+    /// an exact-ID declaration. Omitted while empty so older consumers see
+    /// no change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provides_common_controls: Vec<String>,
+    /// The plugin's declared control list. Auto-mapping matches each entry
+    /// against the common control catalogue on install/sync: exact IDs map
+    /// directly, strong text matches become draft mappings awaiting human
+    /// review (never auto-pass), weak matches wait in the review queue, and
+    /// genuinely unique controls are added to the catalogue with this
+    /// plugin recorded as their source. Optional; omitted while empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provides_controls: Vec<DeclaredPluginControl>,
+    /// Compliance packs only: relative path inside the plugin directory to
+    /// the file mapping this pack's control_id values to common controls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mapping_file: Option<String>,
+    /// Version range of the common-control definition set this plugin
+    /// declares against (for example ">=1.0.0"). Optional.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub common_controls_version: Option<String>,
     #[serde(default)]
     pub framework: Option<String>,
     #[serde(default)]
     pub framework_version: Option<String>,
     #[serde(default)]
     pub config_schema: Vec<ConfigField>,
+}
+
+/// One control a plugin declares in `provides_controls`. `id` is
+/// plugin-local; `common_control_id` is the author's exact assertion of
+/// which catalogue control this is, when they know it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DeclaredPluginControl {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub common_control_id: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub category: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evidence_types: Vec<String>,
+}
+
+/// Catalogue common-control ID format: category prefix + number, for
+/// example "IAM-07". Same pattern the SDK manifest schema enforces.
+pub fn is_common_control_id(id: &str) -> bool {
+    let Some((prefix, number)) = id.split_once('-') else {
+        return false;
+    };
+    (2..=4).contains(&prefix.len())
+        && prefix.chars().all(|c| c.is_ascii_uppercase())
+        && number.len() >= 2
+        && number.chars().all(|c| c.is_ascii_digit())
+        && id.len() <= 12
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -721,6 +775,58 @@ pub fn validate_manifest(val: &Value) -> Result<PluginManifest, String> {
     }
     if manifest.plugin_type == PluginType::Compliance && manifest.framework.is_none() {
         return Err("Compliance plugin manifest must declare 'framework'".to_string());
+    }
+    let mut declared_ids = std::collections::HashSet::new();
+    for control in &manifest.provides_controls {
+        if control.id.trim().is_empty() || control.title.trim().is_empty() {
+            return Err("provides_controls entries need a non-empty 'id' and 'title'".to_string());
+        }
+        if !declared_ids.insert(control.id.as_str()) {
+            return Err(format!(
+                "provides_controls declares control id '{}' more than once",
+                control.id
+            ));
+        }
+        if let Some(cc_id) = &control.common_control_id
+            && !is_common_control_id(cc_id)
+        {
+            return Err(format!(
+                "provides_controls entry '{}' declares common_control_id '{cc_id}', which is not a catalogue ID like 'IAM-07'",
+                control.id
+            ));
+        }
+    }
+    let mut seen_cc = std::collections::HashSet::new();
+    for cc_id in &manifest.provides_common_controls {
+        if !is_common_control_id(cc_id) {
+            return Err(format!(
+                "provides_common_controls entry '{cc_id}' is not a catalogue ID like 'IAM-07'"
+            ));
+        }
+        if !seen_cc.insert(cc_id.as_str()) {
+            return Err(format!(
+                "provides_common_controls declares '{cc_id}' more than once"
+            ));
+        }
+    }
+    if let Some(mapping_file) = &manifest.mapping_file {
+        if manifest.plugin_type != PluginType::Compliance {
+            return Err(
+                "mapping_file: only compliance packs can declare a mapping_file, because it maps the pack's own controls to common controls"
+                    .to_string(),
+            );
+        }
+        let path = std::path::Path::new(mapping_file);
+        if mapping_file.trim().is_empty()
+            || path.is_absolute()
+            || path
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            return Err(format!(
+                "mapping_file '{mapping_file}' must be a relative path inside the plugin directory"
+            ));
+        }
     }
     Ok(manifest)
 }

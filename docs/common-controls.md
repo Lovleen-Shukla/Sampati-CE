@@ -104,6 +104,49 @@ wherever they are shown.
 - `GET /v1/overview` also carries a `common_control_posture` headline summary,
   kept separate from per-framework posture; the two are never blended
   into one number.
+- `GET /v1/common-controls/review-queue?status=pending` — auto-mapping
+  suggestions awaiting a human (see below), with candidates and scores.
+- `POST /v1/common-controls/review-queue/{id}/resolve` — admin only;
+  `{action: "approve" | "create_unique" | "reject", common_control_id?}`.
+
+## Plugin auto-mapping
+
+A plugin that brings a list of controls maps to the catalogue
+automatically on install/sync — no manual configuration. Inputs, all
+optional (old plugins keep working): a compliance pack's own control
+rows, `provides_controls` declared in `manifest.yaml` (id, title, and
+optionally the exact `common_control_id`, description, category,
+keywords, evidence types), `provides_common_controls` exact IDs, and a
+pack `mapping_file` of exact declarations.
+
+Matching rules, in order:
+
+1. **Exact ID** asserted by the author (or the incoming control_id is a
+   catalogue ID; legacy `CC-01`…`CC-28` aliases resolve): mapped as
+   `equivalent`, `review_status: draft`. If that ID is not in the
+   catalogue yet, the control is added under it first, with the plugin
+   recorded as its source.
+2. **Strong text match** (identical normalised titles, or a high score
+   with a clear margin over the runner-up): a draft `related` mapping
+   plus a review-queue entry. `related` never auto-passes, so a machine
+   guess cannot produce a false pass; only an admin approving the queue
+   entry upgrades it to `equivalent` (`review_status: reviewed` — an
+   admin decision, not claimed as expert review).
+3. **Weak or ambiguous match**: review queue only, no mapping row, and
+   no catalogue addition (a near-duplicate would poison future
+   matching). The requirement keeps direct evaluation.
+4. **Unique control** (nothing in the catalogue is close): added to the
+   catalogue automatically under a new `PREFIX-NN` id, `status: draft`,
+   `source_bundle: plugin:<plugin_id>`, provenance recorded, and mapped
+   to itself. A later plugin bringing the same control reuses that
+   entry instead of duplicating it.
+
+The eight bundled packs are the one exception: their rows already carry
+curated draft mappings, and the unmapped remainder is a known
+expert-mapping gap, so auto-mapping does not invent entries for them
+unless they declare new controls. Rows that already have a mapping are
+never given a second guessed one. Re-running sync is idempotent, and a
+rejected suggestion stays rejected.
 
 ## Mapping review checklist
 

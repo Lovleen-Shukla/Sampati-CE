@@ -214,7 +214,7 @@ fn migration_from_existing_v1_preserves_data() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 3);
+    assert_eq!(version, sampati_core::db::Database::CURRENT_SCHEMA_VERSION);
     let old: String = conn
         .query_row("SELECT name FROM organizations WHERE id='old'", [], |r| {
             r.get(0)
