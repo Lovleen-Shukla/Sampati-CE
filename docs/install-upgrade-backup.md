@@ -34,10 +34,38 @@ dashboard is installed separately (Docker or the installer script) —
 and binaries are **not code-signed yet**, so the checksum (downloaded
 from the same release) is the integrity check available today.
 
+## Settings that take effect
+
+Every documented setting in `.env.example` is passed through both Compose
+files (`docker-compose.yml` and `compose.prod.yml`) to the container that
+reads it. A few settings are fixed inside the Docker container by design —
+the API bind address, database path, evidence storage, plugins directory and
+the dashboard's internal API URL live on the Compose volumes/network — and
+the installer warns by name if `.env` sets them to something else in Docker
+mode (they apply to native installs; host ports are `SAMPATI_API_PORT` and
+`SAMPATI_WEB_LISTEN`). Unknown `SAMPATI_*` / `NEXT_PUBLIC_*` settings also
+warn by name, in the installer and at core startup, instead of being ignored
+silently.
+
+The installer only reports success after the core and dashboard health
+checks pass. A failed start prints recent container logs and exits as a
+failure. On success it prints the dashboard URL, where the
+`SAMPATI_BOOTSTRAP_TOKEN` lives (in `.env`), where to sign in, and where the
+demo workspace is.
+
 ## Upgrade
 
 1. Back up first (below).
-2. Docker: pull the new image tag and `docker compose up -d`.
+2. Re-run the installer. It announces the pinned release (currently
+   `v0.1.3-beta`; override with `--version <tag>` / `-Version <tag>`), updates
+   `SAMPATI_VERSION` in the existing `.env` without touching secrets, pulls
+   that image tag in Docker mode, and in native/Docker-build mode moves the
+   installer-managed source checkout to that release tag and verifies it
+   before building. Local edits in that checkout stop the upgrade instead of
+   being overwritten. Running the installer from your own clone builds that
+   checkout and warns when it is not the announced release.
+   Manual Docker: set `SAMPATI_VERSION` in `.env` to the new tag, then
+   `docker compose --env-file .env -f compose.prod.yml pull` and `up -d`.
    Native/binary: replace the binary, keep the same data directory and
    environment, restart.
 3. Check `/healthz`, sign in, and confirm posture/evidence counts.
