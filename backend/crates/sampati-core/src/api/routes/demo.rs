@@ -131,7 +131,7 @@ pub async fn start(
 ) -> Result<Json<Value>, ApiError> {
     let who = caller(manager.primary(), &headers)?;
     if who.is_none() {
-        verify_bootstrap_token(&headers)?;
+        verify_bootstrap_token(&manager.primary().settings, &headers)?;
     }
     let existed = manager.summary().is_some();
     if !existed {
@@ -158,7 +158,7 @@ pub async fn reset(
 ) -> Result<Json<Value>, ApiError> {
     let who = caller(manager.primary(), &headers)?;
     if who.is_none() {
-        verify_bootstrap_token(&headers)?;
+        verify_bootstrap_token(&manager.primary().settings, &headers)?;
     }
     require_editor(&who)?;
     manager.available()?;
@@ -179,7 +179,7 @@ pub async fn remove(
 ) -> Result<Json<Value>, ApiError> {
     let who = caller(manager.primary(), &headers)?;
     if who.is_none() {
-        verify_bootstrap_token(&headers)?;
+        verify_bootstrap_token(&manager.primary().settings, &headers)?;
     }
     require_editor(&who)?;
     manager.available()?;
