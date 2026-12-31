@@ -109,6 +109,114 @@ pub struct MarketplaceFetchResponse {
     pub security_policy: Option<MarketplaceSecurityPolicy>,
     pub plugins: Vec<MarketplaceListing>,
     pub fetch_error: Option<String>,
+    /// True when the live index could not be fetched and `plugins` come
+    /// from the on-disk cache of the last successful fetch.
+    #[serde(default)]
+    pub cached: bool,
+    /// When the cached index was originally fetched (RFC 3339), if cached.
+    #[serde(default)]
+    pub cached_at: Option<String>,
+}
+
+/// On-disk copy of the last successfully fetched marketplace index, so the
+/// plugins page still lists plugins when the network is unavailable. The
+/// cached registry goes through the same pinned-listing filter as a live
+/// fetch, and installs still verify commit SHA and SHA-256 digests.
+#[derive(Debug, Serialize, Deserialize)]
+struct MarketplaceIndexCache {
+    index_url: String,
+    fetched_at: String,
+    registry: MarketplaceRegistry,
+}
+
+/// Where the marketplace index cache lives: `SAMPATI_MARKETPLACE_CACHE_PATH`
+/// when set, otherwise next to the database file (so the demo workspace,
+/// which has its own database, gets its own cache).
+pub fn marketplace_cache_path(settings: &crate::config::Settings) -> PathBuf {
+    if let Ok(raw) = std::env::var("SAMPATI_MARKETPLACE_CACHE_PATH") {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    let anchor = if settings.database_path.as_os_str() == ":memory:" {
+        &settings.storage_dir
+    } else {
+        &settings.database_path
+    };
+    match anchor.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => {
+            parent.join("marketplace-index-cache.json")
+        }
+        _ => PathBuf::from("marketplace-index-cache.json"),
+    }
+}
+
+fn write_index_cache(cache_path: &Path, index_url: &str, registry: &MarketplaceRegistry) {
+    let cache = MarketplaceIndexCache {
+        index_url: index_url.to_string(),
+        fetched_at: crate::db::now_iso(),
+        registry: registry.clone(),
+    };
+    let Ok(raw) = serde_json::to_vec(&cache) else {
+        return;
+    };
+    if let Some(parent) = cache_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    // Write-then-rename so a crash mid-write never leaves a torn cache.
+    let tmp_path = cache_path.with_extension("json.tmp");
+    if std::fs::write(&tmp_path, raw).is_ok() {
+        let _ = std::fs::rename(&tmp_path, cache_path);
+    }
+}
+
+fn read_index_cache(cache_path: &Path, index_url: &str) -> Option<MarketplaceIndexCache> {
+    let raw = std::fs::read(cache_path).ok()?;
+    if raw.len() > MAX_INDEX_BYTES + 64 * 1024 {
+        return None;
+    }
+    let cache: MarketplaceIndexCache = serde_json::from_slice(&raw).ok()?;
+    if cache.index_url != index_url || cache.registry.schema_version != "1.0.0" {
+        return None;
+    }
+    Some(cache)
+}
+
+fn cached_fallback(
+    cache_path: Option<&Path>,
+    index_url: &str,
+    error: String,
+) -> MarketplaceFetchResponse {
+    if let Some(path) = cache_path
+        && let Some(cache) = read_index_cache(path, index_url)
+    {
+        return MarketplaceFetchResponse {
+            enabled: true,
+            index_url: index_url.to_string(),
+            generated_at: cache.registry.generated_at,
+            security_policy: cache.registry.security_policy,
+            plugins: filter_valid_pinned_listings(cache.registry.plugins),
+            fetch_error: Some(format!(
+                "{error} Showing the marketplace index cached at {}; it may be out of date.",
+                cache.fetched_at
+            )),
+            cached: true,
+            cached_at: Some(cache.fetched_at),
+        };
+    }
+    MarketplaceFetchResponse {
+        enabled: true,
+        index_url: index_url.to_string(),
+        generated_at: None,
+        security_policy: None,
+        plugins: Vec::new(),
+        fetch_error: Some(error),
+        cached: false,
+        cached_at: None,
+    }
 }
 
 fn is_hex_len(val: &str, expected_len: usize) -> bool {
@@ -375,6 +483,7 @@ pub async fn fetch_marketplace_index(
     enabled: bool,
     index_url: &str,
     env: &str,
+    cache_path: Option<&Path>,
 ) -> MarketplaceFetchResponse {
     if !enabled {
         return MarketplaceFetchResponse {
@@ -384,6 +493,8 @@ pub async fn fetch_marketplace_index(
             security_policy: None,
             plugins: Vec::new(),
             fetch_error: None,
+            cached: false,
+            cached_at: None,
         };
     }
 
@@ -394,17 +505,17 @@ pub async fn fetch_marketplace_index(
         Ok(raw) => match serde_json::from_slice::<MarketplaceRegistry>(&raw) {
             Ok(reg) => {
                 if reg.schema_version != "1.0.0" {
-                    return MarketplaceFetchResponse {
-                        enabled: true,
-                        index_url: index_url.to_string(),
-                        generated_at: None,
-                        security_policy: None,
-                        plugins: Vec::new(),
-                        fetch_error: Some(format!(
-                            "Unsupported marketplace index schema_version '{}'",
+                    return cached_fallback(
+                        cache_path,
+                        index_url,
+                        format!(
+                            "Unsupported marketplace index schema_version '{}'.",
                             reg.schema_version
-                        )),
-                    };
+                        ),
+                    );
+                }
+                if let Some(path) = cache_path {
+                    write_index_cache(path, index_url, &reg);
                 }
                 MarketplaceFetchResponse {
                     enabled: true,
@@ -413,25 +524,17 @@ pub async fn fetch_marketplace_index(
                     security_policy: reg.security_policy,
                     plugins: filter_valid_pinned_listings(reg.plugins),
                     fetch_error: None,
+                    cached: false,
+                    cached_at: None,
                 }
             }
-            Err(e) => MarketplaceFetchResponse {
-                enabled: true,
-                index_url: index_url.to_string(),
-                generated_at: None,
-                security_policy: None,
-                plugins: Vec::new(),
-                fetch_error: Some(format!("Invalid marketplace registry JSON: {e}")),
-            },
+            Err(e) => cached_fallback(
+                cache_path,
+                index_url,
+                format!("Invalid marketplace registry JSON: {e}."),
+            ),
         },
-        Err(err) => MarketplaceFetchResponse {
-            enabled: true,
-            index_url: index_url.to_string(),
-            generated_at: None,
-            security_policy: None,
-            plugins: Vec::new(),
-            fetch_error: Some(err),
-        },
+        Err(err) => cached_fallback(cache_path, index_url, format!("{err}.")),
     }
 }
 
@@ -772,5 +875,88 @@ mod tests {
         let restored = listing("pending", None, None, None);
         sync_revoked_versions(&conn, &[restored]).unwrap();
         assert!(!is_version_revoked(&conn, "vendor.sample", "0.1.0").unwrap());
+    }
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+
+    fn registry_json() -> String {
+        serde_json::json!({
+            "schema_version": "1.0.0",
+            "generated_at": "2027-01-01T00:00:00Z",
+            "plugins": [{
+                "schema_version": "1.0.0",
+                "plugin_id": "cached-plugin",
+                "name": "Cached Plugin",
+                "description": "Listed from cache while offline",
+                "plugin_type": "platform",
+                "license": "MIT",
+                "repository": "https://example.invalid/cached-plugin",
+                "author": { "name": "Example" },
+                "latest_verified_version": null,
+                "versions": [{
+                    "version": "0.1.0",
+                    "commit_sha": "a".repeat(40),
+                    "archive_url": "https://example.invalid/plugin.tgz",
+                    "artifact_sha256": "b".repeat(64),
+                    "manifest_sha256": "c".repeat(64),
+                    "sdk_version": "1.0.0",
+                    "published_at": "2027-01-01T00:00:00Z",
+                    "verification": { "status": "pending" }
+                }]
+            }]
+        })
+        .to_string()
+    }
+
+    #[tokio::test]
+    async fn offline_fetch_falls_back_to_cached_index() {
+        let dir = std::env::temp_dir().join(format!(
+            "sampati-marketplace-cache-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let index_path = dir.join("registry.json");
+        let cache_path = dir.join("cache.json");
+        std::fs::write(&index_path, registry_json()).unwrap();
+        let index_url = format!("file://{}", index_path.display());
+
+        let live = fetch_marketplace_index(true, &index_url, "test", Some(&cache_path)).await;
+        assert!(!live.cached, "{:?}", live.fetch_error);
+        assert_eq!(live.plugins.len(), 1);
+        assert!(cache_path.exists(), "successful fetch must write the cache");
+
+        // Network/source gone: the same URL now fails, cache serves listings.
+        std::fs::remove_file(&index_path).unwrap();
+        let offline = fetch_marketplace_index(true, &index_url, "test", Some(&cache_path)).await;
+        assert!(offline.cached);
+        assert!(offline.cached_at.is_some());
+        assert_eq!(offline.plugins.len(), 1);
+        assert_eq!(offline.plugins[0].plugin_id, "cached-plugin");
+        assert!(
+            offline
+                .fetch_error
+                .as_deref()
+                .unwrap_or_default()
+                .contains("cached"),
+            "{:?}",
+            offline.fetch_error
+        );
+
+        // A cache written for a different index URL is never served.
+        let other = fetch_marketplace_index(
+            true,
+            "file:///nonexistent/other-registry.json",
+            "test",
+            Some(&cache_path),
+        )
+        .await;
+        assert!(!other.cached);
+        assert!(other.plugins.is_empty());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

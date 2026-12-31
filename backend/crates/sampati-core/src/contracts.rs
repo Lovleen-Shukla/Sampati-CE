@@ -402,7 +402,7 @@ pub struct HealthCheckResult {
     pub details: MapValue,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct CollectContext {
     pub instance_id: String,
     pub org_id: String,
@@ -411,6 +411,20 @@ pub struct CollectContext {
     pub config: MapValue,
     #[serde(default)]
     pub secrets: HashMap<String, String>,
+}
+
+impl std::fmt::Debug for CollectContext {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut secret_fields: Vec<&String> = self.secrets.keys().collect();
+        secret_fields.sort();
+        f.debug_struct("CollectContext")
+            .field("instance_id", &self.instance_id)
+            .field("org_id", &self.org_id)
+            .field("entity_id", &self.entity_id)
+            .field("config", &self.config)
+            .field("secret_fields", &secret_fields)
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

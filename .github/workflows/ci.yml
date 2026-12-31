@@ -1,3 +1,5 @@
+# Every action is pinned to an immutable commit SHA (version in the trailing
+# comment); Dependabot's github-actions ecosystem proposes deliberate bumps.
 name: Sampati CE CI
 
 on:
@@ -18,15 +20,15 @@ permissions:
 jobs:
   backend:
     name: Rust Core Engine & Subprocess Plugin E2E
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout Sampati CE
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: sampati
 
       - name: Checkout Companion Sampati SDK (MIT) for Frozen Schema Verification
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: VayuX-Systems/sampati-plugin-sdk
           # Pinned: bump deliberately in a PR that runs full CI; do not float on a branch.
@@ -34,17 +36,18 @@ jobs:
           path: sampati-sdk
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: "22"
+          node-version: "22.24.0"
 
       - name: Install Rust Toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: "1.100.1"
           components: rustfmt, clippy
 
       - name: Cache Cargo Build
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: sampati/backend
 
@@ -126,15 +129,15 @@ jobs:
 
   frontend:
     name: Next.js Dashboard Lint, Typecheck & Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: "22"
+          node-version: "22.24.0"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -150,10 +153,10 @@ jobs:
 
   compose-and-secrets:
     name: Docker Compose Config & Secret Scan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -180,14 +183,17 @@ jobs:
           docker compose --env-file "$tmp/install/.env" -f compose.prod.yml config -q
           docker compose --env-file "$tmp/install/.env" -f docker-compose.yml config -q
           grep -v '^SAMPATI_API_KEY_DIGEST_SECRET=' "$tmp/install/.env" >"$tmp/missing.env"
-          if docker compose --env-file "$tmp/missing.env" -f compose.prod.yml config -q 2>/dev/null; then
-            echo "FAIL: compose.prod.yml must reject missing SAMPATI_API_KEY_DIGEST_SECRET" >&2
-            exit 1
-          fi
-          if docker compose --env-file "$tmp/missing.env" -f docker-compose.yml config -q 2>/dev/null; then
-            echo "FAIL: docker-compose.yml must reject missing SAMPATI_API_KEY_DIGEST_SECRET" >&2
-            exit 1
-          fi
+          # Secret files are a supported alternative to direct secret
+          # values, so compose config must succeed with only *_FILE set.
+          # The core itself refuses to start in production when a required
+          # secret is missing in both forms (see the smoke job below).
+          cat > "$tmp/secret-files.env" <<'ENVEOF'
+          SAMPATI_ENCRYPTION_KEYS_FILE=/run/secrets/encryption_keys
+          SAMPATI_JWT_SECRET_FILE=/run/secrets/jwt_secret
+          SAMPATI_API_KEY_DIGEST_SECRET_FILE=/run/secrets/api_key_digest_secret
+          ENVEOF
+          docker compose --env-file "$tmp/secret-files.env" -f compose.prod.yml config -q
+          docker compose --env-file "$tmp/secret-files.env" -f docker-compose.yml config -q
 
       - name: Secret Scan (Gitleaks CLI with SHA-256 verification)
         run: |
@@ -201,7 +207,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Build Core & Frontend Images
         run: |

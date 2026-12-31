@@ -614,4 +614,7 @@ export interface MarketplaceFetchResponse {
   security_policy: MarketplaceSecurityPolicy | null;
   plugins: MarketplaceListing[];
   fetch_error: string | null;
+  /** True when listings come from the offline cache of the last good fetch. */
+  cached?: boolean;
+  cached_at?: string | null;
 }

@@ -267,3 +267,69 @@ async fn bootstrap_is_locked_in_production_without_configured_token() {
         .unwrap();
     assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn body_limit_gate_applies_per_route_class() {
+    // The Content-Length gate covers handlers that never extract a body
+    // (demo start) and applies the upload/archive classes only to their
+    // own routes, not to the whole API.
+    let app = test_app(vec!["http://localhost:3000".to_string()]);
+
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/v1/demo/start")
+                .header(header::CONTENT_LENGTH, 2 * 1024 * 1024)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/v1/evidence/manual/upload")
+                .header(header::CONTENT_LENGTH, 11 * 1024 * 1024)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+    // 2 MiB is over the JSON limit but inside the archive class, so the
+    // archive route must not be stopped by the gate (auth rejects instead).
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/v1/plugins/install")
+                .header(header::CONTENT_LENGTH, 2 * 1024 * 1024)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_ne!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+    // And the same declared size on a JSON route is stopped.
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/v1/marketplace/install")
+                .header(header::CONTENT_LENGTH, 2 * 1024 * 1024)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+}

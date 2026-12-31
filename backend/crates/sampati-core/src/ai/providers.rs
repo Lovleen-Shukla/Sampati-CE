@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use serde_json::json;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct AiProviderConfig {
     pub provider: String,
     pub model: String,
@@ -10,6 +10,19 @@ pub struct AiProviderConfig {
     pub api_key: String,
     pub timeout_seconds: u64,
     pub enabled: bool,
+}
+
+impl std::fmt::Debug for AiProviderConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AiProviderConfig")
+            .field("provider", &self.provider)
+            .field("model", &self.model)
+            .field("base_url", &self.base_url)
+            .field("api_key_present", &!self.api_key.is_empty())
+            .field("timeout_seconds", &self.timeout_seconds)
+            .field("enabled", &self.enabled)
+            .finish()
+    }
 }
 
 impl AiProviderConfig {

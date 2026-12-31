@@ -12,7 +12,7 @@ import * as marketplace from "../../src/lib/marketplace.ts";
 const catalogueText = readFileSync(new URL("../../src/i18n/en.json", import.meta.url), "utf8");
 const catalogue = JSON.parse(catalogueText);
 const translate = (key: string) => translateWith({ en: catalogue }, "en", key);
-const files = ["app/plugins/page.tsx", "app/plugins/install-sections.tsx", "components/SchemaConfigForm.tsx", "lib/marketplace-badges.ts"];
+const files = ["app/plugins/page.tsx", "app/plugins/install-sections.tsx", "app/plugins/marketplace-section.tsx", "app/plugins/jobs-section.tsx", "app/plugins/badge-class.ts", "components/SchemaConfigForm.tsx", "lib/marketplace-badges.ts"];
 const sources = new Map(files.map((file) => {
   const text = readFileSync(new URL(`../../src/${file}`, import.meta.url), "utf8");
   return [file, ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith("tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS)];
@@ -66,6 +66,9 @@ function load(file: string, options: { states?: unknown[]; translate?: (key: str
       if (name === "@/components/AppShell") return { AppShell: (props: { children: React.ReactNode }) => React.createElement("div", null, props.children) };
       if (name === "@/components/SchemaConfigForm") return { SchemaConfigForm: "schema-form" };
       if (name === "./install-sections") return { ArchiveInstallSection: "archive-section", YamlInstallSection: "yaml-section" };
+      if (name === "./marketplace-section") return load("app/plugins/marketplace-section.tsx", options).exports;
+      if (name === "./jobs-section") return load("app/plugins/jobs-section.tsx", options).exports;
+      if (name === "./badge-class") return load("app/plugins/badge-class.ts", options).exports;
       if (name === "@/lib/marketplace-badges") return badges;
       if (name === "@/lib/marketplace") return marketplace;
       if (name === "@/lib/api-client") return { api: {} };

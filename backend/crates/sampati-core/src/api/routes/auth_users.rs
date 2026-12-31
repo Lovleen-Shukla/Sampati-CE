@@ -77,19 +77,19 @@ fn session_expires_at_iso(expires_at: i64) -> String {
         .to_rfc3339()
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct LoginRequest {
     pub email: String,
     pub password: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct ChangePasswordRequest {
     pub current_password: String,
     pub new_password: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct CreateUserRequest {
     pub email: String,
     pub full_name: String,
@@ -98,11 +98,52 @@ pub struct CreateUserRequest {
     pub role: String,
 }
 
+// Password-bearing request bodies must never appear in debug output.
+impl std::fmt::Debug for LoginRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LoginRequest")
+            .field("email", &self.email)
+            .field("password", &"[redacted]")
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for ChangePasswordRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChangePasswordRequest")
+            .field("current_password", &"[redacted]")
+            .field("new_password", &"[redacted]")
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for CreateUserRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CreateUserRequest")
+            .field("email", &self.email)
+            .field("full_name", &self.full_name)
+            .field("password", &"[redacted]")
+            .field("role", &self.role)
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for UpdateUserRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("UpdateUserRequest")
+            .field("role", &self.role)
+            .field("is_active", &self.is_active)
+            .field("full_name", &self.full_name)
+            .field("new_password_present", &self.new_password.is_some())
+            .finish()
+    }
+}
+
 fn default_role() -> String {
     "viewer".to_string()
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct UpdateUserRequest {
     pub role: Option<String>,
     pub is_active: Option<bool>,

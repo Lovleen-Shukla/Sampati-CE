@@ -10,3 +10,4 @@ Welcome to the documentation hub for **`sampati-ce`** ([`../README.md`](../READM
 - **[Admin Password Recovery (`password-recovery.md`)](password-recovery.md)** — Locked out? The owner-only local reset command, session revocation, and the honest 2FA scope for this edition.
 - **[Threat Model (`threat-model.md`)](threat-model.md)** — Security mitigations & local-first guarantees.
 - **[Contributor & Open-Core Licensing Guide](contributor-licensing.md)** — Repo split (`AGPL-3.0-or-later` / `MIT` / `PCL`), one-way [CLA](../CONTRIBUTOR_LICENSE_AGREEMENT.md), and DCO rules.
+- **[Supply Chain, Secrets and Container Hardening](supply-chain.md)** — Pinned actions and toolchains, image scanning/SBOM/attestation, required checks, secret files and compose hardening.

@@ -23,4 +23,6 @@ Email **`contact@vayuxsystems.com`** with subject `[SECURITY] Sampati CE: <brief
 - **Auth & browser hardening:** Argon2id passwords, HS256 JWTs with `jti` revocation denylist, `HttpOnly; SameSite=Lax` cookies, CSRF `Origin` checks, login brute-force rate limiting, CSV formula-injection neutralization, and strict HTTP security headers.
 - **AI data handling:** Deterministic Verhoeff-checked Indian PII redaction (Aadhaar, PAN, GSTIN, email, Indian phone) runs before any outbound prompt; optional zero-egress local Ollama provider.
 
+- **Supply chain:** GitHub Actions and base images are pinned to immutable SHAs/digests, release images are Trivy-scanned with SBOM and build-provenance attestations, and required CI/DCO/CLA checks block merging. Details and known gaps: [`docs/supply-chain.md`](docs/supply-chain.md).
+
 See [`docs/threat-model.md`](docs/threat-model.md) for the full threat model.

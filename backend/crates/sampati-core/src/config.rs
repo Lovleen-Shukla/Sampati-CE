@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use rand::RngCore;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Settings {
     pub env: String,
     pub log_level: String,
@@ -44,6 +44,51 @@ pub struct Settings {
     pub bootstrap_token: Option<String>,
 }
 
+/// Secrets must never reach logs or panic messages through `{:?}`, so
+/// `Settings` formats every secret field as a fixed redaction marker and
+/// only reports whether optional secrets are present.
+impl std::fmt::Debug for Settings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Settings")
+            .field("env", &self.env)
+            .field("log_level", &self.log_level)
+            .field("bind_addr", &self.bind_addr)
+            .field("database_path", &self.database_path)
+            .field("storage_dir", &self.storage_dir)
+            .field("plugins_dir", &self.plugins_dir)
+            .field("encryption_keys", &"[redacted]")
+            .field("jwt_secret", &"[redacted]")
+            .field("api_key_digest_secret", &"[redacted]")
+            .field("jwt_expire_minutes", &self.jwt_expire_minutes)
+            .field("auth_cookie_name", &self.auth_cookie_name)
+            .field("auth_cookie_secure", &self.auth_cookie_secure)
+            .field("cors_origins", &self.cors_origins)
+            .field("enforce_csrf_origin", &self.enforce_csrf_origin)
+            .field("login_rate_limit_max", &self.login_rate_limit_max)
+            .field(
+                "login_rate_limit_window_seconds",
+                &self.login_rate_limit_window_seconds,
+            )
+            .field("max_upload_bytes", &self.max_upload_bytes)
+            .field("default_org_name", &self.default_org_name)
+            .field("default_entity_name", &self.default_entity_name)
+            .field("default_entity_industry", &self.default_entity_industry)
+            .field("ai_provider", &self.ai_provider)
+            .field("ai_model", &self.ai_model)
+            .field("ai_api_key_present", &!self.ai_api_key.is_empty())
+            .field("ai_base_url", &self.ai_base_url)
+            .field("ai_timeout_seconds", &self.ai_timeout_seconds)
+            .field("scheduler_enabled", &self.scheduler_enabled)
+            .field("marketplace_enabled", &self.marketplace_enabled)
+            .field("marketplace_index_url", &self.marketplace_index_url)
+            .field("demo_mode_enabled", &self.demo_mode_enabled)
+            .field("demo_dir", &self.demo_dir)
+            .field("demo_workspace", &self.demo_workspace)
+            .field("bootstrap_token_present", &self.bootstrap_token.is_some())
+            .finish()
+    }
+}
+
 /// The demo workspace lives next to the primary database unless told otherwise, so it ends up on
 /// the same volume and is never inside the primary database file.
 fn default_demo_dir(database_path: &std::path::Path, storage_dir: &std::path::Path) -> PathBuf {
@@ -74,6 +119,53 @@ fn env_bool(key: &str, default: bool) -> bool {
     }
 }
 
+/// Read a secret from `NAME`, or from the file named by `NAME_FILE`
+/// (Docker/Kubernetes secret mounts). Setting both is an error rather than
+/// a silent choice, and file contents are never included in error text.
+fn env_secret(name: &str) -> Result<Option<String>, String> {
+    let direct = std::env::var(name)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+    let file_var = format!("{name}_FILE");
+    let file_path = std::env::var(&file_var)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+    match (direct, file_path) {
+        (Some(_), Some(_)) => Err(format!("Set only one of {name} and {file_var}, not both")),
+        (Some(value), None) => Ok(Some(value)),
+        (None, Some(path)) => {
+            let raw = std::fs::read_to_string(&path).map_err(|e| {
+                format!("Failed reading secret file for {name} from {file_var} path: {e}")
+            })?;
+            let value = raw.trim().to_string();
+            if value.is_empty() {
+                return Err(format!("Secret file for {name} ({file_var}) is empty"));
+            }
+            Ok(Some(value))
+        }
+        (None, None) => Ok(None),
+    }
+}
+
+/// The secret part of a `version:secret` encryption-key entry, or the whole
+/// entry when it carries no version prefix.
+fn encryption_key_secret(entry: &str) -> &str {
+    match entry.split_once(':') {
+        Some((version, secret))
+            if !version.is_empty()
+                && version.len() <= 32
+                && version
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') =>
+        {
+            secret
+        }
+        _ => entry,
+    }
+}
+
 fn generate_ephemeral_secret(num_bytes: usize) -> String {
     let mut buf = vec![0u8; num_bytes];
     rand::rng().fill_bytes(&mut buf);
@@ -86,7 +178,7 @@ impl Settings {
         let env = env_or("SAMPATI_ENV", "development").to_lowercase();
         let is_prod = env == "production" || env == "staging";
 
-        let raw_enc = std::env::var("SAMPATI_ENCRYPTION_KEYS").unwrap_or_default();
+        let raw_enc = env_secret("SAMPATI_ENCRYPTION_KEYS")?.unwrap_or_default();
         let mut encryption_keys: Vec<String> = raw_enc
             .split(',')
             .map(str::trim)
@@ -104,10 +196,7 @@ impl Settings {
             encryption_keys.push(generate_ephemeral_secret(32));
         }
 
-        let mut jwt_secret = std::env::var("SAMPATI_JWT_SECRET")
-            .unwrap_or_default()
-            .trim()
-            .to_string();
+        let mut jwt_secret = env_secret("SAMPATI_JWT_SECRET")?.unwrap_or_default();
         if jwt_secret.is_empty() {
             if is_prod {
                 return Err(
@@ -119,10 +208,8 @@ impl Settings {
         if is_prod && jwt_secret.len() < 32 {
             return Err("SAMPATI_JWT_SECRET must be at least 32 characters".to_string());
         }
-        let mut api_key_digest_secret = std::env::var("SAMPATI_API_KEY_DIGEST_SECRET")
-            .unwrap_or_default()
-            .trim()
-            .to_string();
+        let mut api_key_digest_secret =
+            env_secret("SAMPATI_API_KEY_DIGEST_SECRET")?.unwrap_or_default();
         if api_key_digest_secret.is_empty() {
             if is_prod {
                 return Err(
@@ -149,6 +236,17 @@ impl Settings {
         {
             return Err(
                 "Placeholder template secrets from .env.example cannot be used in staging/production"
+                    .to_string(),
+            );
+        }
+
+        if is_prod
+            && encryption_keys
+                .iter()
+                .any(|k| encryption_key_secret(k).len() < 32)
+        {
+            return Err(
+                "Every SAMPATI_ENCRYPTION_KEYS entry must carry at least 32 characters of key material in staging/production (use a generated 32-byte base64 key)"
                     .to_string(),
             );
         }
@@ -209,7 +307,7 @@ impl Settings {
                 .unwrap_or_default(),
             ai_provider: env_or("SAMPATI_AI_PROVIDER", "none").to_lowercase(),
             ai_model: std::env::var("SAMPATI_AI_MODEL").unwrap_or_default(),
-            ai_api_key: std::env::var("SAMPATI_AI_API_KEY").unwrap_or_default(),
+            ai_api_key: env_secret("SAMPATI_AI_API_KEY")?.unwrap_or_default(),
             ai_base_url: std::env::var("SAMPATI_AI_BASE_URL").unwrap_or_default(),
             ai_timeout_seconds: env_or("SAMPATI_AI_TIMEOUT_SECONDS", "30")
                 .parse::<u64>()
@@ -224,10 +322,7 @@ impl Settings {
             demo_mode_enabled: env_bool("SAMPATI_DEMO_MODE_ENABLED", true),
             demo_dir,
             demo_workspace: false,
-            bootstrap_token: std::env::var("SAMPATI_BOOTSTRAP_TOKEN")
-                .ok()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty()),
+            bootstrap_token: env_secret("SAMPATI_BOOTSTRAP_TOKEN")?,
         })
     }
 
@@ -335,6 +430,21 @@ const KNOWN_ENV_VARS: &[&str] = &[
     "SAMPATI_REPO_URL",
     "SAMPATI_GIT_BRANCH",
     "SAMPATI_RAW_BASE_URL",
+    "SAMPATI_ENCRYPTION_KEYS_FILE",
+    "SAMPATI_JWT_SECRET_FILE",
+    "SAMPATI_API_KEY_DIGEST_SECRET_FILE",
+    "SAMPATI_BOOTSTRAP_TOKEN_FILE",
+    "SAMPATI_AI_API_KEY_FILE",
+    "SAMPATI_MARKETPLACE_CACHE_PATH",
+    "SAMPATI_CORE_PIDS_LIMIT",
+    "SAMPATI_CORE_MEMORY_LIMIT",
+    "SAMPATI_CORE_CPUS",
+    "SAMPATI_WEB_PIDS_LIMIT",
+    "SAMPATI_WEB_MEMORY_LIMIT",
+    "SAMPATI_WEB_CPUS",
+    "SAMPATI_CADDY_PIDS_LIMIT",
+    "SAMPATI_CADDY_MEMORY_LIMIT",
+    "SAMPATI_CADDY_CPUS",
     "SAMPATI_OFFLINE",
     "SAMPATI_NO_START",
     "SAMPATI_YES",
@@ -390,5 +500,68 @@ mod tests {
     #[test]
     fn known_settings_do_not_warn() {
         assert!(unknown_env_vars(super::KNOWN_ENV_VARS.iter().copied()).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod secret_handling_tests {
+    use super::*;
+
+    #[test]
+    fn debug_output_never_contains_secret_values() {
+        let dir = std::env::temp_dir();
+        let mut settings = Settings::for_test(&dir);
+        settings.encryption_keys = vec!["v1:sentinel-encryption-value".to_string()];
+        settings.jwt_secret = "sentinel-jwt-value".to_string();
+        settings.api_key_digest_secret = "sentinel-digest-value".to_string();
+        settings.ai_api_key = "sentinel-ai-value".to_string();
+        settings.bootstrap_token = Some("sentinel-bootstrap-value".to_string());
+        let rendered = format!("{settings:?}");
+        for sentinel in [
+            "sentinel-encryption-value",
+            "sentinel-jwt-value",
+            "sentinel-digest-value",
+            "sentinel-ai-value",
+            "sentinel-bootstrap-value",
+        ] {
+            assert!(!rendered.contains(sentinel), "Debug leaked {sentinel}");
+        }
+        assert!(rendered.contains("[redacted]"));
+    }
+
+    #[test]
+    fn secret_file_is_read_and_both_forms_are_rejected() {
+        let name = "SAMPATI_TEST_SECRET_FILE_PROBE";
+        let path =
+            std::env::temp_dir().join(format!("sampati-secret-probe-{}", std::process::id()));
+        std::fs::write(&path, "file-secret-value\n").unwrap();
+        // SAFETY: unique variable names used only by this test.
+        unsafe {
+            std::env::remove_var(name);
+            std::env::set_var(format!("{name}_FILE"), &path);
+        }
+        assert_eq!(
+            env_secret(name).unwrap().as_deref(),
+            Some("file-secret-value")
+        );
+        // SAFETY: unique variable names used only by this test.
+        unsafe { std::env::set_var(name, "direct-value") };
+        assert!(env_secret(name).is_err());
+        // SAFETY: unique variable names used only by this test.
+        unsafe {
+            std::env::remove_var(name);
+            std::env::remove_var(format!("{name}_FILE"));
+        }
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn encryption_key_secret_strips_only_a_valid_version_prefix() {
+        assert_eq!(encryption_key_secret("v2:abcdef"), "abcdef");
+        assert_eq!(encryption_key_secret("plainsecret"), "plainsecret");
+        assert_eq!(
+            encryption_key_secret("not a version:abcdef"),
+            "not a version:abcdef"
+        );
     }
 }

@@ -16,7 +16,8 @@ use crate::contracts::{PluginManifest, redact_secrets_value};
 use crate::core::audit::append_audit_event;
 use crate::core::crypto::store_encrypted_secret;
 use crate::core::marketplace::{
-    fetch_marketplace_index, install_from_marketplace, sync_revoked_versions,
+    fetch_marketplace_index, install_from_marketplace, marketplace_cache_path,
+    sync_revoked_versions,
 };
 use crate::core::pipeline::{
     collect_for_instance, load_plugin_instance_row, test_instance_connection,
@@ -73,7 +74,7 @@ fn instance_row_to_out(row: PluginInstanceRow) -> PluginInstanceOut {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct CreatePluginInstanceRequest {
     pub plugin_id: String,
     pub display_name: String,
@@ -92,10 +93,34 @@ pub struct UpdatePluginInstanceRequest {
     pub enabled: Option<bool>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct RotateSecretRequest {
     pub field_name: String,
     pub new_value: String,
+}
+
+// Secret-bearing request bodies must never appear in debug output.
+impl std::fmt::Debug for CreatePluginInstanceRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut secret_fields: Vec<&String> = self.secrets.keys().collect();
+        secret_fields.sort();
+        f.debug_struct("CreatePluginInstanceRequest")
+            .field("plugin_id", &self.plugin_id)
+            .field("display_name", &self.display_name)
+            .field("config", &self.config)
+            .field("secret_fields", &secret_fields)
+            .field("schedule_cron", &self.schedule_cron)
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for RotateSecretRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RotateSecretRequest")
+            .field("field_name", &self.field_name)
+            .field("new_value", &"[redacted]")
+            .finish()
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -154,16 +179,19 @@ pub async fn marketplace_index(
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let _user = authenticate(&state, &headers)?;
+    let cache_path = marketplace_cache_path(&state.settings);
     let res = fetch_marketplace_index(
         state.settings.marketplace_enabled,
         &state.settings.marketplace_index_url,
         &state.settings.env,
+        Some(&cache_path),
     )
     .await;
-    // Persist revocations from every successful registry fetch so installed
-    // revoked versions stop collecting. A failed fetch keeps the last known
-    // revocations (fail closed).
-    if res.fetch_error.is_none() {
+    // Persist revocations from every successful live registry fetch so
+    // installed revoked versions stop collecting. A failed fetch (including
+    // an offline cache fallback) keeps the last known revocations in place
+    // instead of rewriting them from a stale index (fail closed).
+    if res.fetch_error.is_none() && !res.cached {
         let conn = state.db.lock();
         sync_revoked_versions(&conn, &res.plugins).map_err(ApiError::internal)?;
     }

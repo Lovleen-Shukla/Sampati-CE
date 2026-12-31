@@ -169,7 +169,7 @@ detect_local_repo() {
     return 0
   fi
   if [ -n "${BASH_SOURCE[0]:-}" ]; then
-    candidate="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd || true)"
+    candidate="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)" || candidate=""
   fi
   if [ -n "$candidate" ] && [ -f "$candidate/backend/Cargo.toml" ] && [ -f "$candidate/frontend/package.json" ]; then
     printf "%s" "$candidate"
