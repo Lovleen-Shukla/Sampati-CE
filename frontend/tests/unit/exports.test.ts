@@ -20,6 +20,7 @@ function makeRecord(overrides: Partial<ExportRecord> = {}): ExportRecord {
     checksum: "a".repeat(64),
     row_count: 12,
     created_at: "2026-12-28T10:15:00Z",
+    expires_at: "2027-03-28T10:15:00Z",
     ...overrides,
   };
 }

@@ -12,7 +12,13 @@ use serde_json::{Value, json};
 use crate::api::AppState;
 use crate::api::auth::authenticate;
 use crate::api::error::ApiError;
-use crate::core::exporters::generate_export_pooled;
+use sha2::{Digest, Sha256};
+
+use crate::core::audit::append_audit_event;
+use crate::core::exporters::{
+    ExportPreview, export_expires_at, export_is_expired, generate_export_pooled, preview_export,
+    purge_expired_exports,
+};
 use crate::core::storage::sanitize_filename;
 use crate::db::{AuditEventRow, JobRunRow, parse_dt};
 use crate::worker::list_job_runs;
@@ -27,6 +33,31 @@ pub struct ExportSummaryOut {
     pub checksum: String,
     pub row_count: i64,
     pub created_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn summary_out(
+    id: String,
+    scope: Value,
+    format: String,
+    status: String,
+    created_by: String,
+    checksum: String,
+    row_count: i64,
+    created_at: DateTime<Utc>,
+) -> ExportSummaryOut {
+    ExportSummaryOut {
+        expires_at: export_expires_at(created_at),
+        id,
+        scope,
+        format,
+        status,
+        created_by,
+        checksum,
+        row_count,
+        created_at,
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -59,6 +90,7 @@ pub async fn list_exports(
     let user = authenticate(&state, &headers)?;
     let scope = user.scope();
     let conn = state.db.lock();
+    purge_expired_exports(&conn, &scope, Utc::now()).map_err(ApiError::internal)?;
 
     let mut stmt = conn
         .prepare(
@@ -70,16 +102,16 @@ pub async fn list_exports(
     let rows = stmt
         .query_map(params![&scope.org_id, &scope.entity_id], |r| {
             let scope_str: String = r.get(1)?;
-            Ok(ExportSummaryOut {
-                id: r.get(0)?,
-                scope: serde_json::from_str(&scope_str).unwrap_or_else(|_| json!({})),
-                format: r.get(2)?,
-                status: r.get(3)?,
-                created_by: r.get(4)?,
-                checksum: r.get(5)?,
-                row_count: r.get(6)?,
-                created_at: parse_dt(&r.get::<_, String>(7)?),
-            })
+            Ok(summary_out(
+                r.get(0)?,
+                serde_json::from_str(&scope_str).unwrap_or_else(|_| json!({})),
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+                parse_dt(&r.get::<_, String>(7)?),
+            ))
         })
         .map_err(|e| ApiError::internal(format!("Failed mapping exports: {e}")))?
         .collect::<Result<Vec<_>, _>>()
@@ -116,17 +148,75 @@ pub async fn create_export(
 
     Ok((
         StatusCode::CREATED,
-        Json(ExportSummaryOut {
-            id: row.id,
-            scope: row.scope,
-            format: row.format,
-            status: row.status,
-            created_by: row.created_by,
-            checksum: row.checksum,
-            row_count: row.row_count,
-            created_at: row.created_at,
-        }),
+        Json(summary_out(
+            row.id,
+            row.scope,
+            row.format,
+            row.status,
+            row.created_by,
+            row.checksum,
+            row.row_count,
+            row.created_at,
+        )),
     ))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PreviewExportRequest {
+    pub framework: Option<String>,
+    pub status: Option<String>,
+}
+
+/// What an export with this scope would contain, without generating one:
+/// row counts by status, how much is still unknown, and sample rows.
+pub async fn preview_export_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<PreviewExportRequest>,
+) -> Result<Json<ExportPreview>, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    let scope = user.scope();
+    let conn = state.db.lock();
+    let preview = preview_export(
+        &conn,
+        &scope,
+        &user.email,
+        req.framework.as_deref(),
+        req.status.as_deref(),
+    )
+    .map_err(ApiError::bad_request)?;
+    Ok(Json(preview))
+}
+
+/// Delete one stored export now instead of waiting for it to expire.
+pub async fn delete_export(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+    let user = authenticate(&state, &headers)?;
+    let scope = user.scope();
+    let conn = state.db.lock();
+    let removed = conn
+        .execute(
+            "DELETE FROM exports WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
+            params![&id, &scope.org_id, &scope.entity_id],
+        )
+        .map_err(|e| ApiError::internal(format!("Failed deleting export: {e}")))?;
+    if removed == 0 {
+        return Err(ApiError::not_found("Export not found"));
+    }
+    append_audit_event(
+        &conn,
+        &scope.org_id,
+        Some(&scope.entity_id),
+        &user.email,
+        "export.delete",
+        &id,
+        json!({}),
+    )
+    .map_err(ApiError::internal)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn download_export(
@@ -150,6 +240,14 @@ pub async fn download_export(
     let (format, scope_str, checksum, content, created_at) =
         row.ok_or_else(|| ApiError::not_found("Export not found"))?;
 
+    if export_is_expired(parse_dt(&created_at), Utc::now()) {
+        purge_expired_exports(&conn, &scope, Utc::now()).map_err(ApiError::internal)?;
+        return Err(ApiError::new(
+            StatusCode::GONE,
+            "This export has expired and was deleted. Generate a fresh export.",
+        ));
+    }
+
     let (content_type, body_bytes): (&'static str, Vec<u8>) = match format.as_str() {
         "pdf" => {
             let decoded = BASE64_STANDARD
@@ -160,6 +258,27 @@ pub async fn download_export(
         "csv" => ("text/csv; charset=utf-8", content.into_bytes()),
         _ => ("application/json; charset=utf-8", content.into_bytes()),
     };
+
+    // Verify the stored content still matches its checksum before
+    // handing it out. A corrupted or tampered export must never
+    // download as if it were the report that was generated.
+    let mut hasher = Sha256::new();
+    hasher.update(&body_bytes);
+    if hex::encode(hasher.finalize()) != checksum {
+        return Err(ApiError::internal(
+            "Stored export content does not match its SHA-256 checksum, so it was not downloaded. Generate a fresh export.",
+        ));
+    }
+    append_audit_event(
+        &conn,
+        &scope.org_id,
+        Some(&scope.entity_id),
+        &user.email,
+        "export.download",
+        &id,
+        json!({"format": format, "checksum": checksum}),
+    )
+    .map_err(ApiError::internal)?;
 
     let scope_val: Value = serde_json::from_str(&scope_str).unwrap_or_else(|_| json!({}));
     let date_part = parse_dt(&created_at).format("%Y-%m-%d").to_string();

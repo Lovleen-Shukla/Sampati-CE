@@ -382,6 +382,14 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
             get(routes::exports_jobs::list_exports).post(routes::exports_jobs::create_export),
         )
         .route(
+            "/v1/exports/preview",
+            post(routes::exports_jobs::preview_export_handler),
+        )
+        .route(
+            "/v1/exports/{id}",
+            axum::routing::delete(routes::exports_jobs::delete_export),
+        )
+        .route(
             "/v1/exports/{id}/download",
             get(routes::exports_jobs::download_export),
         )

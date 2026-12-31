@@ -11,6 +11,7 @@ import type {
   EvidenceRecord,
   ExplainFindingResponse,
   ExportFormat,
+  ExportPreview,
   ExportRecord,
   Finding,
   FindingDetail,
@@ -479,6 +480,16 @@ export const api = {
       method: "POST",
     }),
   listExports: () => request<ExportRecord[]>("/v1/exports"),
+  previewExport: (framework?: string, status?: string) =>
+    request<ExportPreview>("/v1/exports/preview", {
+      method: "POST",
+      body: JSON.stringify({
+        framework: framework || null,
+        status: status || null,
+      }),
+    }),
+  deleteExport: (id: string) =>
+    request<void>(`/v1/exports/${encodeURIComponent(id)}`, { method: "DELETE" }),
   createExport: (format: ExportFormat, framework?: string, status?: string) =>
     request<ExportRecord>("/v1/exports", {
       method: "POST",

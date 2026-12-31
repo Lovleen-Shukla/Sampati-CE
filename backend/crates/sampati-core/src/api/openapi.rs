@@ -415,6 +415,19 @@ fn paths_evidence_findings_ai() -> Value {
                 "responses": { "201": { "description": "Created export", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ExportRecord" } } } } }
             }
         },
+        "/v1/exports/preview": {
+            "post": {
+                "summary": "Preview what an export scope would contain without generating it",
+                "responses": { "200": { "description": "Export preview with row counts, readiness and sample rows" }, "400": { "description": "Unknown framework or status" } }
+            }
+        },
+        "/v1/exports/{id}": {
+            "delete": {
+                "summary": "Delete a stored export before it expires",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "204": { "description": "Export deleted" } }
+            }
+        },
         "/v1/exports/{id}/download": {
             "get": {
                 "summary": "Download generated export report",
@@ -1001,7 +1014,7 @@ fn schemas_exports_jobs_ai() -> Value {
     json!({
         "ExportRecord": {
             "type": "object",
-            "required": ["id", "scope", "format", "status", "created_by", "checksum", "row_count", "created_at"],
+            "required": ["id", "scope", "format", "status", "created_by", "checksum", "row_count", "created_at", "expires_at"],
             "properties": {
                 "id": { "type": "string" },
                 "scope": { "type": "object" },
@@ -1010,7 +1023,8 @@ fn schemas_exports_jobs_ai() -> Value {
                 "created_by": { "type": "string" },
                 "checksum": { "type": "string" },
                 "row_count": { "type": "integer" },
-                "created_at": { "type": "string" }
+                "created_at": { "type": "string" },
+                "expires_at": { "type": "string" }
             }
         },
         "JobRun": {

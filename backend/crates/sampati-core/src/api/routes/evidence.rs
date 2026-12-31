@@ -703,10 +703,11 @@ pub async fn upload_manual_evidence(
 
     if state.settings.demo_workspace {
         // The demo shares a disk with the real workspace, so uploads into it are capped in total.
+        // Seeded sample documents do not count against the visitor allowance.
         let used: i64 = {
             let conn = state.db.lock();
             conn.query_row(
-                "SELECT COALESCE(SUM(size_bytes), 0) FROM manual_evidence_uploads",
+                "SELECT COALESCE(SUM(size_bytes), 0) FROM manual_evidence_uploads WHERE submitted_by <> 'demo-seed'",
                 [],
                 |r| r.get(0),
             )

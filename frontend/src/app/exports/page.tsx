@@ -15,7 +15,7 @@ import { AppShell } from "@/components/AppShell";
 import { CopyChip } from "@/components/CopyChip";
 import { t } from "@/i18n";
 import { api, downloadExportRecord, exportAndDownload } from "@/lib/api-client";
-import type { ExportFormat, ExportRecord, FrameworkSummary } from "@/lib/openapi.types";
+import type { ExportFormat, ExportPreview, ExportRecord, FrameworkSummary } from "@/lib/openapi.types";
 
 function formatScopeLabel(scope: Record<string, unknown>): string {
   const fw = typeof scope?.framework === "string" && scope.framework.trim() ? scope.framework.trim() : t("findings.allFrameworks");
@@ -44,6 +44,10 @@ export default function ExportsPage() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<ExportPreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const defaultScopeAppliedRef = useRef(false);
   const inFlightRef = useRef(false);
   const downloadInFlightRef = useRef<string | null>(null);
 
@@ -62,6 +66,50 @@ export default function ExportsPage() {
   useEffect(() => {
     load();
   }, []);
+
+  // Sensible default scope: start with a single framework so the first
+  // report is readable instead of hundreds of unknown rows across every
+  // installed pack. All frameworks stays one selection away.
+  useEffect(() => {
+    if (defaultScopeAppliedRef.current || frameworks.length === 0) return;
+    defaultScopeAppliedRef.current = true;
+    setFrameworkFilter((current) => current || frameworks[0].framework);
+  }, [frameworks]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setPreviewLoading(true);
+    api
+      .previewExport(frameworkFilter || undefined, statusFilter || undefined)
+      .then((result) => {
+        if (!cancelled) setPreview(result);
+      })
+      .catch(() => {
+        if (!cancelled) setPreview(null);
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [frameworkFilter, statusFilter]);
+
+  const handleDelete = async (exp: ExportRecord) => {
+    if (deletingId !== null) return;
+    setDeletingId(exp.id);
+    setError(null);
+    setSuccessMessage(null);
+    try {
+      await api.deleteExport(exp.id);
+      setExportsList((rows) => rows.filter((row) => row.id !== exp.id));
+      setSuccessMessage(t("exports.deletedNotice"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("exports.downloadFailed"));
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const handleQuickExport = async (format: ExportFormat) => {
     if (inFlightRef.current) return;
@@ -196,7 +244,7 @@ export default function ExportsPage() {
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-6 lg:justify-end">
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || preview?.row_count === 0}
               aria-busy={activeFormat === "pdf"}
               onClick={() => handleQuickExport("pdf")}
               className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-action px-3.5 py-2 text-sm font-semibold text-action-text shadow-sm transition hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 disabled:opacity-60"
@@ -211,7 +259,7 @@ export default function ExportsPage() {
 
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || preview?.row_count === 0}
               aria-busy={activeFormat === "csv"}
               onClick={() => handleQuickExport("csv")}
               className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-line bg-card px-3.5 py-2 text-sm font-semibold text-primary shadow-2xs transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 disabled:opacity-60"
@@ -226,7 +274,7 @@ export default function ExportsPage() {
 
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || preview?.row_count === 0}
               aria-busy={activeFormat === "json"}
               onClick={() => handleQuickExport("json")}
               className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-line-strong bg-card px-3.5 py-2 text-sm font-semibold text-primary shadow-2xs transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 disabled:opacity-60"
@@ -239,6 +287,53 @@ export default function ExportsPage() {
               {activeFormat === "json" ? t("exports.generatingJson") : t("exports.generateJson")}
             </button>
           </div>
+        </div>
+
+        <div
+          aria-live="polite"
+          className="mt-4 rounded-xl border border-line bg-surface-muted px-4 py-3 text-sm text-primary"
+        >
+          <p className="text-xs font-bold uppercase tracking-wider">{t("exports.previewTitle")}</p>
+          {previewLoading && !preview ? (
+            <p className="mt-1 text-xs text-muted">{t("exports.previewLoading")}</p>
+          ) : preview ? (
+            <>
+              <p className="mt-1 font-semibold">
+                {t("exports.previewRows").replace("{count}", String(preview.row_count))}
+                {" · "}
+                {preview.readiness.label}
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                {t("exports.previewCounts")
+                  .replace("{pass}", String(preview.pass_count))
+                  .replace("{fail}", String(preview.fail_count))
+                  .replace("{partial}", String(preview.partial_count))
+                  .replace("{unknown}", String(preview.unknown_count))
+                  .replace("{unevaluated}", String(preview.unevaluated_count))}
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
+                {t("exports.previewEvidence")
+                  .replace("{evidence}", String(preview.evidence_reference_count))
+                  .replace("{citations}", String(preview.citation_count))}
+              </p>
+              {preview.warning && (
+                <p className="mt-1.5 text-xs font-medium text-danger-strong">{preview.warning}</p>
+              )}
+              {preview.sample_rows.length > 0 && (
+                <ul className="mt-2 space-y-0.5 text-xs text-muted">
+                  {preview.sample_rows.slice(0, 5).map((row) => (
+                    <li key={`${row.framework}-${row.control_id}`}>
+                      <span className="font-mono font-semibold text-primary">{row.control_id}</span>{" "}
+                      {row.control_title} · {row.status}
+                      {row.is_unevaluated ? " · never evaluated" : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : null}
+          <p className="mt-2 text-xs text-muted">{t("exports.defaultScopeNote")}</p>
+          <p className="mt-0.5 text-xs text-muted">{t("exports.retentionNote")}</p>
         </div>
       </section>
 
@@ -380,6 +475,12 @@ export default function ExportsPage() {
                         </td>
                         <td className="tabular-nums px-4 py-3.5 text-xs text-muted">
                           {formatDateTime(currentLocale(), exp.created_at)}
+                      {exp.expires_at && (
+                        <span className="block">
+                          {t("exports.expiresLabel")}{" "}
+                          {formatDateTime(currentLocale(), exp.expires_at)}
+                        </span>
+                      )}
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           <button
@@ -402,6 +503,17 @@ export default function ExportsPage() {
                               <Download className="h-3.5 w-3.5" aria-hidden="true" />
                             )}
                             {t("exports.download")}
+                          </button>{" "}
+                      <button
+                        type="button"
+                        disabled={deletingId === exp.id}
+                        onClick={() => handleDelete(exp)}
+                        aria-label={t("exports.deleteLabel").replace(/\{(format|id)\}/g, (_, name: string) =>
+                          name === "format" ? String(exp.format.toUpperCase()) : String(exp.id.slice(0, 8))
+                        )}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3 py-1.5 text-xs font-semibold text-danger-strong transition hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 disabled:opacity-60"
+                      >
+                            {t("exports.delete")}
                           </button>
                         </td>
                       </tr>
