@@ -32,6 +32,8 @@ Commercial Enterprise Edition features (multi-entity CA/CS console, scoped audit
 
 ## 4. Third-Party Dependencies
 
+Bundled fonts: the Noto Sans Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada and Malayalam fonts (Regular and Bold) under `backend/crates/sampati-core/assets/fonts/` are from the Noto project, Copyright Google LLC, licensed under the **SIL Open Font License 1.1**. They are used to render Indian scripts in PDF exports (subsetted and embedded in each generated PDF) and remain under the OFL; they are not covered by this repository's AGPL-3.0-or-later licence.
+
 Runtime and development dependencies are pinned in [`backend/Cargo.toml`](backend/Cargo.toml), [`backend/Cargo.lock`](backend/Cargo.lock), [`frontend/package.json`](frontend/package.json), and [`frontend/package-lock.json`](frontend/package-lock.json).
 
 ---

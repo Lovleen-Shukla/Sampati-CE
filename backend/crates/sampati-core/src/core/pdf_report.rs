@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Self-contained pure-Rust PDF 1.4 compliance audit report renderer.
 //!
-//! Uses standard PDF Type1 fonts (Helvetica, Helvetica-Bold, Courier) and
-//! `flate2` FlateDecode compression with zero external font or binary
-//! dependencies. Non-ASCII characters unsupported by Type1 ASCII/WinAnsi
-//! encoding are explicitly normalized (never silently dropped), and a visible
-//! report notice is rendered whenever normalization occurs.
+//! Latin text uses the standard PDF Type1 fonts (Helvetica, Helvetica-Bold,
+//! Courier), so Latin report layout is unchanged. Devanagari and the other
+//! major Indian scripts (Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu,
+//! Kannada, Malayalam) plus the rupee sign are shaped with HarfBuzz rules
+//! and rendered with subsetted embedded Noto Sans fonts, with a ToUnicode
+//! map so the text also extracts correctly. Characters in scripts that are
+//! not supported yet are marked with `?`, counted, and flagged with a
+//! visible report notice; they are never silently dropped.
 
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write;
+use std::rc::Rc;
 
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
@@ -89,83 +95,484 @@ impl Font {
     }
 }
 
-fn measure_text_width(text: &str, font: Font, font_size: f32) -> f32 {
-    let total_thousandths: u32 = text
-        .chars()
-        .map(|c| u32::from(font.char_width_thousandths(c)))
-        .sum();
-    (total_thousandths as f32) * font_size / 1000.0
+/// Indian scripts rendered with embedded Unicode fonts in PDF exports.
+///
+/// Latin text keeps using the standard PDF Type1 fonts (Helvetica,
+/// Helvetica-Bold, Courier) so existing Latin report layout is unchanged.
+/// Runs in the scripts below are shaped with `rustybuzz` (a HarfBuzz port,
+/// so conjuncts, matra reordering and mark positioning are correct) and
+/// drawn with subsetted embedded TrueType fonts. A `ToUnicode` map is
+/// written for every embedded font, so Hindi and other supported-script
+/// text also survives copy/paste and text extraction from the PDF.
+///
+/// Bundled fonts: Noto Sans Devanagari, Bengali, Gurmukhi, Gujarati, Oriya,
+/// Tamil, Telugu, Kannada and Malayalam (Regular and Bold) from the Noto
+/// project (https://github.com/notofonts), Copyright Google LLC, licensed
+/// under the SIL Open Font License 1.1. The OFL permits bundling and
+/// embedding; the fonts themselves remain under the OFL and are not covered
+/// by this crate's AGPL licence. Only the glyphs a report actually uses are
+/// embedded in that report's PDF (subsetted at render time), and only for
+/// scripts that appear in the report.
+///
+/// Scripts not listed here (for example Arabic/Urdu, Chinese, or Latin
+/// Extended) are not rendered yet: those characters are marked with `?`,
+/// counted, and flagged with a visible notice in the report.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum IndicScript {
+    Devanagari,
+    Bengali,
+    Gurmukhi,
+    Gujarati,
+    Oriya,
+    Tamil,
+    Telugu,
+    Kannada,
+    Malayalam,
 }
 
-/// Normalizes UTF-8 text into printable ASCII safe for Type1 PDF fonts.
-///
-/// Returns `(normalized_text, replaced_char_count)`. Original UTF-8 data in
-/// `AuditReportData` is never mutated.
-pub fn normalize_pdf_text(input: &str) -> (String, usize) {
-    let mut out = String::with_capacity(input.len());
-    let mut replaced = 0usize;
+impl IndicScript {
+    fn from_char(ch: char) -> Option<Self> {
+        match ch as u32 {
+            // Devanagari, Devanagari Extended, Devanagari Extended-A.
+            0x0900..=0x097F | 0xA8E0..=0xA8FF | 0x11B00..=0x11B5F => Some(Self::Devanagari),
+            0x0980..=0x09FF => Some(Self::Bengali),
+            0x0A00..=0x0A7F => Some(Self::Gurmukhi),
+            0x0A80..=0x0AFF => Some(Self::Gujarati),
+            0x0B00..=0x0B7F => Some(Self::Oriya),
+            0x0B80..=0x0BFF => Some(Self::Tamil),
+            0x0C00..=0x0C7F => Some(Self::Telugu),
+            0x0C80..=0x0CFF => Some(Self::Kannada),
+            0x0D00..=0x0D7F => Some(Self::Malayalam),
+            _ => None,
+        }
+    }
 
-    for ch in input.chars() {
-        match ch {
-            '\x20'..='\x7E' => out.push(ch),
-            '\n' | '\r' | '\t' | '\u{00A0}' => out.push(' '),
-            '₹' => {
-                out.push_str("INR ");
-                replaced += 1;
+    fn font_data(self, bold: bool) -> &'static [u8] {
+        // Noto Sans Indic fonts, SIL Open Font License 1.1 (see enum docs).
+        match (self, bold) {
+            (Self::Devanagari, false) => {
+                include_bytes!("../../assets/fonts/NotoSansDevanagari-Regular.ttf")
             }
-            '—' | '–' | '−' => {
-                out.push('-');
-                replaced += 1;
+            (Self::Devanagari, true) => {
+                include_bytes!("../../assets/fonts/NotoSansDevanagari-Bold.ttf")
             }
-            '‘' | '’' => {
-                out.push('\'');
-                replaced += 1;
+            (Self::Bengali, false) => {
+                include_bytes!("../../assets/fonts/NotoSansBengali-Regular.ttf")
             }
-            '“' | '”' => {
-                out.push('"');
-                replaced += 1;
+            (Self::Bengali, true) => include_bytes!("../../assets/fonts/NotoSansBengali-Bold.ttf"),
+            (Self::Gurmukhi, false) => {
+                include_bytes!("../../assets/fonts/NotoSansGurmukhi-Regular.ttf")
             }
-            '…' => {
-                out.push_str("...");
-                replaced += 1;
+            (Self::Gurmukhi, true) => {
+                include_bytes!("../../assets/fonts/NotoSansGurmukhi-Bold.ttf")
             }
-            '•' | '·' => {
-                out.push('*');
-                replaced += 1;
+            (Self::Gujarati, false) => {
+                include_bytes!("../../assets/fonts/NotoSansGujarati-Regular.ttf")
             }
-            '→' => {
-                out.push_str("->");
-                replaced += 1;
+            (Self::Gujarati, true) => {
+                include_bytes!("../../assets/fonts/NotoSansGujarati-Bold.ttf")
             }
-            '←' => {
-                out.push_str("<-");
-                replaced += 1;
+            (Self::Oriya, false) => include_bytes!("../../assets/fonts/NotoSansOriya-Regular.ttf"),
+            (Self::Oriya, true) => include_bytes!("../../assets/fonts/NotoSansOriya-Bold.ttf"),
+            (Self::Tamil, false) => include_bytes!("../../assets/fonts/NotoSansTamil-Regular.ttf"),
+            (Self::Tamil, true) => include_bytes!("../../assets/fonts/NotoSansTamil-Bold.ttf"),
+            (Self::Telugu, false) => {
+                include_bytes!("../../assets/fonts/NotoSansTelugu-Regular.ttf")
             }
-            '≤' => {
-                out.push_str("<=");
-                replaced += 1;
+            (Self::Telugu, true) => include_bytes!("../../assets/fonts/NotoSansTelugu-Bold.ttf"),
+            (Self::Kannada, false) => {
+                include_bytes!("../../assets/fonts/NotoSansKannada-Regular.ttf")
             }
-            '≥' => {
-                out.push_str(">=");
-                replaced += 1;
+            (Self::Kannada, true) => include_bytes!("../../assets/fonts/NotoSansKannada-Bold.ttf"),
+            (Self::Malayalam, false) => {
+                include_bytes!("../../assets/fonts/NotoSansMalayalam-Regular.ttf")
             }
-            '×' => {
-                out.push('x');
-                replaced += 1;
-            }
-            '§' => {
-                out.push_str("Sec. ");
-                replaced += 1;
-            }
-            c if c.is_control() => {}
-            _ => {
-                out.push('?');
-                replaced += 1;
+            (Self::Malayalam, true) => {
+                include_bytes!("../../assets/fonts/NotoSansMalayalam-Bold.ttf")
             }
         }
     }
 
-    (out, replaced)
+    fn base_font_name(self, bold: bool) -> &'static str {
+        match (self, bold) {
+            (Self::Devanagari, false) => "NotoSansDevanagari",
+            (Self::Devanagari, true) => "NotoSansDevanagari-Bold",
+            (Self::Bengali, false) => "NotoSansBengali",
+            (Self::Bengali, true) => "NotoSansBengali-Bold",
+            (Self::Gurmukhi, false) => "NotoSansGurmukhi",
+            (Self::Gurmukhi, true) => "NotoSansGurmukhi-Bold",
+            (Self::Gujarati, false) => "NotoSansGujarati",
+            (Self::Gujarati, true) => "NotoSansGujarati-Bold",
+            (Self::Oriya, false) => "NotoSansOriya",
+            (Self::Oriya, true) => "NotoSansOriya-Bold",
+            (Self::Tamil, false) => "NotoSansTamil",
+            (Self::Tamil, true) => "NotoSansTamil-Bold",
+            (Self::Telugu, false) => "NotoSansTelugu",
+            (Self::Telugu, true) => "NotoSansTelugu-Bold",
+            (Self::Kannada, false) => "NotoSansKannada",
+            (Self::Kannada, true) => "NotoSansKannada-Bold",
+            (Self::Malayalam, false) => "NotoSansMalayalam",
+            (Self::Malayalam, true) => "NotoSansMalayalam-Bold",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+struct EmbeddedFontKey {
+    script: IndicScript,
+    bold: bool,
+}
+
+fn embedded_font_has_glyph(key: EmbeddedFontKey, ch: char) -> bool {
+    thread_local! {
+        static CACHE: RefCell<HashMap<(EmbeddedFontKey, char), bool>> =
+            RefCell::new(HashMap::new());
+    }
+    CACHE.with(|cache| {
+        if let Some(hit) = cache.borrow().get(&(key, ch)) {
+            return *hit;
+        }
+        let has_glyph = ttf_parser::Face::parse(key.script.font_data(key.bold), 0)
+            .map(|face| face.glyph_index(ch).is_some())
+            .unwrap_or(false);
+        cache.borrow_mut().insert((key, ch), has_glyph);
+        has_glyph
+    })
+}
+
+#[derive(Debug, Clone, Copy)]
+struct ShapedGlyph {
+    glyph_id: u16,
+    /// Byte offset of the source cluster in the shaped run text.
+    cluster: u32,
+    /// All metrics below are in thousandths of an em.
+    x_advance: f32,
+    x_offset: f32,
+    y_offset: f32,
+    /// Glyph advance width from the font `hmtx` table.
+    width: f32,
+}
+
+#[derive(Debug)]
+struct ShapedRun {
+    glyphs: Vec<ShapedGlyph>,
+    /// Total advance in thousandths of an em.
+    advance: f32,
+}
+
+/// Shapes one embedded-font run with HarfBuzz rules (via `rustybuzz`).
+/// Results are cached per thread because wrapping measures the same words
+/// that drawing later renders.
+fn shape_embedded_run(key: EmbeddedFontKey, text: &str) -> Rc<ShapedRun> {
+    thread_local! {
+        static CACHE: RefCell<HashMap<(EmbeddedFontKey, String), Rc<ShapedRun>>> =
+            RefCell::new(HashMap::new());
+    }
+    CACHE.with(|cache| {
+        if let Some(hit) = cache.borrow().get(&(key, text.to_string())) {
+            return Rc::clone(hit);
+        }
+        let shaped = Rc::new(shape_embedded_run_uncached(key, text));
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= 4096 {
+            cache.clear();
+        }
+        cache.insert((key, text.to_string()), Rc::clone(&shaped));
+        shaped
+    })
+}
+
+fn shape_embedded_run_uncached(key: EmbeddedFontKey, text: &str) -> ShapedRun {
+    let data = key.script.font_data(key.bold);
+    let Some(face) = rustybuzz::Face::from_slice(data, 0) else {
+        return ShapedRun {
+            glyphs: Vec::new(),
+            advance: 0.0,
+        };
+    };
+    let scale = 1000.0 / (face.units_per_em() as f32).max(1.0);
+    let ttf_face = ttf_parser::Face::parse(data, 0).ok();
+
+    let mut buffer = rustybuzz::UnicodeBuffer::new();
+    buffer.push_str(text);
+    buffer.guess_segment_properties();
+    let glyph_buffer = rustybuzz::shape(&face, &[], buffer);
+
+    let mut glyphs = Vec::with_capacity(glyph_buffer.len());
+    let mut advance = 0.0_f32;
+    for (info, pos) in glyph_buffer
+        .glyph_infos()
+        .iter()
+        .zip(glyph_buffer.glyph_positions())
+    {
+        let x_advance = pos.x_advance as f32 * scale;
+        advance += x_advance;
+        let width = ttf_face
+            .as_ref()
+            .and_then(|f| {
+                f.glyph_hor_advance(ttf_parser::GlyphId(
+                    u16::try_from(info.glyph_id).unwrap_or(0),
+                ))
+            })
+            .map(|w| f32::from(w) * scale)
+            .unwrap_or(x_advance);
+        glyphs.push(ShapedGlyph {
+            glyph_id: u16::try_from(info.glyph_id).unwrap_or(0),
+            cluster: info.cluster,
+            x_advance,
+            x_offset: pos.x_offset as f32 * scale,
+            y_offset: pos.y_offset as f32 * scale,
+            width,
+        });
+    }
+    ShapedRun { glyphs, advance }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RunKind {
+    Latin,
+    Embedded(EmbeddedFontKey),
+}
+
+#[derive(Debug, Clone)]
+struct TextRun {
+    kind: RunKind,
+    text: String,
+}
+
+fn push_run_text(runs: &mut Vec<TextRun>, kind: RunKind, text: &str) {
+    if text.is_empty() {
+        return;
+    }
+    if let Some(last) = runs.last_mut()
+        && last.kind == kind
+    {
+        last.text.push_str(text);
+        return;
+    }
+    runs.push(TextRun {
+        kind,
+        text: text.to_string(),
+    });
+}
+
+/// Splits text into Latin (Type1) and embedded-font runs.
+///
+/// Returns `(runs, replaced_char_count)` where the count covers only
+/// characters that had to be marked with `?` because no bundled font can
+/// render them. Common punctuation is transliterated to ASCII equivalents
+/// (as before, to keep Latin layout unchanged) and is not counted.
+/// Supported Indian-script characters and the rupee sign are preserved
+/// exactly and rendered with the embedded fonts.
+fn prepare_text_runs(input: &str, font: Font) -> (Vec<TextRun>, usize) {
+    let bold = matches!(font, Font::Bold);
+    let mut runs: Vec<TextRun> = Vec::new();
+    let mut replaced = 0usize;
+
+    for ch in input.chars() {
+        match ch {
+            '\x20'..='\x7E' => push_run_text(&mut runs, RunKind::Latin, &ch.to_string()),
+            '\n' | '\r' | '\t' | '\u{00A0}' => push_run_text(&mut runs, RunKind::Latin, " "),
+            '₹' => {
+                // Render the rupee sign with the surrounding script font
+                // when there is one, otherwise Devanagari. Every bundled
+                // Noto Sans Indic font carries U+20B9.
+                let script = match runs.last().map(|r| r.kind) {
+                    Some(RunKind::Embedded(key)) => key.script,
+                    _ => IndicScript::Devanagari,
+                };
+                let key = EmbeddedFontKey { script, bold };
+                if embedded_font_has_glyph(key, ch) {
+                    push_run_text(&mut runs, RunKind::Embedded(key), "₹");
+                } else {
+                    push_run_text(&mut runs, RunKind::Latin, "INR ");
+                }
+            }
+            '—' | '–' | '−' => push_run_text(&mut runs, RunKind::Latin, "-"),
+            '‘' | '’' => push_run_text(&mut runs, RunKind::Latin, "'"),
+            '“' | '”' => push_run_text(&mut runs, RunKind::Latin, "\""),
+            '…' => push_run_text(&mut runs, RunKind::Latin, "..."),
+            '•' | '·' => push_run_text(&mut runs, RunKind::Latin, "*"),
+            '→' => push_run_text(&mut runs, RunKind::Latin, "->"),
+            '←' => push_run_text(&mut runs, RunKind::Latin, "<-"),
+            '≤' => push_run_text(&mut runs, RunKind::Latin, "<="),
+            '≥' => push_run_text(&mut runs, RunKind::Latin, ">="),
+            '×' => push_run_text(&mut runs, RunKind::Latin, "x"),
+            '§' => push_run_text(&mut runs, RunKind::Latin, "Sec. "),
+            '\u{200C}' | '\u{200D}' => {
+                // Joiner controls only have meaning inside a shaped run.
+                if let Some(last) = runs.last_mut()
+                    && matches!(last.kind, RunKind::Embedded(_))
+                {
+                    last.text.push(ch);
+                }
+            }
+            c if c.is_control() => {}
+            c => {
+                if let Some(script) = IndicScript::from_char(c) {
+                    let key = EmbeddedFontKey { script, bold };
+                    if embedded_font_has_glyph(key, c) {
+                        push_run_text(&mut runs, RunKind::Embedded(key), &c.to_string());
+                    } else {
+                        push_run_text(&mut runs, RunKind::Latin, "?");
+                        replaced += 1;
+                    }
+                } else if matches!(c as u32, 0x0300..=0x036F) {
+                    // Combining mark: keep it with a shaped run, otherwise
+                    // drop it (the base letter stays readable) and count it.
+                    if let Some(last) = runs.last_mut()
+                        && matches!(last.kind, RunKind::Embedded(_))
+                    {
+                        last.text.push(c);
+                    } else {
+                        replaced += 1;
+                    }
+                } else {
+                    push_run_text(&mut runs, RunKind::Latin, "?");
+                    replaced += 1;
+                }
+            }
+        }
+    }
+
+    (runs, replaced)
+}
+
+fn run_width_thousandths(run: &TextRun, font: Font) -> f32 {
+    match run.kind {
+        RunKind::Latin => run
+            .text
+            .chars()
+            .map(|c| f32::from(font.char_width_thousandths(c)))
+            .sum(),
+        RunKind::Embedded(key) => shape_embedded_run(key, &run.text).advance,
+    }
+}
+
+/// True for characters that must never start a wrapped line: Indic vowel
+/// signs, virama, nukta, anusvara and similar marks, plus joiners. The
+/// Indic Unicode blocks share the ISCII layout, so mark positions are the
+/// same offsets within every block.
+fn is_cluster_continuation(ch: char) -> bool {
+    let code = ch as u32;
+    if matches!(
+        code,
+        0x0300..=0x036F | 0x200C | 0x200D | 0xA8E0..=0xA8F1 | 0x11B00..=0x11B09
+    ) {
+        return true;
+    }
+    if IndicScript::from_char(ch).is_some() {
+        let offset = code & 0x7F;
+        return matches!(
+            offset,
+            0x00..=0x03 | 0x3A..=0x4D | 0x51..=0x57 | 0x62..=0x63 | 0x70..=0x74
+        );
+    }
+    false
+}
+
+/// Splits text into grapheme-like clusters that are safe line-break units:
+/// a base character plus its marks, and consonants joined by a virama or
+/// joiner stay in one cluster so shaping never breaks across lines.
+fn split_cluster_atoms(text: &str) -> Vec<String> {
+    let mut atoms = Vec::new();
+    let mut current = String::new();
+    let mut prev: Option<char> = None;
+    for ch in text.chars() {
+        let prev_is_joiner = prev.is_some_and(|p| {
+            let code = p as u32;
+            code == 0x200C
+                || code == 0x200D
+                || (IndicScript::from_char(p).is_some() && (code & 0x7F) == 0x4D)
+        });
+        if !current.is_empty() && !prev_is_joiner && !is_cluster_continuation(ch) {
+            atoms.push(std::mem::take(&mut current));
+        }
+        current.push(ch);
+        prev = Some(ch);
+    }
+    if !current.is_empty() {
+        atoms.push(current);
+    }
+    atoms
+}
+
+/// Truncates text to a point width without splitting a cluster, appending
+/// `...` when anything was cut.
+fn truncate_to_width(text: &str, font: Font, font_size: f32, max_width_pt: f32) -> String {
+    let (clean, _) = normalize_pdf_text(text);
+    if measure_text_width(&clean, font, font_size) <= max_width_pt {
+        return clean;
+    }
+    let ellipsis_w = measure_text_width("...", font, font_size);
+    let mut out = String::new();
+    let mut out_w = 0.0_f32;
+    for atom in split_cluster_atoms(&clean) {
+        let atom_w = measure_text_width(&atom, font, font_size);
+        if out_w + atom_w + ellipsis_w > max_width_pt {
+            break;
+        }
+        out.push_str(&atom);
+        out_w += atom_w;
+    }
+    format!("{}...", out.trim_end())
+}
+
+/// One embedded font as used by a single report: the CIDs assigned to its
+/// glyphs. A distinct CID is assigned per (glyph, source cluster) pair so
+/// the `ToUnicode` map can reproduce the original text exactly even when
+/// one glyph serves several different clusters.
+#[derive(Debug, Default)]
+struct UsedEmbeddedFont {
+    resource_name: String,
+    cid_by_glyph: BTreeMap<(u16, String), u16>,
+    cid_glyph: BTreeMap<u16, u16>,
+    cid_unicode: BTreeMap<u16, String>,
+    cid_width: BTreeMap<u16, u16>,
+}
+
+impl UsedEmbeddedFont {
+    fn cid_for(&mut self, glyph_id: u16, unicode: String, width_thousandths: f32) -> u16 {
+        let key = (glyph_id, unicode);
+        if let Some(cid) = self.cid_by_glyph.get(&key) {
+            return *cid;
+        }
+        let next = self.cid_glyph.len() + 1;
+        if next > 0xFFFE {
+            // CID space exhausted (not reachable for report-sized text):
+            // reuse the first CID rather than failing the export.
+            return 1;
+        }
+        let cid = next as u16;
+        self.cid_glyph.insert(cid, glyph_id);
+        self.cid_unicode.insert(cid, key.1.clone());
+        self.cid_width
+            .insert(cid, width_thousandths.round().clamp(0.0, 65535.0) as u16);
+        self.cid_by_glyph.insert(key, cid);
+        cid
+    }
+}
+
+fn measure_text_width(text: &str, font: Font, font_size: f32) -> f32 {
+    let (runs, _) = prepare_text_runs(text, font);
+    let total_thousandths: f32 = runs
+        .iter()
+        .map(|run| run_width_thousandths(run, font))
+        .sum();
+    total_thousandths * font_size / 1000.0
+}
+
+/// Prepares UTF-8 text for the PDF renderer.
+///
+/// Supported Indian-script characters and the rupee sign are preserved
+/// exactly (they render with embedded fonts); common punctuation is
+/// transliterated to ASCII equivalents. Returns
+/// `(prepared_text, replaced_char_count)` where the count covers only
+/// characters marked with `?` because no bundled font can render them.
+/// Original UTF-8 data in `AuditReportData` is never mutated.
+pub fn normalize_pdf_text(input: &str) -> (String, usize) {
+    let (runs, replaced) = prepare_text_runs(input, Font::Regular);
+    (runs.into_iter().map(|run| run.text).collect(), replaced)
 }
 
 fn escape_pdf_literal(ascii: &str) -> String {
@@ -182,8 +589,9 @@ fn escape_pdf_literal(ascii: &str) -> String {
 }
 
 fn wrap_text(text: &str, max_width_pt: f32, font: Font, font_size: f32) -> Vec<String> {
-    // Normalize first so width measurement and wrapping operate strictly on
-    // printable ASCII and never panic on multi-byte UTF-8 boundaries.
+    // Prepare first so width measurement and wrapping see the same runs
+    // (Latin transliteration, embedded-script text preserved) that drawing
+    // will render, and never split multi-byte UTF-8 boundaries.
     let (clean, _) = normalize_pdf_text(text);
     let trimmed = clean.trim();
     if trimmed.is_empty() {
@@ -206,14 +614,17 @@ fn wrap_text(text: &str, max_width_pt: f32, font: Font, font_size: f32) -> Vec<S
                 lines.push(std::mem::take(&mut current));
                 current_w = 0.0;
             }
-            for ch in word.chars() {
-                let ch_w = (f32::from(font.char_width_thousandths(ch))) * font_size / 1000.0;
-                if !current.is_empty() && current_w + ch_w > effective_max_w {
+            // Split an over-long word at cluster boundaries so a matra,
+            // virama conjunct or joiner sequence is never broken across
+            // lines (which would change how the text shapes).
+            for atom in split_cluster_atoms(word) {
+                let atom_w = measure_text_width(&atom, font, font_size);
+                if !current.is_empty() && current_w + atom_w > effective_max_w {
                     lines.push(std::mem::take(&mut current));
                     current_w = 0.0;
                 }
-                current.push(ch);
-                current_w += ch_w;
+                current.push_str(&atom);
+                current_w += atom_w;
             }
         } else if current.is_empty() {
             current.push_str(word);
@@ -300,6 +711,7 @@ fn count_report_normalizations(report: &AuditReportData) -> usize {
 struct PdfCanvas {
     pages: Vec<Vec<String>>,
     y: f32,
+    embedded_fonts: BTreeMap<EmbeddedFontKey, UsedEmbeddedFont>,
 }
 
 impl PdfCanvas {
@@ -307,6 +719,7 @@ impl PdfCanvas {
         Self {
             pages: vec![Vec::new()],
             y: PAGE_H - MARGIN_T,
+            embedded_fonts: BTreeMap::new(),
         }
     }
 
@@ -366,19 +779,16 @@ impl PdfCanvas {
         size: f32,
         rgb: (f32, f32, f32),
     ) {
-        let (clean, _) = normalize_pdf_text(text);
-        let lit = escape_pdf_literal(&clean);
-        self.current_ops().push(format!(
-            "BT /{} {:.1} Tf {:.3} {:.3} {:.3} rg 1 0 0 1 {:.2} {:.2} Tm ({}) Tj ET",
-            font.pdf_name(),
-            size,
-            rgb.0,
-            rgb.1,
-            rgb.2,
+        let ops = render_text_ops(
+            &mut self.embedded_fonts,
             x,
             y_baseline,
-            lit
-        ));
+            text,
+            font,
+            size,
+            rgb,
+        );
+        self.current_ops().extend(ops);
     }
 
     fn draw_section_heading(&mut self, title: &str) {
@@ -411,10 +821,17 @@ impl PdfCanvas {
     fn stamp_footers(&mut self, report_id: &str) {
         let total = self.pages.len();
         let short_id: String = report_id.chars().take(12).collect();
-        let (left_clean, _) = normalize_pdf_text(&format!(
-            "Sampati Community Edition | Report ID: {short_id}"
-        ));
-        let left_lit = escape_pdf_literal(&left_clean);
+        // Rendered through the same run pipeline as body text so a
+        // non-Latin report ID still renders instead of turning into '?'.
+        let left_ops = render_text_ops(
+            &mut self.embedded_fonts,
+            MARGIN_L,
+            28.0,
+            &format!("Sampati Community Edition | Report ID: {short_id}"),
+            Font::Regular,
+            7.5,
+            SLATE_600,
+        );
 
         for (idx, ops) in self.pages.iter_mut().enumerate() {
             let page_num = idx + 1;
@@ -432,10 +849,7 @@ impl PdfCanvas {
                 PAGE_W - MARGIN_R,
                 40.0
             ));
-            ops.push(format!(
-                "BT /F1 7.5 Tf {:.3} {:.3} {:.3} rg 1 0 0 1 {:.2} 28.00 Tm ({}) Tj ET",
-                SLATE_600.0, SLATE_600.1, SLATE_600.2, MARGIN_L, left_lit
-            ));
+            ops.extend(left_ops.iter().cloned());
             ops.push(format!(
                 "BT /F1 7.5 Tf {:.3} {:.3} {:.3} rg 1 0 0 1 {:.2} 28.00 Tm ({}) Tj ET",
                 SLATE_600.0, SLATE_600.1, SLATE_600.2, right_x, right_lit
@@ -447,12 +861,32 @@ impl PdfCanvas {
         let page_count = self.pages.len();
         // Object layout:
         // 1: Catalog, 2: Pages, 3: F1 Helvetica, 4: F2 Helvetica-Bold, 5: F3 Courier
-        // For page i (0-indexed): content_id = 6 + i*2, page_id = 7 + i*2
-        let mut objects: Vec<(usize, Vec<u8>)> = Vec::with_capacity(5 + page_count * 2);
+        // Then six objects per embedded font actually used, then a
+        // content/page pair per page.
+        let mut objects: Vec<(usize, Vec<u8>)> = Vec::new();
+        let mut next_id = 6usize;
 
+        let mut font_resources = String::from("/F1 3 0 R /F2 4 0 R /F3 5 0 R");
+        for (key, used) in &self.embedded_fonts {
+            let type0_id = next_id;
+            objects.extend(build_embedded_font_objects(
+                *key,
+                used,
+                type0_id,
+                next_id + 1,
+                next_id + 2,
+                next_id + 3,
+                next_id + 4,
+                next_id + 5,
+            )?);
+            font_resources.push_str(&format!(" /{} {} 0 R", used.resource_name, type0_id));
+            next_id += 6;
+        }
+
+        let first_content_id = next_id;
         let mut kid_refs = Vec::with_capacity(page_count);
         for i in 0..page_count {
-            kid_refs.push(format!("{} 0 R", 7 + i * 2));
+            kid_refs.push(format!("{} 0 R", first_content_id + i * 2 + 1));
         }
 
         objects.push((1, b"<< /Type /Catalog /Pages 2 0 R >>".to_vec()));
@@ -482,40 +916,25 @@ impl PdfCanvas {
         ));
 
         for (i, ops) in self.pages.into_iter().enumerate() {
-            let content_id = 6 + i * 2;
-            let page_id = 7 + i * 2;
+            let content_id = first_content_id + i * 2;
+            let page_id = content_id + 1;
             let stream_raw = ops.join("\n");
-            let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
-            encoder
-                .write_all(stream_raw.as_bytes())
-                .map_err(|e| format!("PDF zlib compression error: {e}"))?;
-            let compressed = encoder
-                .finish()
-                .map_err(|e| format!("PDF zlib finalize error: {e}"))?;
-
-            let mut content_obj = Vec::with_capacity(compressed.len() + 64);
-            content_obj.extend_from_slice(
-                format!(
-                    "<< /Length {} /Filter /FlateDecode >>\nstream\n",
-                    compressed.len()
-                )
-                .as_bytes(),
-            );
-            content_obj.extend_from_slice(&compressed);
-            content_obj.extend_from_slice(b"\nendstream");
-            objects.push((content_id, content_obj));
+            objects.push((content_id, stream_object("", stream_raw.as_bytes())?));
 
             let page_obj = format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents {} 0 R >>",
-                PAGE_W, PAGE_H, content_id
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font << {} >> >> /Contents {} 0 R >>",
+                PAGE_W, PAGE_H, font_resources, content_id
             );
             objects.push((page_id, page_obj.into_bytes()));
         }
 
+        objects.sort_by_key(|(obj_id, _)| *obj_id);
+        let total_objs = objects.iter().map(|(obj_id, _)| *obj_id).max().unwrap_or(0) + 1;
+
         let mut pdf = Vec::new();
         pdf.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
 
-        let mut offsets = vec![0usize; objects.len() + 1];
+        let mut offsets = vec![0usize; total_objs];
         for (obj_id, body) in &objects {
             offsets[*obj_id] = pdf.len();
             pdf.extend_from_slice(format!("{obj_id} 0 obj\n").as_bytes());
@@ -524,7 +943,6 @@ impl PdfCanvas {
         }
 
         let xref_offset = pdf.len();
-        let total_objs = objects.len() + 1;
         pdf.extend_from_slice(format!("xref\n0 {total_objs}\n").as_bytes());
         pdf.extend_from_slice(b"0000000000 65535 f \n");
         for offset in offsets.iter().skip(1) {
@@ -539,6 +957,326 @@ impl PdfCanvas {
 
         Ok((pdf, page_count))
     }
+}
+/// Renders one line of text into PDF content-stream operators, advancing
+/// across Latin and embedded-font runs on a shared baseline.
+fn render_text_ops(
+    embedded_fonts: &mut BTreeMap<EmbeddedFontKey, UsedEmbeddedFont>,
+    x: f32,
+    y_baseline: f32,
+    text: &str,
+    font: Font,
+    size: f32,
+    rgb: (f32, f32, f32),
+) -> Vec<String> {
+    let (runs, _) = prepare_text_runs(text, font);
+    let mut ops = Vec::with_capacity(runs.len());
+    let mut cursor = x;
+
+    for run in &runs {
+        match run.kind {
+            RunKind::Latin => {
+                let lit = escape_pdf_literal(&run.text);
+                ops.push(format!(
+                    "BT /{} {:.1} Tf {:.3} {:.3} {:.3} rg 1 0 0 1 {:.2} {:.2} Tm ({}) Tj ET",
+                    font.pdf_name(),
+                    size,
+                    rgb.0,
+                    rgb.1,
+                    rgb.2,
+                    cursor,
+                    y_baseline,
+                    lit
+                ));
+                cursor += run_width_thousandths(run, font) * size / 1000.0;
+            }
+            RunKind::Embedded(key) => {
+                let shaped = shape_embedded_run(key, &run.text);
+                if shaped.glyphs.is_empty() {
+                    continue;
+                }
+                if !embedded_fonts.contains_key(&key) {
+                    let resource_name = format!("F{}", 10 + embedded_fonts.len());
+                    embedded_fonts.insert(
+                        key,
+                        UsedEmbeddedFont {
+                            resource_name,
+                            ..UsedEmbeddedFont::default()
+                        },
+                    );
+                }
+                let used = embedded_fonts
+                    .get_mut(&key)
+                    .expect("embedded font just inserted");
+
+                // Map every glyph to the source cluster it came from: the
+                // first glyph of a cluster carries the cluster text in the
+                // ToUnicode map, the rest map to empty, so extraction
+                // reproduces the original string.
+                let mut boundaries: Vec<usize> =
+                    shaped.glyphs.iter().map(|g| g.cluster as usize).collect();
+                boundaries.sort_unstable();
+                boundaries.dedup();
+                let mut seen_clusters: HashSet<u32> = HashSet::new();
+                let mut cids: Vec<u16> = Vec::with_capacity(shaped.glyphs.len());
+                for glyph in &shaped.glyphs {
+                    let unicode = if seen_clusters.insert(glyph.cluster) {
+                        let start = glyph.cluster as usize;
+                        let end = boundaries
+                            .iter()
+                            .copied()
+                            .find(|b| *b > start)
+                            .unwrap_or(run.text.len());
+                        run.text.get(start..end).unwrap_or("").to_string()
+                    } else {
+                        String::new()
+                    };
+                    cids.push(used.cid_for(glyph.glyph_id, unicode, glyph.width));
+                }
+
+                // ActualText pins extraction/copy-paste to the original
+                // string: shaped glyph spacing alone makes some extractors
+                // insert spurious spaces between clusters.
+                let mut actual_text_hex = String::new();
+                for unit in run.text.encode_utf16() {
+                    actual_text_hex.push_str(&format!("{unit:04X}"));
+                }
+                let mut op = format!(
+                    "/Span << /ActualText <FEFF{actual_text_hex}> >> BDC BT /{} {:.1} Tf {:.3} {:.3} {:.3} rg 1 0 0 1 {:.2} {:.2} Tm ",
+                    used.resource_name, size, rgb.0, rgb.1, rgb.2, cursor, y_baseline
+                );
+                let mut current_rise = 0.0_f32;
+                let mut array_open = false;
+                for (idx, glyph) in shaped.glyphs.iter().enumerate() {
+                    let rise = glyph.y_offset * size / 1000.0;
+                    if (rise - current_rise).abs() > 0.01 {
+                        if array_open {
+                            op.push_str("] TJ ");
+                            array_open = false;
+                        }
+                        op.push_str(&format!("{rise:.2} Ts "));
+                        current_rise = rise;
+                    }
+                    if !array_open {
+                        op.push('[');
+                        array_open = true;
+                    }
+                    // TJ adjustment (thousandths of an em, positive moves
+                    // the pen backwards) that places this glyph at its
+                    // shaped offset and lands the pen on the next advance.
+                    let adjustment = if idx == 0 {
+                        -glyph.x_offset
+                    } else {
+                        let prev = &shaped.glyphs[idx - 1];
+                        prev.x_offset + prev.width - prev.x_advance - glyph.x_offset
+                    };
+                    if adjustment.abs() >= 0.05 {
+                        op.push_str(&format!("{adjustment:.1} "));
+                    }
+                    op.push_str(&format!("<{:04X}> ", cids[idx]));
+                }
+                if array_open {
+                    op.push_str("] TJ ");
+                }
+                if current_rise.abs() > 0.01 {
+                    op.push_str("0 Ts ");
+                }
+                op.push_str("ET EMC");
+                ops.push(op);
+                cursor += shaped.advance * size / 1000.0;
+            }
+        }
+    }
+
+    ops
+}
+
+fn compress_stream(raw: &[u8]) -> Result<Vec<u8>, String> {
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+    encoder
+        .write_all(raw)
+        .map_err(|e| format!("PDF zlib compression error: {e}"))?;
+    encoder
+        .finish()
+        .map_err(|e| format!("PDF zlib finalize error: {e}"))
+}
+
+fn stream_object(dict_extra: &str, raw: &[u8]) -> Result<Vec<u8>, String> {
+    let compressed = compress_stream(raw)?;
+    let mut obj = Vec::with_capacity(compressed.len() + 96);
+    obj.extend_from_slice(
+        format!(
+            "<< /Length {} /Filter /FlateDecode{} >>\nstream\n",
+            compressed.len(),
+            dict_extra
+        )
+        .as_bytes(),
+    );
+    obj.extend_from_slice(&compressed);
+    obj.extend_from_slice(b"\nendstream");
+    Ok(obj)
+}
+
+/// Deterministic six-letter subset tag (PDF requires `ABCDEF+FontName` for
+/// subsetted fonts).
+fn subset_tag(base_name: &str, glyph_ids: &[u16]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in base_name.bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    for gid in glyph_ids {
+        hash ^= u64::from(*gid);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    let mut tag = String::with_capacity(6);
+    let mut value = hash;
+    for _ in 0..6 {
+        tag.push((b'A' + (value % 26) as u8) as char);
+        value /= 26;
+    }
+    tag
+}
+
+/// Builds the six PDF objects for one embedded font: Type0 font, CIDFont,
+/// font descriptor, subsetted font file, ToUnicode CMap, CIDToGIDMap.
+#[allow(clippy::too_many_arguments)]
+fn build_embedded_font_objects(
+    key: EmbeddedFontKey,
+    used: &UsedEmbeddedFont,
+    type0_id: usize,
+    cidfont_id: usize,
+    descriptor_id: usize,
+    fontfile_id: usize,
+    tounicode_id: usize,
+    cidtogid_id: usize,
+) -> Result<Vec<(usize, Vec<u8>)>, String> {
+    let data = key.script.font_data(key.bold);
+    let base_name = key.script.base_font_name(key.bold);
+
+    // Subset the font to the glyphs this report uses; fall back to the full
+    // font if subsetting ever fails so the export still renders.
+    let mut glyph_ids: Vec<u16> = used.cid_glyph.values().copied().collect();
+    glyph_ids.sort_unstable();
+    glyph_ids.dedup();
+    let mut remapper = subsetter::GlyphRemapper::new();
+    remapper.remap(0);
+    for gid in &glyph_ids {
+        remapper.remap(*gid);
+    }
+    let (font_bytes, font_name, cid_to_gid): (Vec<u8>, String, BTreeMap<u16, u16>) =
+        match subsetter::subset(data, 0, &remapper) {
+            Ok(subset) => {
+                let map = used
+                    .cid_glyph
+                    .iter()
+                    .map(|(cid, gid)| (*cid, remapper.get(*gid).unwrap_or(0)))
+                    .collect();
+                (
+                    subset,
+                    format!("{}+{}", subset_tag(base_name, &glyph_ids), base_name),
+                    map,
+                )
+            }
+            Err(_) => (data.to_vec(), base_name.to_string(), used.cid_glyph.clone()),
+        };
+
+    // CIDToGIDMap: two big-endian bytes per CID, starting at CID 0.
+    let max_cid = used.cid_glyph.keys().copied().max().unwrap_or(0);
+    let mut cidtogid = vec![0u8; (usize::from(max_cid) + 1) * 2];
+    for (cid, gid) in &cid_to_gid {
+        let at = usize::from(*cid) * 2;
+        cidtogid[at] = (gid >> 8) as u8;
+        cidtogid[at + 1] = (gid & 0xFF) as u8;
+    }
+
+    // ToUnicode CMap so extraction and copy/paste return the original text.
+    let mut cmap = String::from(
+        "/CIDInit /ProcSet findresource begin\n\
+         12 dict begin\n\
+         begincmap\n\
+         /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n\
+         /CMapName /Adobe-Identity-UCS def\n\
+         /CMapType 2 def\n\
+         1 begincodespacerange\n\
+         <0000> <FFFF>\n\
+         endcodespacerange\n",
+    );
+    let entries: Vec<(&u16, &String)> = used.cid_unicode.iter().collect();
+    for chunk in entries.chunks(100) {
+        cmap.push_str(&format!("{} beginbfchar\n", chunk.len()));
+        for (cid, unicode) in chunk {
+            let mut utf16_hex = String::new();
+            for unit in unicode.encode_utf16() {
+                utf16_hex.push_str(&format!("{unit:04X}"));
+            }
+            cmap.push_str(&format!("<{cid:04X}> <{utf16_hex}>\n"));
+        }
+        cmap.push_str("endbfchar\n");
+    }
+    cmap.push_str(
+        "endcmap\n\
+         CMapName currentdict /CMap defineresource pop\n\
+         end\n\
+         end\n",
+    );
+
+    // Glyph widths in thousandths of an em.
+    let mut widths = String::new();
+    for (cid, width) in &used.cid_width {
+        widths.push_str(&format!("{cid} [{width}] "));
+    }
+
+    // Descriptor metrics, scaled to thousandths of an em.
+    let (ascent, descent, cap_height, bbox) = match ttf_parser::Face::parse(data, 0) {
+        Ok(face) => {
+            let scale = 1000.0 / f32::from(face.units_per_em()).max(1.0);
+            let scaled = |v: i16| (f32::from(v) * scale).round() as i32;
+            let bb = face.global_bounding_box();
+            (
+                scaled(face.ascender()),
+                scaled(face.descender()),
+                face.capital_height().map(scaled).unwrap_or(700),
+                format!(
+                    "[{} {} {} {}]",
+                    scaled(bb.x_min),
+                    scaled(bb.y_min),
+                    scaled(bb.x_max),
+                    scaled(bb.y_max)
+                ),
+            )
+        }
+        Err(_) => (800, -200, 700, "[0 -200 1000 900]".to_string()),
+    };
+
+    let type0 = format!(
+        "<< /Type /Font /Subtype /Type0 /BaseFont /{font_name} /Encoding /Identity-H \
+         /DescendantFonts [{cidfont_id} 0 R] /ToUnicode {tounicode_id} 0 R >>"
+    );
+    let cidfont = format!(
+        "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /{font_name} \
+         /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> \
+         /FontDescriptor {descriptor_id} 0 R /DW 1000 /W [{widths}] \
+         /CIDToGIDMap {cidtogid_id} 0 R >>"
+    );
+    let descriptor = format!(
+        "<< /Type /FontDescriptor /FontName /{font_name} /Flags 4 /FontBBox {bbox} \
+         /ItalicAngle 0 /Ascent {ascent} /Descent {descent} /CapHeight {cap_height} \
+         /StemV {} /FontFile2 {fontfile_id} 0 R >>",
+        if key.bold { 120 } else { 80 }
+    );
+
+    Ok(vec![
+        (type0_id, type0.into_bytes()),
+        (cidfont_id, cidfont.into_bytes()),
+        (descriptor_id, descriptor.into_bytes()),
+        (
+            fontfile_id,
+            stream_object(&format!(" /Length1 {}", font_bytes.len()), &font_bytes)?,
+        ),
+        (tounicode_id, stream_object("", cmap.as_bytes())?),
+        (cidtogid_id, stream_object("", &cidtogid)?),
+    ])
 }
 
 type Rgb = (f32, f32, f32);
@@ -671,8 +1409,7 @@ fn draw_header_and_metadata(canvas: &mut PdfCanvas, report: &AuditReportData, re
     let mut row_y = canvas.y - 14.0;
     for (k1, v1, k2, v2) in meta_rows {
         canvas.draw_text(MARGIN_L + 8.0, row_y, k1, Font::Bold, 7.5, SLATE_600);
-        let (v1_clean, _) = normalize_pdf_text(v1);
-        let v1_trunc: String = v1_clean.chars().take(34).collect();
+        let v1_trunc = truncate_to_width(v1, Font::Regular, 8.0, half_w - 84.0 - 6.0);
         canvas.draw_text(
             MARGIN_L + 84.0,
             row_y,
@@ -690,19 +1427,19 @@ fn draw_header_and_metadata(canvas: &mut PdfCanvas, report: &AuditReportData, re
             7.5,
             SLATE_600,
         );
-        let (v2_clean, _) = normalize_pdf_text(v2);
-        let v2_trunc: String = v2_clean.chars().take(36).collect();
         let val_font = if k2 == "Report ID" {
             Font::Mono
         } else {
             Font::Regular
         };
+        let val_size = if k2 == "Report ID" { 7.0 } else { 8.0 };
+        let v2_trunc = truncate_to_width(v2, val_font, val_size, half_w - 76.0 - 6.0);
         canvas.draw_text(
             MARGIN_L + half_w + 76.0,
             row_y,
             &v2_trunc,
             val_font,
-            if k2 == "Report ID" { 7.0 } else { 8.0 },
+            val_size,
             NAVY_900,
         );
         row_y -= 16.0;
@@ -808,7 +1545,7 @@ fn draw_executive_summary(
 
     if normalized_chars > 0 {
         let notice = format!(
-            "Text Normalization Notice: {normalized_chars} non-ASCII character(s) were normalized for PDF Type1 font compatibility (e.g., currency/punctuation transliterated or unsupported glyphs marked as '?'). Export CSV or JSON for original UTF-8 text."
+            "Text Normalization Notice: {normalized_chars} character(s) use scripts that PDF export does not support yet and are marked as '?'. Supported scripts: Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada and Malayalam. Export CSV or JSON to preserve the original UTF-8 text."
         );
         let lines = wrap_text(&notice, CONTENT_W - 16.0, Font::Regular, 7.5);
         let h = (lines.len() as f32) * 10.0 + 10.0;
@@ -1263,7 +2000,7 @@ mod tests {
         let wrapped = wrap_text(utf8_fw, 78.0, Font::Regular, 7.0);
         assert!(!wrapped.is_empty());
         for line in &wrapped {
-            assert!(line.is_ascii());
+            assert!(!line.contains('?'), "Hindi must not become '?': {line}");
             assert!(measure_text_width(line, Font::Regular, 7.0) <= 78.0);
         }
 
@@ -1298,7 +2035,11 @@ mod tests {
         let rendered = render_pdf_report(&report, "रिपोर्ट-आईडी-1234567890").unwrap();
         assert!(rendered.bytes.starts_with(b"%PDF-1.4\n"));
         assert!(rendered.bytes.ends_with(b"%%EOF\n"));
-        assert!(rendered.normalized_char_count > 0);
+        assert_eq!(rendered.normalized_char_count, 0);
+        assert!(
+            String::from_utf8_lossy(&rendered.bytes).contains("NotoSansDevanagari"),
+            "Hindi report must embed the Devanagari font"
+        );
     }
 
     #[test]
@@ -1339,6 +2080,222 @@ mod tests {
             page2_ops.contains("Control / Status") && page2_ops.contains("DPDP-TALL"),
             "page 2 must contain both the table header and the first data row"
         );
+    }
+
+    /// Decompresses every Flate stream in the PDF and concatenates the ones
+    /// that are text (content streams and ToUnicode CMaps).
+    fn extract_pdf_stream_text(pdf_bytes: &[u8]) -> String {
+        use std::io::Read as _;
+
+        let mut out = String::new();
+        let mut pos = 0usize;
+        while let Some(s_rel) = pdf_bytes[pos..].windows(7).position(|w| w == b"stream\n") {
+            let stream_start = pos + s_rel + 7;
+            let Some(e_rel) = pdf_bytes[stream_start..]
+                .windows(10)
+                .position(|w| w == b"\nendstream")
+            else {
+                break;
+            };
+            let compressed = &pdf_bytes[stream_start..stream_start + e_rel];
+            let mut text = String::new();
+            if flate2::read::ZlibDecoder::new(compressed)
+                .read_to_string(&mut text)
+                .is_ok()
+            {
+                out.push_str(&text);
+                out.push('\n');
+            }
+            pos = stream_start + e_rel + 10;
+        }
+        out
+    }
+
+    #[test]
+    fn test_normalize_preserves_supported_scripts_and_marks_unsupported() {
+        let (norm, count) = normalize_pdf_text("₹500 — “सुरक्षा” → ok…");
+        assert_eq!(count, 0, "supported text must not be replaced: {norm}");
+        assert!(norm.contains("₹500"));
+        assert!(norm.contains("सुरक्षा"));
+        assert!(norm.contains("- \""));
+        assert!(norm.contains("-> ok..."));
+        assert!(!norm.contains('?'));
+
+        // Scripts without a bundled font are still marked, never dropped.
+        let (norm, count) = normalize_pdf_text("中文公司");
+        assert_eq!(norm, "????");
+        assert_eq!(count, 4);
+    }
+
+    #[test]
+    fn test_shaping_forms_conjuncts_and_reorders_matra() {
+        let key = EmbeddedFontKey {
+            script: IndicScript::Devanagari,
+            bold: false,
+        };
+        // ज्ञ is one conjunct glyph, not three codepoint glyphs.
+        let conjunct = shape_embedded_run(key, "ज्ञ");
+        assert_eq!(conjunct.glyphs.len(), 1);
+        // सुरक्षा: क्षा collapses into a conjunct cluster.
+        let suraksha = shape_embedded_run(key, "सुरक्षा");
+        assert!(suraksha.glyphs.len() < "सुरक्षा".chars().count());
+        assert!(suraksha.advance > 0.0);
+        // हिंदी: the i-matra glyph is drawn before the consonant it follows
+        // in logical order, and both share one cluster.
+        let hindi = shape_embedded_run(key, "हिंदी");
+        let face = ttf_parser::Face::parse(IndicScript::Devanagari.font_data(false), 0).unwrap();
+        let ha_glyph = face.glyph_index('ह').unwrap().0;
+        assert_eq!(hindi.glyphs[0].cluster, hindi.glyphs[1].cluster);
+        assert_ne!(
+            hindi.glyphs[0].glyph_id, ha_glyph,
+            "i-matra must be reordered ahead of its consonant"
+        );
+    }
+
+    #[test]
+    fn test_hindi_org_name_and_mixed_script_report_embeds_font() {
+        let mut finding = sample_finding(
+            "DPDP-01",
+            "DPDP",
+            "नियंत्रण विफल हुआ — ₹250 करोड़ तक जुर्माना संभव है। Remediation pending.",
+        );
+        finding.control_title = "डेटा सुरक्षा नियंत्रण".to_string();
+        finding.remediation = "एन्क्रिप्शन चालू करें और साक्ष्य जमा करें।".to_string();
+        let row = AuditReportRow {
+            finding,
+            is_unevaluated: false,
+            owner_name: Some("प्रिया नायर".to_string()),
+            citations: vec![ReportCitation {
+                source: "अधिनियम".to_string(),
+                clause: "धारा 8(5)".to_string(),
+                excerpt: None,
+            }],
+            evidence_references: vec![],
+        };
+        let mut report = sample_report(vec![row], vec![]);
+        report.metadata.organization_name = "सुरक्षा भारत प्राइवेट लिमिटेड".to_string();
+        report.metadata.entity_name = "मुंबई कार्यालय (Mumbai Office)".to_string();
+
+        let rendered = render_pdf_report(&report, "report-hindi-1").unwrap();
+        assert_eq!(
+            rendered.normalized_char_count, 0,
+            "Hindi text must not be normalized away"
+        );
+        let raw_pdf = String::from_utf8_lossy(&rendered.bytes);
+        assert!(
+            raw_pdf.contains("NotoSansDevanagari"),
+            "regular font embedded"
+        );
+        assert!(
+            raw_pdf.contains("NotoSansDevanagari-Bold"),
+            "bold font embedded for the Hindi control title"
+        );
+        assert!(raw_pdf.contains("/Identity-H"));
+        assert!(raw_pdf.contains("/ToUnicode"));
+        // Subsetting keeps the export small instead of embedding whole fonts.
+        assert!(
+            rendered.bytes.len() < 120_000,
+            "subsetted PDF should stay small, got {} bytes",
+            rendered.bytes.len()
+        );
+
+        let stream_text = extract_pdf_stream_text(&rendered.bytes);
+        assert!(
+            !stream_text.contains("????"),
+            "no question-mark substitution for Hindi text"
+        );
+        assert!(!stream_text.contains("Text Normalization Notice"));
+        // ToUnicode carries the original clusters: क्षा = U+0915 U+094D
+        // U+0937 U+093E, so extraction returns the Hindi text as written.
+        assert!(
+            stream_text.contains("0915094D0937093E"),
+            "ToUnicode must map the क्षा conjunct cluster back to its text"
+        );
+    }
+
+    #[test]
+    fn test_all_supported_indic_scripts_embed_their_fonts() {
+        let reason = "हिन्दी বাংলা ਪੰਜਾਬੀ ગુજરાતી ଓଡ଼ିଆ தமிழ் తెలుగు ಕನ್ನಡ മലയാളം";
+        let row = AuditReportRow {
+            finding: sample_finding("DPDP-SCRIPTS", "DPDP", reason),
+            is_unevaluated: false,
+            owner_name: Some("Owner".to_string()),
+            citations: vec![],
+            evidence_references: vec![],
+        };
+        let report = sample_report(vec![row], vec![]);
+        let rendered = render_pdf_report(&report, "report-scripts-1").unwrap();
+        assert_eq!(rendered.normalized_char_count, 0);
+        let raw_pdf = String::from_utf8_lossy(&rendered.bytes);
+        for font_name in [
+            "NotoSansDevanagari",
+            "NotoSansBengali",
+            "NotoSansGurmukhi",
+            "NotoSansGujarati",
+            "NotoSansOriya",
+            "NotoSansTamil",
+            "NotoSansTelugu",
+            "NotoSansKannada",
+            "NotoSansMalayalam",
+        ] {
+            assert!(raw_pdf.contains(font_name), "{font_name} must be embedded");
+        }
+        let stream_text = extract_pdf_stream_text(&rendered.bytes);
+        assert!(!stream_text.contains("????"));
+    }
+
+    #[test]
+    fn test_wrap_long_hindi_word_breaks_at_cluster_boundaries() {
+        let word = "अंतरराष्ट्रीयसुरक्षानियंत्रणप्रबंधनप्रणाली";
+        let lines = wrap_text(word, 78.0, Font::Bold, 7.5);
+        assert!(lines.len() >= 2, "long Hindi word must wrap");
+        assert_eq!(lines.concat(), word, "wrapping must not lose characters");
+        for line in &lines {
+            assert!(measure_text_width(line, Font::Bold, 7.5) <= 78.0);
+            let first = line.chars().next().unwrap();
+            assert!(
+                !is_cluster_continuation(first),
+                "line must not start with a matra or mark: {line}"
+            );
+            assert!(!line.contains('?'));
+        }
+    }
+
+    #[test]
+    fn test_latin_only_report_embeds_no_unicode_font() {
+        let row = AuditReportRow {
+            finding: sample_finding("DPDP-01", "DPDP", "Plain Latin reason."),
+            is_unevaluated: false,
+            owner_name: Some("Priya Nair".to_string()),
+            citations: vec![],
+            evidence_references: vec![],
+        };
+        let report = sample_report(vec![row], vec![]);
+        let rendered = render_pdf_report(&report, "report-latin-1").unwrap();
+        assert_eq!(rendered.normalized_char_count, 0);
+        let raw_pdf = String::from_utf8_lossy(&rendered.bytes);
+        assert!(!raw_pdf.contains("NotoSans"));
+        assert!(!raw_pdf.contains("/Type0"));
+        let stream_text = extract_pdf_stream_text(&rendered.bytes);
+        assert!(stream_text.contains("(Acme India)"));
+    }
+
+    #[test]
+    fn test_unsupported_script_marks_question_mark_and_shows_notice() {
+        let row = AuditReportRow {
+            finding: sample_finding("DPDP-01", "DPDP", "Reason."),
+            is_unevaluated: false,
+            owner_name: None,
+            citations: vec![],
+            evidence_references: vec![],
+        };
+        let mut report = sample_report(vec![row], vec![]);
+        report.metadata.organization_name = "中文公司".to_string();
+        let rendered = render_pdf_report(&report, "report-unsupported-1").unwrap();
+        assert!(rendered.normalized_char_count >= 4);
+        let stream_text = extract_pdf_stream_text(&rendered.bytes);
+        assert!(stream_text.contains("????"));
+        assert!(stream_text.contains("Text Normalization Notice"));
     }
 
     #[test]
