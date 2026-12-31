@@ -1279,8 +1279,8 @@ function PluginsPageInner() {
                 const installed = installState.installed;
                 const isInstalling = busyId === `mkt:${item.plugin_id}`;
                 const cardError = mktErrors[item.plugin_id];
-                const publisher = derivePublisherStatus(item, verEntry);
-                const badges = deriveQualityBadges(item, verEntry);
+                const publisher = derivePublisherStatus(item, verEntry,t);
+                const badges = deriveQualityBadges(item, verEntry,t);
                 return (
                   <div
                     key={item.plugin_id}
@@ -1734,8 +1734,8 @@ function PluginsPageInner() {
           installedMeta,
           detailTarget.versionEntry?.version
         );
-        const dPub = derivePublisherStatus(detailTarget.listing, detailTarget.versionEntry);
-        const dBadges = deriveQualityBadges(detailTarget.listing, detailTarget.versionEntry);
+        const dPub = derivePublisherStatus(detailTarget.listing, detailTarget.versionEntry,t);
+        const dBadges = deriveQualityBadges(detailTarget.listing, detailTarget.versionEntry,t);
         const dVer = detailTarget.versionEntry;
         const dReviewed = isReleaseReviewed(detailTarget.listing, dVer);
         const dRevoked = dState.status === "revoked";
