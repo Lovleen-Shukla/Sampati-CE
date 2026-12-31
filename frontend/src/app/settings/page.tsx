@@ -49,7 +49,7 @@ export default function SettingsPage() {
       setAiModel(s.model || "");
       setAiBaseUrl(s.base_url || "");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load settings");
+      setError(err instanceof Error ? err.message : t("settings.loadFailed"));
     }
   };
 
@@ -64,12 +64,12 @@ export default function SettingsPage() {
     setMessage(null);
     try {
       await api.updateUser(resetTarget.id, { new_password: resetPasswordVal });
-      setMessage(`Reset password for ${resetTarget.email}.`);
+      setMessage(t("settings.passwordResetNotice").replace("{email}", () => resetTarget.email));
       setResetTarget(null);
       setResetPasswordVal("");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Password reset failed");
+      setError(err instanceof Error ? err.message : t("settings.passwordResetFailed"));
     }
   };
 
@@ -82,10 +82,10 @@ export default function SettingsPage() {
       setSession(resp.access_token, resp.user);
       setCurPwd("");
       setNewPwd("");
-      setMessage("Password updated and prior session token revoked.");
+      setMessage(t("settings.passwordUpdated"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Password change failed");
+      setError(err instanceof Error ? err.message : t("settings.passwordChangeFailed"));
     }
   };
 
@@ -103,10 +103,10 @@ export default function SettingsPage() {
       });
       setAi(updated);
       setAiApiKey("");
-      setMessage("AI provider config saved (API key encrypted at rest).");
+      setMessage(t("settings.aiConfigSaved"));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save AI config");
+      setError(err instanceof Error ? err.message : t("settings.aiConfigSaveFailed"));
     }
   };
 
@@ -114,7 +114,7 @@ export default function SettingsPage() {
     try {
       setRedactedOut(await api.redactPreview(sampleText));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Redaction preview failed");
+      setError(err instanceof Error ? err.message : t("settings.redactionPreviewFailed"));
     }
   };
 
@@ -147,9 +147,9 @@ export default function SettingsPage() {
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-navy-600" aria-hidden="true" />
-              <h2 className="text-base font-bold tracking-tight text-navy-900">Team access</h2>
+              <h2 className="text-base font-bold tracking-tight text-navy-900">{t("settings.usersHeading")}</h2>
             </div>
-            <p className="mt-2 text-sm text-slate-600">Community Edition supports a single local admin. Multi-user access with roles (RBAC) is available in Sampati Enterprise Edition.</p>
+            <p className="mt-2 text-sm text-slate-600">{t("settings.singleAdminNote")}</p>
           </div>
 
           <form
@@ -158,29 +158,29 @@ export default function SettingsPage() {
           >
             <div className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-navy-600" aria-hidden="true" />
-              <h2 className="text-base font-bold tracking-tight text-navy-900">Change password</h2>
+              <h2 className="text-base font-bold tracking-tight text-navy-900">{t("settings.changePassword")}</h2>
             </div>
             <label htmlFor="settings-current-password" className="sr-only">
-              Current password
+              {t("settings.currentPassword")}
             </label>
             <input
               id="settings-current-password"
               type="password"
               required
-              placeholder="Current password"
+              placeholder={t("settings.currentPassword")}
               value={curPwd}
               onChange={(e) => setCurPwd(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
             />
             <label htmlFor="settings-new-password" className="sr-only">
-              New password (minimum 10 characters)
+              {t("settings.newPassword")}
             </label>
             <input
               id="settings-new-password"
               type="password"
               required
               minLength={10}
-              placeholder="New password (minimum 10 characters)"
+              placeholder={t("settings.newPassword")}
               value={newPwd}
               onChange={(e) => setNewPwd(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
@@ -189,7 +189,7 @@ export default function SettingsPage() {
               type="submit"
               className="rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-navy-700"
             >
-              Update password
+              {t("settings.updatePassword")}
             </button>
           </form>
         </section>
@@ -207,10 +207,10 @@ export default function SettingsPage() {
                 <span className="inline-flex items-center gap-1 rounded-md bg-navy-50 px-2 py-0.5 font-mono font-bold text-navy-700">
                   {ai.provider}
                 </span>
-                <span>Source: {ai.source}</span>
+                <span>{t("settings.sourceLabel")} {ai.source}</span>
                 <span className="inline-flex items-center gap-1 text-emerald-700">
                   <Lock className="h-3 w-3" aria-hidden="true" />
-                  Key stored: {ai.has_api_key ? "yes (encrypted)" : "no"}
+                  {t("settings.keyStoredLabel")} {ai.has_api_key ? t("settings.keyStoredYes") : t("settings.keyStoredNo")}
                 </span>
               </div>
             )}
@@ -218,35 +218,35 @@ export default function SettingsPage() {
               <form onSubmit={handleSaveAi} className="mt-3 space-y-2.5">
                 <div className="grid gap-2 sm:grid-cols-2">
                   <select
-                    aria-label="AI Provider"
+                    aria-label={t("settings.aiProviderLabel")}
                     value={aiProvider}
                     onChange={(e) =>
                       setAiProvider(e.target.value as "none" | "openai" | "anthropic" | "ollama")
                     }
                     className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-navy-800"
                   >
-                    <option value="none">None (offline template)</option>
-                    <option value="openai">OpenAI-compatible</option>
+                    <option value="none">{t("settings.aiProviderNone")}</option>
+                    <option value="openai">{t("settings.aiProviderOpenai")}</option>
                     <option value="anthropic">Anthropic</option>
-                    <option value="ollama">Ollama (local)</option>
+                    <option value="ollama">{t("settings.aiProviderOllama")}</option>
                   </select>
                   <label htmlFor="settings-ai-model" className="sr-only">
-                    AI model
+                    {t("settings.aiModelLabel")}
                   </label>
                   <input
                     id="settings-ai-model"
-                    placeholder="Model (e.g. gpt-4o-mini)"
+                    placeholder={t("settings.aiModelPlaceholder")}
                     value={aiModel}
                     onChange={(e) => setAiModel(e.target.value)}
                     className="rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
                   />
                 </div>
                 <label htmlFor="settings-ai-base-url" className="sr-only">
-                  AI base URL (optional)
+                  {t("settings.aiBaseUrlLabel")}
                 </label>
                 <input
                   id="settings-ai-base-url"
-                  placeholder="Base URL (optional, e.g. http://localhost:11434)"
+                  placeholder={t("settings.aiBaseUrlPlaceholder")}
                   value={aiBaseUrl}
                   onChange={(e) => setAiBaseUrl(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
@@ -254,12 +254,12 @@ export default function SettingsPage() {
                 {aiProvider !== "none" && aiProvider !== "ollama" && (
                   <>
                     <label htmlFor="settings-ai-api-key" className="sr-only">
-                      AI API key
+                      {t("settings.aiApiKeyLabel")}
                     </label>
                     <input
                       id="settings-ai-api-key"
                       type="password"
-                      placeholder="API Key (stored encrypted; leave blank to keep existing)"
+                      placeholder={t("settings.aiApiKeyPlaceholder")}
                       value={aiApiKey}
                       onChange={(e) => setAiApiKey(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-sm focus:bg-white"
@@ -270,7 +270,7 @@ export default function SettingsPage() {
                   type="submit"
                   className="rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-navy-700"
                 >
-                  Save AI configuration
+                  {t("settings.saveAiConfig")}
                 </button>
               </form>
             )}
@@ -284,13 +284,13 @@ export default function SettingsPage() {
               </h2>
             </div>
             <label htmlFor="settings-pii-sample" className="sr-only">
-              Sample text for Indian PII redaction preview
+              {t("settings.piiSampleLabel")}
             </label>
             <textarea
               id="settings-pii-sample"
               rows={2}
               value={sampleText}
-              placeholder="Paste text containing Aadhaar, PAN, GSTIN, email, or Indian phone to verify redaction..."
+              placeholder={t("settings.piiSamplePlaceholder")}
               onChange={(e) => setSampleText(e.target.value)}
               className="mt-2.5 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-xs focus:bg-white"
             />
@@ -300,13 +300,13 @@ export default function SettingsPage() {
               onClick={handleRedactTest}
               className="mt-2 rounded-xl bg-navy-600 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-navy-700 disabled:opacity-60"
             >
-              Preview redaction
+              {t("settings.previewRedaction")}
             </button>
             {redactedOut && (
               <div className="mt-3 rounded-xl border border-slate-200 bg-navy-950 p-3 text-xs text-slate-100">
                 <div className="font-mono leading-relaxed">{redactedOut.redacted_text}</div>
                 <div className="mt-2 font-mono text-[11px] text-saffron-300">
-                  Detected: {JSON.stringify(redactedOut.counts)}
+                  {t("settings.detectedLabel")} {JSON.stringify(redactedOut.counts)}
                 </div>
               </div>
             )}
@@ -321,16 +321,16 @@ export default function SettingsPage() {
               {t("settings.auditHeading")}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Immutable SQLite trigger-enforced ledger
+              {t("settings.auditLedgerNote")}
             </p>
           </div>
           <div className="flex gap-2">
             <label htmlFor="settings-audit-filter" className="sr-only">
-              Filter audit events by action
+              {t("settings.auditFilterLabel")}
             </label>
             <input
               id="settings-audit-filter"
-              placeholder="Filter action (e.g. export.create)"
+              placeholder={t("settings.auditFilterPlaceholder")}
               value={auditFilter}
               onChange={(e) => setAuditFilter(e.target.value)}
               className="w-60 sm:w-72 rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-1.5 text-xs focus:bg-white"
@@ -340,19 +340,19 @@ export default function SettingsPage() {
               onClick={() => load(auditFilter)}
               className="rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-xs font-semibold text-navy-700 transition hover:bg-navy-50"
             >
-              Filter
+              {t("settings.filter")}
             </button>
           </div>
         </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <caption className="sr-only">Append-only audit log</caption>
+            <caption className="sr-only">{t("settings.auditHeading")}</caption>
             <thead className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
-                <th scope="col" className="py-2.5 pr-4">Timestamp</th>
-                <th scope="col" className="py-2.5 pr-4">Action</th>
-                <th scope="col" className="py-2.5 pr-4">Actor</th>
-                <th scope="col" className="py-2.5">Target</th>
+                <th scope="col" className="py-2.5 pr-4">{t("settings.auditTimestamp")}</th>
+                <th scope="col" className="py-2.5 pr-4">{t("settings.auditAction")}</th>
+                <th scope="col" className="py-2.5 pr-4">{t("settings.auditActor")}</th>
+                <th scope="col" className="py-2.5">{t("settings.auditTarget")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -392,20 +392,20 @@ export default function SettingsPage() {
               id="reset-password-dialog-title"
               className="text-lg font-extrabold tracking-tight text-navy-900"
             >
-              Reset user password
+              {t("settings.resetPasswordTitle")}
             </h2>
             <p className="text-xs text-slate-600">
-              Set a new temporary password for <strong>{resetTarget.email}</strong> (minimum 10 characters).
+              {t("settings.resetPasswordHintBefore")} <strong>{resetTarget.email}</strong> {t("settings.resetPasswordHintAfter")}
             </p>
             <label htmlFor="settings-reset-password" className="sr-only">
-              New password for {resetTarget.email}
+              {t("settings.resetPasswordLabel").replace("{email}", () => resetTarget.email)}
             </label>
             <input
               id="settings-reset-password"
               type="password"
               required
               minLength={10}
-              placeholder="New password (minimum 10 characters)"
+              placeholder={t("settings.newPassword")}
               value={resetPasswordVal}
               onChange={(e) => setResetPasswordVal(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
@@ -419,13 +419,13 @@ export default function SettingsPage() {
                 }}
                 className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
               >
-                Cancel
+                {t("settings.cancel")}
               </button>
               <button
                 type="submit"
                 className="rounded-xl bg-navy-600 px-4 py-2 text-xs font-semibold text-white hover:bg-navy-700"
               >
-                Set password
+                {t("settings.setPassword")}
               </button>
             </div>
           </form>

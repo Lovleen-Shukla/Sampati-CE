@@ -55,7 +55,7 @@ export default function LoginPage() {
       setSession(resp.access_token, resp.user);
       router.replace("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
+      setError(err instanceof Error ? err.message : t("auth.authenticationFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -82,7 +82,7 @@ export default function LoginPage() {
           <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px] text-navy-100">
             <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5">
               <Database className="h-3 w-3 text-emerald-300" aria-hidden="true" />
-              Embedded SQLite WAL
+              {t("auth.embeddedStorage")}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5">
               <Lock className="h-3 w-3 text-saffron-300" aria-hidden="true" />
@@ -95,7 +95,7 @@ export default function LoginPage() {
           <div>
             {bootstrapped === false && (
               <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-saffron-300 bg-saffron-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-saffron-700">
-                First-Run Setup · Step 1 of 2
+                {t("auth.firstRunStep")}
               </div>
             )}
             <h2 className="text-lg font-bold tracking-tight text-navy-900">
@@ -123,7 +123,7 @@ export default function LoginPage() {
                     <input
                       id="orgName"
                       required
-                      placeholder="Legal organization name"
+                      placeholder={t("auth.orgNamePlaceholder")}
                       value={orgName}
                       onChange={(e) => setOrgName(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
@@ -137,7 +137,7 @@ export default function LoginPage() {
                       <input
                         id="entityName"
                         required
-                        placeholder="Primary business entity"
+                        placeholder={t("auth.entityNamePlaceholder")}
                         value={entityName}
                         onChange={(e) => setEntityName(e.target.value)}
                         className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
@@ -150,7 +150,7 @@ export default function LoginPage() {
                       <input
                         id="industry"
                         required
-                        placeholder="FinTech, SaaS, Healthcare..."
+                        placeholder={t("auth.industryPlaceholder")}
                         value={industry}
                         onChange={(e) => setIndustry(e.target.value)}
                         className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
@@ -164,7 +164,7 @@ export default function LoginPage() {
                     <input
                       id="fullName"
                       required
-                      placeholder="Administrator full name"
+                      placeholder={t("auth.fullNamePlaceholder")}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
@@ -175,13 +175,13 @@ export default function LoginPage() {
                       htmlFor="bootstrapToken"
                       className="block text-xs font-semibold text-navy-800"
                     >
-                      Bootstrap token <span className="font-normal text-slate-500">(if enabled)</span>
+                      {t("auth.bootstrapToken")} <span className="font-normal text-slate-500">{t("auth.ifEnabled")}</span>
                     </label>
                     <input
                       id="bootstrapToken"
                       type="password"
                       autoComplete="off"
-                      placeholder="From installer .env (SAMPATI_BOOTSTRAP_TOKEN)"
+                      placeholder={t("auth.bootstrapTokenPlaceholder")}
                       value={bootstrapToken}
                       onChange={(e) => setBootstrapToken(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3.5 py-2 text-sm text-navy-900 transition focus:border-navy-500 focus:bg-white"
@@ -213,7 +213,7 @@ export default function LoginPage() {
                   </label>
                   {bootstrapped === false && (
                     <span className="text-[11px] font-medium text-slate-500">
-                      Min 10 characters
+                      {t("auth.minPasswordHint")}
                     </span>
                   )}
                 </div>
@@ -225,7 +225,7 @@ export default function LoginPage() {
                     minLength={bootstrapped === false ? 10 : 1}
                     autoComplete={bootstrapped === false ? "new-password" : "current-password"}
                     placeholder={
-                      bootstrapped === false ? "Minimum 10 characters" : "Enter your password"
+                      bootstrapped === false ? t("auth.newPasswordPlaceholder") : t("auth.passwordPlaceholder")
                     }
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -234,7 +234,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-navy-700"
                   >
                     {showPassword ? (
@@ -262,7 +262,7 @@ export default function LoginPage() {
               >
                 <KeyRound className="h-4 w-4 text-saffron-300" aria-hidden="true" />
                 {submitting
-                  ? "Please wait..."
+                  ? t("auth.pleaseWait")
                   : bootstrapped === false
                     ? t("auth.initialize")
                     : t("auth.signIn")}
@@ -279,7 +279,7 @@ export default function LoginPage() {
       </div>
 
       <p className="mt-6 text-center text-xs text-navy-200/80">
-        Sampati Community Edition · AGPL-3.0-or-later · Local-First Compliance Engine
+        {t("auth.footer")}
       </p>
     </main>
   );
