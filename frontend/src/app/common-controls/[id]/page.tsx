@@ -64,7 +64,7 @@ export default function CommonControlDetailPage() {
 
       {loading ? (
         <div role="status" aria-live="polite" className="mt-5 space-y-3">
-          <span className="sr-only">Loading common control...</span>
+          <span className="sr-only">{t("commonControls.loadingOne")}</span>
           <div className="h-32 animate-pulse rounded-2xl bg-card" />
           <div className="h-48 animate-pulse rounded-2xl bg-card" />
         </div>
@@ -72,7 +72,7 @@ export default function CommonControlDetailPage() {
         <div className="mt-5 flex flex-col items-center rounded-2xl border border-dashed border-line-strong bg-card p-10 text-center shadow-card">
           <Layers className="h-8 w-8 text-faint" aria-hidden="true" />
           <p className="mt-2 max-w-md text-sm font-medium text-muted">
-            {error ?? "This common control could not be loaded."}
+            {error ?? t("commonControls.loadFailed")}
           </p>
         </div>
       ) : (
@@ -98,7 +98,7 @@ export default function CommonControlDetailPage() {
             )}
             <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted">
               <div className="flex items-baseline gap-1.5">
-                <dt className="font-semibold text-muted">Coverage:</dt>
+                <dt className="font-semibold text-muted">{t("commonControls.coverage")}:</dt>
                 <dd className="font-semibold text-accent-strong">{coversLabel(control)}</dd>
               </div>
               <div className="flex items-center gap-1.5">
@@ -114,7 +114,7 @@ export default function CommonControlDetailPage() {
               </div>
               {control.evidenceTypes.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <dt className="font-semibold text-muted">Evidence types:</dt>
+                  <dt className="font-semibold text-muted">{t("commonControls.evidenceTypes")}:</dt>
                   <dd className="flex flex-wrap gap-1">
                     {control.evidenceTypes.map((type) => (
                       <span

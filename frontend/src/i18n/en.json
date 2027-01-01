@@ -99,7 +99,12 @@
     "notYetMapped": "Not yet mapped to a common control",
     "mappedTo": "Common control",
     "reviewQueueLink": "Mapping review queue",
-    "reviewQueuePending": "{count} waiting for review"
+    "reviewQueuePending": "{count} waiting for review",
+    "loading": "Loading common controls...",
+    "loadingOne": "Loading common control...",
+    "loadFailed": "This common control could not be loaded.",
+    "coverage": "Coverage",
+    "evidenceTypes": "Evidence types"
   },
   "reviewQueue": {
     "title": "Mapping review queue",
