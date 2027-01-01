@@ -48,7 +48,7 @@ images are not code-signed yet (see
 
 ## Required checks
 
-`main` and `Development` are protected by GitHub rulesets requiring the CI
+`main` is protected by GitHub rulesets requiring the CI
 jobs (Rust, frontend, compose/secret scan, production startup smoke), the
 DCO sign-off check, Dependency Review, CodeQL and the CLA check. A pull
 request with a failing or missing required check cannot be merged. The

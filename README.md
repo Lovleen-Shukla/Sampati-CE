@@ -204,7 +204,7 @@ curl http://127.0.0.1:8000/healthz
 | `failed to authorize` / `DeadlineExceeded` while building | A transient registry (Docker Hub) timeout while fetching base images. Re-run the same command. |
 | Start again from an empty database | `docker compose down -v` removes the containers **and** the `sampati_data` / `sampati_plugins` volumes. This deletes all data. |
 
-> **Branching & Maintainer Release Note:** Active development commits land on the **`Development`** branch until ready for release, keeping `main` clean for one-command installs. CI test workflows ([`ci.yml`](.github/workflows/ci.yml), [`dco.yml`](.github/workflows/dco.yml)) run on pull requests and pushes to `Development`, while [`docker.yml`](.github/workflows/docker.yml) builds multi-arch `ghcr.io` images natively (`linux/amd64` + `linux/arm64`) on release tags (for example `git tag v0.1.4-beta`) or manual runs. After the very first push, set both GHCR packages (`sampati-ce` and `sampati-web`) to **Public** in GitHub package settings so pilot hosts can `docker pull` without credentials.
+> **Branching & Maintainer Release Note:** All work lands on the **`main`** branch through a green pull request; there is no long-lived development branch. CI test workflows ([`ci.yml`](.github/workflows/ci.yml), [`dco.yml`](.github/workflows/dco.yml)) run on pull requests and pushes to `main`, while [`docker.yml`](.github/workflows/docker.yml) builds multi-arch `ghcr.io` images natively (`linux/amd64` + `linux/arm64`) on release tags (for example `git tag v0.1.4-beta`) or manual runs. A release is a tag on `main`. After the very first push, set both GHCR packages (`sampati-ce` and `sampati-web`) to **Public** in GitHub package settings so pilot hosts can `docker pull` without credentials.
 
 ---
 
@@ -275,7 +275,7 @@ Or run `make check-all` from the repository root.
 
 - **Questions and help:** see [`SUPPORT.md`](SUPPORT.md) before opening an issue.
 - **Bugs and features:** use the [issue templates](https://github.com/VayuX-Systems/Sampati-CE/issues/new/choose). For a wrong or missing control mapping, use the *Compliance Pack / Control Mapping* template and cite the official source.
-- **Contributing:** read [`CONTRIBUTING.md`](CONTRIBUTING.md) — target the `Development` branch, sign off every commit (DCO), and agree to the CLA.
+- **Contributing:** read [`CONTRIBUTING.md`](CONTRIBUTING.md) — target the `main` branch, sign off every commit (DCO), and agree to the CLA.
 - **Code of Conduct:** [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) applies to all project spaces.
 - **Security:** never report vulnerabilities in public issues — follow [`SECURITY.md`](SECURITY.md).
 

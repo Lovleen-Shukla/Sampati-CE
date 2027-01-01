@@ -4,7 +4,7 @@ name: Dependency Review
 
 on:
   pull_request:
-    branches: [Development, main]
+    branches: [main]
 
 permissions:
   contents: read
