@@ -135,7 +135,8 @@
     "resolvedAs": "Resolved as",
     "resolvedBy": "by",
     "actionFailed": "That decision could not be saved. The entry is unchanged — try again.",
-    "similarityNote": "Similarity is text matching only. It never passes a requirement by itself."
+    "similarityNote": "Similarity is text matching only. It never passes a requirement by itself.",
+    "loading": "Loading review queue..."
   },
   "auth": {
     "loginTitle": "Sign in to Sampati CE",
