@@ -1,6 +1,6 @@
 # 07 — Project Status, Verified Checks & Roadmap
 
-## Current Verified Architecture (v0.1.2-beta line)
+## Current Verified Architecture (v0.1.4-beta line)
 
 - **Rust Core Engine (`backend/`):** Zero Python dependencies; pure Rust (`sampati-core` + `sampati-ce`) using Axum, Tokio worker + 6h UTC scheduler, embedded SQLite (WAL + immutability triggers), AES-256-GCM keyring, Argon2id + HS256 JWTs with `jti` revocation, and subprocess execution of JS/TS and Rust plugins in a Landlock + seccomp sandbox on Linux with an `allowed_hosts` egress proxy and resource limits (no OS sandbox on macOS/Windows native yet; see `docs/plugin-isolation.md`).
 - **Deterministic Compliance & Privacy Guarantees:**

@@ -631,7 +631,7 @@ async fn fetch_bounded_bytes(
         .timeout(Duration::from_secs(60))
         .connect_timeout(Duration::from_secs(15))
         .redirect(redirect_policy)
-        .user_agent("sampati-ce/0.1.2")
+        .user_agent("sampati-ce/0.1.4-beta")
         .build()
         .map_err(|e| format!("Failed creating HTTP client: {e}"))?;
 

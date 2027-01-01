@@ -2794,7 +2794,7 @@
       "name": "GNU AGPL-3.0-or-later"
     },
     "title": "Sampati Community Edition API",
-    "version": "0.1.2"
+    "version": "0.1.4-beta"
   },
   "openapi": "3.1.0",
   "paths": {
