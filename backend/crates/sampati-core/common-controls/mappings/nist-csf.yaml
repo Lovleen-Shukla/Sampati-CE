@@ -1,0 +1,826 @@
+# Final row-level mappings for the nist-csf pack: framework requirement -> common control.
+#
+# Generated from a keyword-clustering first pass; final
+# Mapping types are deliberately
+# conservative: high-confidence manual requirements are `equivalent` (a
+# common-control pass inherits), automated or medium-confidence manual
+# requirements are `superset` (common-control pass alone is only partial
+# until the requirement's own evidence passes), and medium-confidence
+# automated requirements are `related` (informational, never auto-passes).
+# Unmapped requirements are not listed and keep being evaluated directly.
+schema_version: 1.0.0
+pack: nist-csf
+framework: NIST CSF
+framework_version: '2.0'
+mappings:
+- control_id: NIST-DE.AE-07
+  common_control_id: RSK-04
+  mapping_type: equivalent
+  confidence: high
+  source: keyword-cluster-v1
+- control_id: NIST-DE.CM-06
+  common_control_id: VEN-07
+  mapping_type: equivalent
+  confidence: high
+  source: keyword-cluster-v1
+- control_id: NIST-GV.OV-01
+  common_control_id: GOV-17
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Strategy outcomes reviewed.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-GV.OV-02
+  common_control_id: GOV-17
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Strategy coverage reviewed.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-GV.OV-03
+  common_control_id: GOV-01
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Risk performance evaluated.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-GV.RM-01
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Risk management objectives
+      agreed. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: NIST-GV.RM-02
+  common_control_id: GOV-17
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Risk appetite and tolerance
+      set. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: NIST-GV.RM-03
+  common_control_id: GOV-17
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Cyber risk in enterprise risk
+      management. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: NIST-GV.RM-04
+  common_control_id: GOV-17
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Risk response direction set.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-GV.RM-05
+  common_control_id: GOV-17
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Risk communication lines established.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-GV.RM-06
+  common_control_id: GOV-17
+  mapping_type: related
+  confidence: medium
+  source: keyword-cluster-v1
+- control_id: NIST-GV.RM-07
+  common_control_id: GOV-17
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Positive risk considered.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-GV.RR-03
+  common_control_id: GOV-16
+  mapping_type: equivalent
+  confidence: high
+  source: keyword-cluster-v1
+- control_id: NIST-GV.SC-01
+  common_control_id: RSK-07
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Supply chain risk programme
+      established. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: NIST-GV.SC-03
+  common_control_id: RSK-07
+  mapping_type: equivalent
+  confidence: high
+  source: keyword-cluster-v1
+- control_id: NIST-GV.SC-06
+  common_control_id: VEN-02
+  mapping_type: equivalent
+  confidence: high
+  source: keyword-cluster-v1
+- control_id: NIST-ID.AM-01
+  common_control_id: AST-01
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Hardware inventory maintained.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-ID.AM-02
+  common_control_id: AST-01
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Software and services inventory
+      maintained. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: NIST-ID.AM-04
+  common_control_id: AST-01
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Supplier services inventory
+      maintained. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: NIST-ID.AM-07
+  common_control_id: AST-01
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data inventory maintained.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-ID.RA-01
+  common_control_id: RSK-01
+  mapping_type: related
+  confidence: medium
+  source: keyword-cluster-v1
+- control_id: NIST-ID.RA-02
+  common_control_id: RSK-04
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Threat intelligence received.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-ID.RA-03
+  common_control_id: RSK-01
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Threats identified and recorded.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-ID.RA-04
+  common_control_id: RSK-01
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Impact and likelihood recorded.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-ID.RA-05
+  common_control_id: RSK-01
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Risk prioritisation from threat
+      data. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: NIST-ID.RA-06
+  common_control_id: RSK-01
+  mapping_type: related
+  confidence: medium
+  source: keyword-cluster-v1
+- control_id: NIST-ID.RA-07
+  common_control_id: RSK-01
+  mapping_type: related
+  confidence: medium
+  source: keyword-cluster-v1
+- control_id: NIST-ID.RA-08
+  common_control_id: APP-20
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Vulnerability disclosure process.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-ID.RA-09
+  common_control_id: RSK-01
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Authenticity assessed before
+      use. Passing the common control alone gives partial credit; this requirement''s own evidence must
+      also pass.'
+    evaluation: direct_row
+- control_id: NIST-ID.RA-10
+  common_control_id: RSK-01
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Critical suppliers assessed
+      pre-acquisition. Passing the common control alone gives partial credit; this requirement''s own
+      evidence must also pass.'
+    evaluation: direct_row
+- control_id: NIST-PR.AA-06
+  common_control_id: PHY-01
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Physical access managed. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: NIST-PR.AT-01
+  common_control_id: PPL-01
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: General awareness training.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-PR.IR-01
+  common_control_id: AST-09
+  mapping_type: related
+  confidence: medium
+  source: keyword-cluster-v1
+- control_id: NIST-PR.IR-02
+  common_control_id: PHY-06
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Assets protected from environmental
+      threats. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: NIST-PR.PS-01
+  common_control_id: AST-07
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Configuration management applied.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-PR.PS-04
+  common_control_id: LOG-01
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Log records available for
+      monitoring. Passing the common control alone gives partial credit; this requirement''s own evidence
+      must also pass.'
+    evaluation: direct_row
+- control_id: NIST-PR.PS-05
+  common_control_id: AST-09
+  mapping_type: related
+  confidence: medium
+  source: keyword-cluster-v1
+- control_id: NIST-PR.PS-06
+  common_control_id: APP-01
+  mapping_type: superset
+  confidence: high
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Secure development integrated.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-RC.RP-01
+  common_control_id: RES-02
+  mapping_type: equivalent
+  confidence: high
+  source: keyword-cluster-v1
+- control_id: NIST-RC.RP-04
+  common_control_id: INC-08
+  mapping_type: superset
+  confidence: medium
+  source: keyword-cluster-v1
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Post-incident norms established.
+      Passing the common control alone gives partial credit; this requirement''s own evidence must also
+      pass.'
+    evaluation: direct_row
+- control_id: NIST-RS.AN-03
+  common_control_id: INC-08
+  mapping_type: equivalent
+  confidence: high
+  source: keyword-cluster-v1
+- control_id: NIST-RS.MA-01
+  common_control_id: INC-01
+  mapping_type: equivalent
+  confidence: high
+  source: keyword-cluster-v1
+- control_id: NIST-GV.OC-01
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Mission informs cyber risk management.
+    evaluation: direct_row
+- control_id: NIST-GV.OC-02
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Stakeholder cyber expectations understood.
+    evaluation: direct_row
+- control_id: NIST-GV.OC-03
+  common_control_id: GOV-07
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-GV.OC-04
+  common_control_id: GOV-11
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Critical objectives/services stakeholders depend on communicated.
+    evaluation: direct_row
+- control_id: NIST-GV.OC-05
+  common_control_id: RSK-10
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Dependencies organisation relies on understood/communicated.
+    evaluation: direct_row
+- control_id: NIST-GV.RR-01
+  common_control_id: GOV-01
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Leadership accountability and risk-aware culture.
+    evaluation: direct_row
+- control_id: NIST-GV.RR-02
+  common_control_id: GOV-02
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-GV.RR-04
+  common_control_id: PPL-07
+  mapping_type: superset
+  confidence: medium
+  source: semantic-mapping-round2
+  delta:
+    description: Cybersecurity embedded across HR practices.
+    evaluation: direct_row
+- control_id: NIST-GV.PO-01
+  common_control_id: GOV-03
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-GV.PO-02
+  common_control_id: GOV-05
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-GV.SC-02
+  common_control_id: GOV-02
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Supplier/customer/partner cyber roles coordinated.
+    evaluation: direct_row
+- control_id: NIST-GV.SC-04
+  common_control_id: VEN-01
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Suppliers known and prioritised by criticality.
+    evaluation: direct_row
+- control_id: NIST-GV.SC-05
+  common_control_id: VEN-04
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-GV.SC-07
+  common_control_id: VEN-05
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-GV.SC-08
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Suppliers included in incident planning/response/recovery.
+    evaluation: direct_row
+- control_id: NIST-GV.SC-09
+  common_control_id: VEN-05
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Supply-chain practices monitored through life cycle.
+    evaluation: direct_row
+- control_id: NIST-GV.SC-10
+  common_control_id: VEN-08
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-ID.AM-03
+  common_control_id: AST-10
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-ID.AM-05
+  common_control_id: AST-04
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Assets prioritised by classification/criticality/mission impact.
+    evaluation: direct_row
+- control_id: NIST-ID.AM-08
+  common_control_id: AST-06
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: All asset types managed through life cycle.
+    evaluation: direct_row
+- control_id: NIST-ID.IM-01
+  common_control_id: GOV-14
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-ID.IM-02
+  common_control_id: GOV-14
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Improvements from tests/exercises incl. suppliers.
+    evaluation: direct_row
+- control_id: NIST-ID.IM-03
+  common_control_id: GOV-14
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Improvements from operational execution.
+    evaluation: direct_row
+- control_id: NIST-ID.IM-04
+  common_control_id: INC-01
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Cyber plans established/communicated/maintained/improved.
+    evaluation: direct_row
+- control_id: NIST-PR.AA-01
+  common_control_id: IAM-01
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-PR.AA-02
+  common_control_id: IAM-16
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Identities proofed and bound to credentials.
+    evaluation: direct_row
+- control_id: NIST-PR.AA-03
+  common_control_id: IAM-19
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Risk-commensurate authentication of users/services/hardware.
+    evaluation: direct_row
+- control_id: NIST-PR.AA-04
+  common_control_id: IAM-15
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Identity assertions protected/conveyed/verified.
+    evaluation: direct_row
+- control_id: NIST-PR.AA-05
+  common_control_id: IAM-04
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-PR.AT-02
+  common_control_id: PPL-03
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-PR.DS-01
+  common_control_id: DAT-01
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: CIA of data at rest, not encryption alone.
+    evaluation: direct_row
+- control_id: NIST-PR.DS-02
+  common_control_id: DAT-02
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: CIA of data in transit, not encryption alone.
+    evaluation: direct_row
+- control_id: NIST-PR.DS-10
+  common_control_id: DAT-24
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: 'Framework-specific requirement beyond the common control: Data in use protected. Passing
+      the common control alone gives partial credit; this requirement''s own evidence must also pass.'
+    evaluation: direct_row
+- control_id: NIST-PR.DS-11
+  common_control_id: RES-03
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Backups created, protected, maintained and tested.
+    evaluation: direct_row
+- control_id: NIST-PR.PS-02
+  common_control_id: END-13
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Software maintained/replaced/removed commensurate with risk.
+    evaluation: direct_row
+- control_id: NIST-PR.PS-03
+  common_control_id: AST-06
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Hardware maintained/replaced/removed commensurate with risk.
+    evaluation: direct_row
+- control_id: NIST-PR.IR-03
+  common_control_id: RES-13
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Resilience mechanisms in normal and adverse situations.
+    evaluation: direct_row
+- control_id: NIST-PR.IR-04
+  common_control_id: RES-09
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-DE.CM-01
+  common_control_id: NET-04
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-DE.CM-02
+  common_control_id: PHY-03
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Physical environment monitored for adverse events.
+    evaluation: direct_row
+- control_id: NIST-DE.CM-03
+  common_control_id: LOG-07
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Personnel activity and technology usage monitored.
+    evaluation: direct_row
+- control_id: NIST-DE.CM-09
+  common_control_id: LOG-06
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Computing hardware/software/runtime/data monitored.
+    evaluation: direct_row
+- control_id: NIST-DE.AE-02
+  common_control_id: LOG-05
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Adverse events analysed for associated activities.
+    evaluation: direct_row
+- control_id: NIST-DE.AE-03
+  common_control_id: LOG-02
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Correlation of information from multiple sources.
+    evaluation: direct_row
+- control_id: NIST-DE.AE-04
+  common_control_id: INC-02
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Impact/scope of adverse events estimated.
+    evaluation: direct_row
+- control_id: NIST-DE.AE-06
+  common_control_id: LOG-05
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Event information provided to authorised staff/tools.
+    evaluation: direct_row
+- control_id: NIST-DE.AE-08
+  common_control_id: INC-02
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Incidents declared against defined criteria.
+    evaluation: direct_row
+- control_id: NIST-RS.MA-02
+  common_control_id: INC-02
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-RS.MA-03
+  common_control_id: INC-02
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Incidents categorised and prioritised.
+    evaluation: direct_row
+- control_id: NIST-RS.MA-04
+  common_control_id: INC-09
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-RS.MA-05
+  common_control_id: RES-02
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Criteria for initiating incident recovery applied.
+    evaluation: direct_row
+- control_id: NIST-RS.AN-06
+  common_control_id: INC-06
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Investigation actions recorded with integrity/provenance.
+    evaluation: direct_row
+- control_id: NIST-RS.AN-07
+  common_control_id: INC-06
+  mapping_type: equivalent
+  confidence: high
+  source: semantic-mapping-round2
+- control_id: NIST-RS.AN-08
+  common_control_id: INC-02
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Incident magnitude estimated/validated.
+    evaluation: direct_row
+- control_id: NIST-RS.CO-02
+  common_control_id: INC-12
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Internal/external stakeholders notified of incidents.
+    evaluation: direct_row
+- control_id: NIST-RS.CO-03
+  common_control_id: INC-12
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Incident information shared with designated stakeholders.
+    evaluation: direct_row
+- control_id: NIST-RS.MI-01
+  common_control_id: INC-10
+  mapping_type: superset
+  confidence: medium
+  source: semantic-mapping-round2
+  delta:
+    description: Containment of incidents generally, beyond malware.
+    evaluation: direct_row
+- control_id: NIST-RS.MI-02
+  common_control_id: INC-10
+  mapping_type: superset
+  confidence: medium
+  source: semantic-mapping-round2
+  delta:
+    description: Eradication of incidents generally, beyond malware.
+    evaluation: direct_row
+- control_id: NIST-RC.RP-02
+  common_control_id: RES-02
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Recovery actions selected/scoped/prioritised/performed.
+    evaluation: direct_row
+- control_id: NIST-RC.RP-03
+  common_control_id: RES-04
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Backup/restoration-asset integrity verified before restore.
+    evaluation: direct_row
+- control_id: NIST-RC.RP-05
+  common_control_id: RES-02
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Restored-asset integrity verified, normal status confirmed.
+    evaluation: direct_row
+- control_id: NIST-RC.RP-06
+  common_control_id: INC-05
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Recovery completion declared against criteria, documentation completed.
+    evaluation: direct_row
+- control_id: NIST-RC.CO-03
+  common_control_id: INC-12
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Recovery progress communicated to stakeholders.
+    evaluation: direct_row
+- control_id: NIST-RC.CO-04
+  common_control_id: INC-12
+  mapping_type: superset
+  confidence: high
+  source: semantic-mapping-round2
+  delta:
+    description: Public recovery updates via approved messaging.
+    evaluation: direct_row

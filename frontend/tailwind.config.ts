@@ -5,20 +5,46 @@ import type { Config } from "tailwindcss";
  * Ink #101014, Paper #FAFAF7, Seal Vermilion #C8102E, Carlito sans + tabular monospace.
  */
 const config: Config = {
+  darkMode: "class",
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
+        // Semantic theme tokens (see globals.css): these flip with
+        // data-theme, so pages never hard-code light surfaces.
+        surface: "var(--surface-bg)",
+        // Fixed brand anchors for always-ink panels (demo banner, sidebar).
+        paper: "#FAFAF7",
+        ink: "#101014",
+        card: "var(--surface-card)",
+        "surface-muted": "var(--surface-muted)",
+        "surface-strong": "var(--surface-strong)",
+        primary: "var(--text-primary)",
+        muted: "var(--text-muted)",
+        faint: "var(--text-faint)",
+        line: "var(--border-subtle)",
+        action: { DEFAULT: "var(--action-bg)", hover: "var(--action-bg-hover)", text: "var(--action-text)" },
+        "line-strong": "var(--border-strong)",
+        accent: {
+          DEFAULT: "#C8102E",
+          soft: "var(--accent-soft)",
+          strong: "var(--accent-strong)",
+          line: "var(--accent-line)",
+        },
+        danger: { soft: "var(--danger-soft)", strong: "var(--danger-strong)", line: "var(--danger-line)" },
+        success: { soft: "var(--success-soft)", strong: "var(--success-strong)", line: "var(--success-line)" },
+        warning: { soft: "var(--warning-soft)", strong: "var(--warning-strong)", line: "var(--warning-line)" },
+        info: { soft: "var(--info-soft)", strong: "var(--info-strong)", line: "var(--info-line)" },
         navy: {
           50: "#F4F4F2",
           100: "#E7E7E3",
           200: "#CFCFC9",
           300: "#A8A8A2",
-          400: "#6E6E6A",
-          500: "#3A3A40",
-          600: "#101014",
-          700: "#101014",
-          800: "#101014",
+          400: "#7A7A76",
+          500: "#4A4A52",
+          600: "#2E2E36",
+          700: "#23232B",
+          800: "#1A1A20",
           900: "#101014",
           950: "#0A0A0D",
         },

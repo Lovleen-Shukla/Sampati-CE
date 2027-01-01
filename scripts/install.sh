@@ -6,7 +6,10 @@ set -euo pipefail
 
 REPO_URL="${SAMPATI_REPO_URL:-https://github.com/VayuX-Systems/Sampati-CE.git}"
 GIT_BRANCH="${SAMPATI_GIT_BRANCH:-main}"
-RAW_BASE_URL="${SAMPATI_RAW_BASE_URL:-https://raw.githubusercontent.com/VayuX-Systems/Sampati-CE/${GIT_BRANCH}}"
+BRANCH_EXPLICIT="false"
+if [ -n "${SAMPATI_GIT_BRANCH:-}" ]; then
+  BRANCH_EXPLICIT="true"
+fi
 DEFAULT_MKT_URL="https://raw.githubusercontent.com/VayuX-Systems/sampati-plugin-sdk/main/marketplace/registry.json"
 
 MODE=""
@@ -15,7 +18,7 @@ INSTALL_DIR=""
 # Pinned released version by default: self-hosted installs must not float
 # silently on "latest". Override with --version <tag> / SAMPATI_VERSION
 # (including an explicit "latest" if you really want the moving tag).
-VERSION="${SAMPATI_VERSION:-v0.1.2-beta}"
+VERSION="${SAMPATI_VERSION:-v0.1.4-beta}"
 NON_INTERACTIVE="false"
 SKIP_START="false"
 
@@ -30,9 +33,14 @@ Options:
   --mode <docker|native>     Installation method (interactive prompt if omitted)
   --source <pull|build>      Docker image source: pull GHCR or build locally
   --dir <path>               Installation directory
-  --version <tag>            Docker image tag (default: v0.1.2-beta, pinned;
-                             pass "latest" explicitly for the moving tag)
-  --branch <name>            Git branch to clone/fetch raw files from (default: main)
+  --version <tag>            Release to install (default: v0.1.4-beta, pinned;
+                             pass "latest" explicitly for the moving tag).
+                             Docker pull uses this image tag, native and
+                             Docker build check out this release tag, and
+                             re-running updates SAMPATI_VERSION in .env.
+  --branch <name>            Build from this branch instead of the release tag
+                             (explicit override; the announced version then
+                             only names the Docker image tag)
   --no-start                 Generate config and build/pull without starting services
   --yes, -y                  Accept defaults non-interactively (auto-generates secrets)
   --help, -h                 Show this help message
@@ -59,7 +67,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --branch)
       GIT_BRANCH="${2:-}"
-      RAW_BASE_URL="${SAMPATI_RAW_BASE_URL:-https://raw.githubusercontent.com/VayuX-Systems/Sampati-CE/${GIT_BRANCH}}"
+      BRANCH_EXPLICIT="true"
       shift 2
       ;;
     --no-start)
@@ -161,7 +169,7 @@ detect_local_repo() {
     return 0
   fi
   if [ -n "${BASH_SOURCE[0]:-}" ]; then
-    candidate="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd || true)"
+    candidate="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)" || candidate=""
   fi
   if [ -n "$candidate" ] && [ -f "$candidate/backend/Cargo.toml" ] && [ -f "$candidate/frontend/package.json" ]; then
     printf "%s" "$candidate"
@@ -240,6 +248,184 @@ apply_api_port_override() {
   ok "Updated SAMPATI_API_PORT in existing .env: ${current} -> ${wanted} (secrets untouched)"
 }
 
+ensure_api_key_digest_secret() {
+  local env_file="$1"
+  local current jwt_secret digest_secret
+  current="$(read_env_val "$env_file" "SAMPATI_API_KEY_DIGEST_SECRET" "")"
+  current="${current%\'}"
+  current="${current#\'}"
+  if [ -n "$current" ]; then
+    return 0
+  fi
+  jwt_secret="$(read_env_val "$env_file" "SAMPATI_JWT_SECRET" "")"
+  digest_secret="$(gen_base64_secret 48)"
+  while [ "$digest_secret" = "$jwt_secret" ]; do
+    digest_secret="$(gen_base64_secret 48)"
+  done
+  set_env_val "$env_file" "SAMPATI_API_KEY_DIGEST_SECRET" "$digest_secret"
+  ok "Added missing SAMPATI_API_KEY_DIGEST_SECRET to existing .env (other secrets untouched)"
+}
+
+# The git ref a source build must check out so the installed code is the
+# version the installer announces: the release tag, unless the user explicitly
+# asked for a branch or for the moving "latest" image tag.
+source_ref() {
+  if [ "$BRANCH_EXPLICIT" = "true" ] || [ "$VERSION" = "latest" ]; then
+    printf "%s" "$GIT_BRANCH"
+  else
+    printf "%s" "$VERSION"
+  fi
+}
+
+# Every setting the product, installers or Compose files understand. Anything
+# else named SAMPATI_* / NEXT_PUBLIC_* in .env is warned about instead of
+# being ignored silently (a typo must not look like a working setting).
+KNOWN_SETTINGS="SAMPATI_ENV SAMPATI_LOG_LEVEL SAMPATI_BIND_ADDR SAMPATI_DATABASE_PATH SAMPATI_STORAGE_DIR SAMPATI_PLUGINS_DIR SAMPATI_DEMO_DIR SAMPATI_DEMO_MODE_ENABLED SAMPATI_MARKETPLACE_ENABLED SAMPATI_MARKETPLACE_INDEX_URL SAMPATI_ENCRYPTION_KEYS SAMPATI_JWT_SECRET SAMPATI_API_KEY_DIGEST_SECRET SAMPATI_JWT_EXPIRE_MINUTES SAMPATI_BOOTSTRAP_TOKEN SAMPATI_AUTH_COOKIE_NAME SAMPATI_AUTH_COOKIE_SECURE SAMPATI_CORS_ORIGINS SAMPATI_ENFORCE_CSRF_ORIGIN SAMPATI_LOGIN_RATE_LIMIT_MAX SAMPATI_LOGIN_RATE_LIMIT_WINDOW_SECONDS SAMPATI_MAX_UPLOAD_BYTES SAMPATI_DEFAULT_ORG_NAME SAMPATI_DEFAULT_ENTITY_NAME SAMPATI_DEFAULT_ENTITY_INDUSTRY SAMPATI_TRUSTED_PROXIES SAMPATI_PROXY_SECRET SAMPATI_METRICS_TOKEN SAMPATI_WEBHOOK_ALLOW_PRIVATE SAMPATI_WEBHOOK_ALLOW_LOCAL_HTTP SAMPATI_LOCAL_COLLECTOR_ROOT SAMPATI_SCHEDULER_ENABLED SAMPATI_EVIDENCE_RETENTION_DAYS SAMPATI_FINDING_HISTORY_RETENTION_DAYS SAMPATI_POSTURE_RETENTION_DAYS SAMPATI_JOB_RETENTION_DAYS SAMPATI_AI_PROVIDER SAMPATI_AI_MODEL SAMPATI_AI_BASE_URL SAMPATI_AI_API_KEY SAMPATI_AI_TIMEOUT_SECONDS SAMPATI_INTERNAL_API_URL SAMPATI_WEB_PORT SAMPATI_ENABLE_HSTS NEXT_PUBLIC_API_URL NEXT_PUBLIC_API_BASE_URL SAMPATI_VERSION SAMPATI_IMAGE_CORE SAMPATI_IMAGE_WEB SAMPATI_API_PORT SAMPATI_WEB_LISTEN SAMPATI_DOMAIN SAMPATI_USE_CADDY SAMPATI_MODE SAMPATI_DOCKER_SOURCE SAMPATI_INSTALL_DIR SAMPATI_REPO_URL SAMPATI_GIT_BRANCH SAMPATI_RAW_BASE_URL SAMPATI_OFFLINE SAMPATI_NO_START SAMPATI_YES"
+
+warn_unknown_settings() {
+  local env_file="$1"
+  local key
+  while IFS= read -r key; do
+    [ -n "$key" ] || continue
+    case " $KNOWN_SETTINGS " in
+      *" $key "*) ;;
+      *) warn "Unknown setting ${key} in ${env_file} will be ignored; check for a typo." ;;
+    esac
+  done <<EOF
+$(grep -oE '^(SAMPATI|NEXT_PUBLIC)_[A-Z0-9_]+' "$env_file" 2>/dev/null | sort -u || true)
+EOF
+}
+
+# Settings that are real but the chosen mode cannot honour. Naming them beats
+# silently running something other than what the user configured.
+warn_ignored_settings() {
+  local env_file="$1"
+  if grep -qE '^SAMPATI_HOST_PLUGINS_DIR=' "$env_file"; then
+    warn "SAMPATI_HOST_PLUGINS_DIR is not used by any install mode and will be ignored; remove it from ${env_file}."
+  fi
+  if [ "$MODE" = "docker" ]; then
+    local pair key fixed current
+    for pair in \
+      "SAMPATI_BIND_ADDR=0.0.0.0:8000" \
+      "SAMPATI_DATABASE_PATH=/app/data/sampati.db" \
+      "SAMPATI_STORAGE_DIR=/app/data/evidence_blobs" \
+      "SAMPATI_PLUGINS_DIR=/app/plugins" \
+      "SAMPATI_INTERNAL_API_URL=http://core:8000"; do
+      key="${pair%%=*}"
+      fixed="${pair#*=}"
+      current="$(read_env_val "$env_file" "$key" "")"
+      if [ -n "$current" ] && [ "$current" != "$fixed" ]; then
+        warn "${key}=${current} is ignored in Docker mode; the container always uses ${fixed} (host ports are SAMPATI_API_PORT / SAMPATI_WEB_LISTEN)."
+      fi
+    done
+    local demo_dir
+    demo_dir="$(read_env_val "$env_file" "SAMPATI_DEMO_DIR" "")"
+    case "$demo_dir" in
+      ""|/app/data/*) ;;
+      *) warn "SAMPATI_DEMO_DIR=${demo_dir} is a path inside the container, not on the host; keep it under /app/data so the demo workspace survives on the data volume." ;;
+    esac
+    if [ "$(read_env_val "$env_file" "SAMPATI_USE_CADDY" "false")" != "true" ]; then
+      local web_port web_listen listen_port
+      web_port="$(read_env_val "$env_file" "SAMPATI_WEB_PORT" "")"
+      web_listen="$(read_env_val "$env_file" "SAMPATI_WEB_LISTEN" "3000")"
+      listen_port="${web_listen##*:}"
+      if [ -n "$web_port" ] && [ "$web_port" != "$listen_port" ]; then
+        warn "SAMPATI_WEB_PORT=${web_port} does not set the Docker host port; SAMPATI_WEB_LISTEN=${web_listen} does. The dashboard will be on port ${listen_port}."
+      fi
+    fi
+  fi
+  if [ "$MODE" = "native" ] && [ "$(read_env_val "$env_file" "SAMPATI_USE_CADDY" "false")" = "true" ]; then
+    warn "SAMPATI_USE_CADDY=true is ignored in native mode; Caddy only runs in the Docker stack."
+  fi
+}
+
+# Re-running the installer is the upgrade path: the version it announces must
+# replace the recorded one instead of silently keeping the old release.
+apply_version_override() {
+  local env_file="$1"
+  local current
+  current="$(read_env_val "$env_file" "SAMPATI_VERSION" "")"
+  if [ "$current" = "$VERSION" ]; then
+    return 0
+  fi
+  set_env_val "$env_file" "SAMPATI_VERSION" "$VERSION"
+  if [ -n "$current" ]; then
+    ok "Updated SAMPATI_VERSION in existing .env: ${current} -> ${VERSION} (secrets untouched)"
+  else
+    ok "Recorded SAMPATI_VERSION=${VERSION} in existing .env (secrets untouched)"
+  fi
+}
+
+# Clone or update the installer-managed source checkout to the announced
+# release. An existing checkout is moved to that ref, never left on whatever
+# it happened to contain; local edits stop the upgrade instead of being lost.
+sync_source_checkout() {
+  local src_dir="$1"
+  local ref
+  ref="$(source_ref)"
+  command -v git >/dev/null 2>&1 || fail "git is required to fetch Sampati CE source."
+  if [ ! -d "${src_dir}/.git" ]; then
+    info "Cloning Sampati CE ${ref} into ${src_dir}..."
+    git clone --depth 1 --branch "$ref" "$REPO_URL" "$src_dir"
+  else
+    if [ -n "$(git -C "$src_dir" status --porcelain)" ]; then
+      fail "Source checkout ${src_dir} has local changes; commit, stash or remove them, then re-run so the upgrade to ${ref} does not overwrite your work."
+    fi
+    info "Updating Sampati CE source in ${src_dir} to ${ref}..."
+    git -C "$src_dir" fetch --depth 1 origin "$ref"
+    git -C "$src_dir" checkout --detach FETCH_HEAD
+  fi
+  if [ "$BRANCH_EXPLICIT" != "true" ] && [ "$VERSION" != "latest" ]; then
+    local checked_out
+    checked_out="$(git -C "$src_dir" describe --tags --exact-match 2>/dev/null || true)"
+    if [ "$checked_out" != "$VERSION" ]; then
+      fail "Source checkout is at '${checked_out:-unknown}', not the announced version ${VERSION}; refusing to install a different version than announced."
+    fi
+    ok "Source checked out at ${VERSION}"
+  else
+    ok "Source checked out at ${ref} (explicit branch/latest override)"
+  fi
+}
+
+# Building from the user's own clone installs that checkout, not the release
+# tag. Say so plainly when the two differ; never rewrite the user's clone.
+warn_local_checkout() {
+  local src_dir="$1"
+  local described dirty=""
+  described="$(git -C "$src_dir" describe --tags --always 2>/dev/null || printf "unknown")"
+  if [ -n "$(git -C "$src_dir" status --porcelain 2>/dev/null || true)" ]; then
+    dirty=" with local changes"
+  fi
+  if [ "$described" != "$VERSION" ] || [ -n "$dirty" ]; then
+    warn "Building your local checkout at ${described}${dirty}, not the announced release ${VERSION}. To install ${VERSION}, check out that tag first or run the installer outside a clone."
+  else
+    ok "Local checkout is at ${VERSION}"
+  fi
+}
+
+print_next_steps() {
+  local dashboard_url="$1"
+  local env_file="$2"
+  printf "  Next steps:\n"
+  printf "    1. Open %s and complete first-run setup to create the admin account.\n" "$dashboard_url"
+  printf "    2. When setup asks for the bootstrap token, copy SAMPATI_BOOTSTRAP_TOKEN from %s (keep that file private).\n" "$env_file"
+  printf "    3. After setup, sign in at %s/login with the admin account you created.\n" "$dashboard_url"
+  if [ "$(read_env_val "$env_file" "SAMPATI_DEMO_MODE_ENABLED" "true")" = "false" ]; then
+    printf "    4. Demo workspace is disabled (SAMPATI_DEMO_MODE_ENABLED=false in %s).\n" "$env_file"
+  else
+    printf "    4. To look around first, choose 'Explore the demo' on the first-run screen (sample data, removable any time).\n"
+  fi
+}
+
+print_docker_logs() {
+  local env_file="$1"
+  local compose_file="$2"
+  local profile_args="$3"
+  printf "  Recent container logs:\n" >&2
+  # shellcheck disable=SC2086
+  docker compose --env-file "$env_file" -f "$compose_file" $profile_args logs --tail=100 >&2 || true
+}
+
 write_env_file() {
   local env_file="$1"
   local keep_existing="false"
@@ -256,7 +442,11 @@ write_env_file() {
 
   if [ "$keep_existing" = "true" ]; then
     ok "Preserving existing .env configuration (secrets untouched)"
+    ensure_api_key_digest_secret "$env_file"
+    apply_version_override "$env_file"
     apply_api_port_override "$env_file"
+    warn_unknown_settings "$env_file"
+    warn_ignored_settings "$env_file"
     return 0
   fi
 
@@ -291,6 +481,9 @@ write_env_file() {
   fi
 
   local cookie_secure="false"
+  case "$domain" in
+    localhost|127.0.0.1|::1) cookie_secure="true" ;;
+  esac
   if [ "$scheme" = "https" ]; then
     cookie_secure="true"
   fi
@@ -318,12 +511,17 @@ write_env_file() {
 
   local enc_keys=""
   local jwt_secret=""
+  local api_key_digest_secret=""
   local bootstrap_token=""
-  if prompt_yn "Auto-generate strong AES-256-GCM encryption key, JWT signing secret, and bootstrap token?" "y"; then
+  if prompt_yn "Auto-generate strong AES-256-GCM encryption key, JWT signing secret, API key digest secret, and bootstrap token?" "y"; then
     enc_keys="v1:$(gen_base64_secret 32)"
     jwt_secret="$(gen_base64_secret 48)"
+    api_key_digest_secret="$(gen_base64_secret 48)"
+    while [ "$api_key_digest_secret" = "$jwt_secret" ]; do
+      api_key_digest_secret="$(gen_base64_secret 48)"
+    done
     bootstrap_token="$(gen_base64_secret 24)"
-    ok "Generated fresh AES-256-GCM key, 48-byte JWT signing secret, and first-run bootstrap token"
+    ok "Generated fresh AES-256-GCM key, JWT signing secret, API key digest secret, and bootstrap token"
   else
     while [ -z "$enc_keys" ]; do
       enc_keys="$(prompt_secret "Enter SAMPATI_ENCRYPTION_KEYS (format: v1:<32-byte-secret>)")"
@@ -334,6 +532,14 @@ write_env_file() {
         warn "JWT secret must be at least 32 characters."
       fi
     done
+    while [ "${#api_key_digest_secret}" -lt 32 ] || [ "$api_key_digest_secret" = "$jwt_secret" ]; do
+      api_key_digest_secret="$(prompt_secret "Enter SAMPATI_API_KEY_DIGEST_SECRET (minimum 32 characters, different from JWT secret)")"
+      if [ "${#api_key_digest_secret}" -lt 32 ]; then
+        warn "API key digest secret must be at least 32 characters."
+      elif [ "$api_key_digest_secret" = "$jwt_secret" ]; then
+        warn "API key digest secret must differ from SAMPATI_JWT_SECRET."
+      fi
+    done
     while [ "${#bootstrap_token}" -lt 16 ]; do
       bootstrap_token="$(prompt_secret "Enter SAMPATI_BOOTSTRAP_TOKEN (minimum 16 characters)")"
       if [ "${#bootstrap_token}" -lt 16 ]; then
@@ -341,6 +547,12 @@ write_env_file() {
       fi
     done
   fi
+
+  # Shared secret between the dashboard proxy and the API, so
+  # forwarded client-address headers cannot be spoofed by a client
+  # that reaches either service directly.
+  local proxy_secret
+  proxy_secret="$(gen_base64_secret 32)"
 
   local mkt_enabled="true"
   local mkt_url="$DEFAULT_MKT_URL"
@@ -431,9 +643,10 @@ SAMPATI_USE_CADDY=${use_caddy}
 SAMPATI_INTERNAL_API_URL=${internal_api_url}
 SAMPATI_VERSION=${VERSION}
 
-# Cryptographic Keys (AES-256-GCM + HS256 JWT)
+# Cryptographic Keys (AES-256-GCM + HS256 JWT + API key HMAC)
 SAMPATI_ENCRYPTION_KEYS=${enc_keys}
 SAMPATI_JWT_SECRET=${jwt_secret}
+SAMPATI_API_KEY_DIGEST_SECRET=${api_key_digest_secret}
 SAMPATI_JWT_EXPIRE_MINUTES=480
 SAMPATI_BOOTSTRAP_TOKEN=${bootstrap_token}
 
@@ -444,9 +657,11 @@ SAMPATI_CORS_ORIGINS='${cors_origins}'
 SAMPATI_ENFORCE_CSRF_ORIGIN=true
 SAMPATI_LOGIN_RATE_LIMIT_MAX=10
 SAMPATI_LOGIN_RATE_LIMIT_WINDOW_SECONDS=300
+SAMPATI_PROXY_SECRET=${proxy_secret}
 SAMPATI_MAX_UPLOAD_BYTES=10485760
 
-# Plugin Marketplace & Scheduler
+# Plugin Marketplace, Demo & Scheduler
+SAMPATI_DEMO_MODE_ENABLED=true
 SAMPATI_MARKETPLACE_ENABLED=${mkt_enabled}
 SAMPATI_MARKETPLACE_INDEX_URL='${mkt_url}'
 SAMPATI_SCHEDULER_ENABLED=${sched_enabled}
@@ -460,6 +675,8 @@ SAMPATI_AI_TIMEOUT_SECONDS=30
 EOF
   chmod 600 "$env_file"
   ok "Saved configuration to $env_file (permissions 600)"
+  warn_unknown_settings "$env_file"
+  warn_ignored_settings "$env_file"
 }
 
 ensure_docker_compose() {
@@ -469,6 +686,40 @@ ensure_docker_compose() {
   if ! docker compose version >/dev/null 2>&1; then
     fail "Docker Compose v2 plugin ('docker compose') is required."
   fi
+}
+
+wait_for_docker_health() {
+  local env_file="$1"
+  local compose_file="$2"
+  local profile_args="$3"
+  local svc cid status state health ready
+
+  info "Waiting for Docker services to become healthy..."
+  for svc in core frontend; do
+    ready="false"
+    for _ in $(seq 1 45); do
+      # shellcheck disable=SC2086
+      cid="$(docker compose --env-file "$env_file" -f "$compose_file" $profile_args ps -q "$svc" 2>/dev/null | head -n 1 || true)"
+      if [ -n "$cid" ]; then
+        status="$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid" 2>/dev/null || true)"
+        state="${status%% *}"
+        health="${status#* }"
+        if [ "$state" = "exited" ] || [ "$state" = "dead" ] || [ "$health" = "unhealthy" ]; then
+          print_docker_logs "$env_file" "$compose_file" "$profile_args"
+          fail "${svc} failed to start cleanly (state=${state}, health=${health}); the install has not succeeded. Full logs: docker compose --env-file ${env_file} -f ${compose_file} logs ${svc}"
+        fi
+        if [ "$state" = "running" ] && [ "$health" = "healthy" ]; then
+          ready="true"
+          break
+        fi
+      fi
+      sleep 2
+    done
+    if [ "$ready" != "true" ]; then
+      print_docker_logs "$env_file" "$compose_file" "$profile_args"
+      fail "${svc} did not become healthy in time; the install has not succeeded. Full logs: docker compose --env-file ${env_file} -f ${compose_file} logs ${svc}"
+    fi
+  done
 }
 
 install_docker() {
@@ -516,14 +767,18 @@ install_docker() {
     local compose_file="${INSTALL_DIR}/compose.prod.yml"
     if [ -n "$local_repo" ] && [ -f "${local_repo}/compose.prod.yml" ]; then
       compose_file="${local_repo}/compose.prod.yml"
+      warn_local_checkout "$local_repo"
     else
-      info "Downloading compose.prod.yml into ${INSTALL_DIR}..."
-      curl -fsSL "${RAW_BASE_URL}/compose.prod.yml" -o "$compose_file"
+      local raw_base="${SAMPATI_RAW_BASE_URL:-https://raw.githubusercontent.com/VayuX-Systems/Sampati-CE/$(source_ref)}"
+      info "Downloading compose.prod.yml (${VERSION}) into ${INSTALL_DIR}..."
+      curl -fsSL "${raw_base}/compose.prod.yml" -o "$compose_file"
     fi
     active_compose_file="$compose_file"
 
     if [ "$SKIP_START" = "true" ]; then
-      ok "Prepared Docker production configuration in ${INSTALL_DIR}"
+      ok "Prepared Docker production configuration in ${INSTALL_DIR} (version ${VERSION}; not started)"
+      printf "  Start it with: docker compose --env-file %s -f %s up -d\n" "$env_file" "$compose_file"
+      print_next_steps "http://localhost:$(read_env_val "$env_file" "SAMPATI_WEB_PORT" "3000")" "$env_file"
       return 0
     fi
 
@@ -531,7 +786,10 @@ install_docker() {
     # shellcheck disable=SC2086
     if docker compose --env-file "$env_file" -f "$compose_file" $compose_profile_args pull; then
       # shellcheck disable=SC2086
-      docker compose --env-file "$env_file" -f "$compose_file" $compose_profile_args up -d
+      if ! docker compose --env-file "$env_file" -f "$compose_file" $compose_profile_args up -d; then
+        print_docker_logs "$env_file" "$compose_file" "$compose_profile_args"
+        fail "docker compose up failed; the install has not succeeded."
+      fi
     else
       warn "Prebuilt image pull failed (if GHCR packages are private or unpublished, build locally instead)."
       if prompt_yn "Fall back to building Docker images locally from source?" "y"; then
@@ -545,29 +803,31 @@ install_docker() {
   if [ "$DOCKER_SOURCE" = "build" ]; then
     local src_dir="$local_repo"
     if [ -z "$src_dir" ]; then
-      command -v git >/dev/null 2>&1 || fail "git is required to build from source."
       src_dir="${INSTALL_DIR}/src"
-      if [ ! -d "${src_dir}/.git" ]; then
-        info "Cloning Sampati CE source into ${src_dir}..."
-        git clone --depth 1 --branch "$GIT_BRANCH" "$REPO_URL" "$src_dir"
-      else
-        info "Updating Sampati CE source in ${src_dir}..."
-        git -C "$src_dir" pull --ff-only
-      fi
+      sync_source_checkout "$src_dir"
       cp "$env_file" "${src_dir}/.env"
       chmod 600 "${src_dir}/.env"
+    else
+      warn_local_checkout "$src_dir"
     fi
     active_compose_file="${src_dir}/docker-compose.yml"
 
     if [ "$SKIP_START" = "true" ]; then
-      ok "Prepared local Docker build in ${src_dir}"
+      ok "Prepared local Docker build in ${src_dir} (not started)"
+      printf "  Start it with: docker compose --env-file %s -f %s up --build -d\n" "$env_file" "$active_compose_file"
+      print_next_steps "http://localhost:$(read_env_val "$env_file" "SAMPATI_WEB_PORT" "3000")" "$env_file"
       return 0
     fi
 
     info "Building and starting Docker containers..."
     # shellcheck disable=SC2086
-    docker compose --env-file "$env_file" -f "$active_compose_file" $compose_profile_args up --build -d
+    if ! docker compose --env-file "$env_file" -f "$active_compose_file" $compose_profile_args up --build -d; then
+      print_docker_logs "$env_file" "$active_compose_file" "$compose_profile_args"
+      fail "docker compose up --build failed; the install has not succeeded."
+    fi
   fi
+
+  wait_for_docker_health "$env_file" "$active_compose_file" "$compose_profile_args"
 
   local domain web_port scheme_hint="http"
   domain="$(read_env_val "$env_file" "SAMPATI_DOMAIN" "localhost")"
@@ -576,15 +836,16 @@ install_docker() {
     scheme_hint="https"
   fi
 
-  echo ""
-  ok "Sampati CE Docker stack is running!"
-  if [ "$use_caddy" = "true" ]; then
-    printf "  Dashboard URL : https://%s\n" "$domain"
-  elif [ "$web_port" = "443" ]; then
-    printf "  Dashboard URL : https://%s\n" "$domain"
+  local dashboard_url
+  if [ "$use_caddy" = "true" ] || [ "$web_port" = "443" ]; then
+    dashboard_url="https://${domain}"
   else
-    printf "  Dashboard URL : %s://%s:%s\n" "$scheme_hint" "$domain" "$web_port"
+    dashboard_url="${scheme_hint}://${domain}:${web_port}"
   fi
+  echo ""
+  ok "Sampati CE Docker stack is running and healthy (version ${VERSION})!"
+  printf "  Dashboard URL : %s\n" "$dashboard_url"
+  print_next_steps "$dashboard_url" "$env_file"
   printf "  Config (.env) : %s\n" "$env_file"
   printf "  Manage stack  : docker compose --env-file %s -f %s logs -f\n" "$env_file" "$active_compose_file"
   printf "  Back up data  : Remember to back up Docker volumes (sampati_data, sampati_plugins) and %s!\n" "$env_file"
@@ -631,12 +892,118 @@ load_env() {
   set +a
 }
 
+# --- Service lifecycle (issue #151) -------------------------------------
+# A pid file alone is not proof: pids are reused, and killing whatever
+# now holds a stale pid can kill an unrelated process. The pid file
+# records "<pid> <start-time>"; a service counts as running only when
+# the pid is alive, its start time still matches (where /proc exists)
+# and its command line is really ours. Stop waits for actual exit and
+# reports failure instead of claiming success; start never spawns a
+# duplicate; a lock serialises concurrent ctl invocations.
+
+proc_start_time() {
+  # Field 22 of /proc/<pid>/stat; comm may contain spaces/parens, so
+  # strip everything up to the last ") " first.
+  local stat rest
+  stat="$(cat "/proc/$1/stat" 2>/dev/null || true)"
+  [ -n "$stat" ] || return 1
+  rest="${stat##*) }"
+  # rest starts at field 3 (state); starttime is field 22 => 20th word.
+  printf '%s' "$rest" | awk '{print $20}'
+}
+
+proc_cmdline() {
+  tr '\0' ' ' <"/proc/$1/cmdline" 2>/dev/null || true
+}
+
+service_marker() {
+  case "$1" in
+    core) printf 'sampati-ce' ;;
+    web) printf 'server.js' ;;
+  esac
+}
+
+# Echoes the verified pid for a service, or nothing. Return 0 only
+# when the recorded process is alive and really is that service.
+verified_pid() {
+  local svc="$1" pf="${PID_DIR}/$1.pid"
+  [ -f "$pf" ] || return 1
+  local pid recorded_start
+  read -r pid recorded_start <"$pf" || true
+  case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$pid" -gt 1 ] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  if [ -d /proc ]; then
+    local cmdline
+    cmdline="$(proc_cmdline "$pid")"
+    case "$cmdline" in
+      *"$(service_marker "$svc")"*) ;;
+      *) return 1 ;;
+    esac
+    if [ -n "${recorded_start:-}" ]; then
+      [ "$(proc_start_time "$pid" || true)" = "$recorded_start" ] || return 1
+    fi
+  fi
+  printf '%s' "$pid"
+}
+
 is_running() {
-  local pid_file="$1"
-  [ -f "$pid_file" ] || return 1
-  local pid
-  pid="$(cat "$pid_file" 2>/dev/null || true)"
-  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+  verified_pid "$1" >/dev/null
+}
+
+write_pid_file() {
+  local svc="$1" pid="$2" start_time=""
+  if [ -d /proc ]; then
+    start_time="$(proc_start_time "$pid" || true)"
+  fi
+  printf '%s %s\n' "$pid" "$start_time" >"${PID_DIR}/${svc}.pid"
+}
+
+acquire_ctl_lock() {
+  local lock_dir="${PID_DIR}/.ctl-lock" waited=0
+  while ! mkdir "$lock_dir" 2>/dev/null; do
+    waited=$((waited + 1))
+    if [ "$waited" -gt 100 ]; then
+      echo "ERROR: another sampati-ctl command is running (lock: $lock_dir). If none is, remove that directory and retry." >&2
+      return 1
+    fi
+    sleep 0.1
+  done
+  trap 'rmdir "${PID_DIR}/.ctl-lock" 2>/dev/null || true' EXIT
+}
+
+wait_core_ready() {
+  local api_port="$1"
+  local i=0
+  while [ "$i" -lt 40 ]; do
+    if node -e "fetch('http://127.0.0.1:' + process.argv[1] + '/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" "$api_port" 2>/dev/null; then
+      return 0
+    fi
+    sleep 0.25
+    i=$((i + 1))
+  done
+  echo "ERROR: core API did not become healthy on 127.0.0.1:${api_port}. Check ${LOG_DIR}/core.log" >&2
+  return 1
+}
+
+wait_web_ready() {
+  local web_port="$1"
+  local i=0
+  while [ "$i" -lt 40 ]; do
+    if node -e "fetch('http://127.0.0.1:' + process.argv[1] + '/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" "$web_port" 2>/dev/null; then
+      return 0
+    fi
+    sleep 0.25
+    i=$((i + 1))
+  done
+  echo "ERROR: web dashboard did not become ready on 127.0.0.1:${web_port}. Check ${LOG_DIR}/web.log" >&2
+  return 1
+}
+
+wait_ready() {
+  load_env
+  wait_core_ready "${SAMPATI_API_PORT:-8000}"
+  wait_web_ready "${SAMPATI_WEB_PORT:-3000}"
 }
 
 start_services() {
@@ -646,46 +1013,70 @@ start_services() {
   local web_port="${SAMPATI_WEB_PORT:-3000}"
   export SAMPATI_INTERNAL_API_URL="${SAMPATI_INTERNAL_API_URL:-http://127.0.0.1:${api_port}}"
 
-  if ! is_running "${PID_DIR}/core.pid"; then
+  if is_running core; then
+    echo "core: already running (pid $(verified_pid core))"
+  else
+    rm -f "${PID_DIR}/core.pid"
     nohup "${APP_DIR}/bin/sampati-ce" serve </dev/null >>"${LOG_DIR}/core.log" 2>&1 &
-    echo $! >"${PID_DIR}/core.pid"
+    write_pid_file core "$!"
+  fi
+  wait_core_ready "$api_port"
+  if ! is_running core; then
+    echo "ERROR: core process exited during startup. Check ${LOG_DIR}/core.log" >&2
+    rm -f "${PID_DIR}/core.pid"
+    return 1
   fi
 
-  local i=0
-  while [ "$i" -lt 40 ]; do
-    if node -e "fetch('http://127.0.0.1:' + process.argv[1] + '/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" "$api_port" 2>/dev/null; then
-      break
-    fi
-    sleep 0.25
-    i=$((i + 1))
-  done
-
-  if ! is_running "${PID_DIR}/web.pid"; then
+  if is_running web; then
+    echo "web: already running (pid $(verified_pid web))"
+  else
+    rm -f "${PID_DIR}/web.pid"
     PORT="$web_port" HOSTNAME="0.0.0.0" nohup node "${APP_DIR}/web/server.js" </dev/null >>"${LOG_DIR}/web.log" 2>&1 &
-    echo $! >"${PID_DIR}/web.pid"
+    write_pid_file web "$!"
   fi
-
-  i=0
-  while [ "$i" -lt 40 ]; do
-    if node -e "fetch('http://127.0.0.1:' + process.argv[1] + '/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))" "$web_port" 2>/dev/null; then
-      break
-    fi
-    sleep 0.25
-    i=$((i + 1))
-  done
+  wait_web_ready "$web_port"
+  if ! is_running web; then
+    echo "ERROR: web process exited during startup. Check ${LOG_DIR}/web.log" >&2
+    rm -f "${PID_DIR}/web.pid"
+    return 1
+  fi
 
   echo "Sampati CE started (API 127.0.0.1:${api_port}, Dashboard 0.0.0.0:${web_port})"
 }
 
-stop_services() {
-  local svc
-  for svc in web core; do
-    local pf="${PID_DIR}/${svc}.pid"
-    if is_running "$pf"; then
-      kill "$(cat "$pf")" 2>/dev/null || true
+stop_one() {
+  local svc="$1" pf="${PID_DIR}/$1.pid" pid
+  if ! pid="$(verified_pid "$svc")"; then
+    if [ -f "$pf" ]; then
+      echo "${svc}: not running (stale pid file removed; recorded process was not killed)"
       rm -f "$pf"
+    else
+      echo "${svc}: not running"
     fi
+    return 0
+  fi
+  kill "$pid" 2>/dev/null || true
+  local waited=0
+  while kill -0 "$pid" 2>/dev/null; do
+    waited=$((waited + 1))
+    if [ "$waited" -gt 100 ]; then
+      echo "ERROR: ${svc} (pid ${pid}) did not stop within 10s; leaving pid file in place. Check the process before retrying." >&2
+      return 1
+    fi
+    sleep 0.1
   done
+  rm -f "$pf"
+  echo "${svc}: stopped (pid ${pid})"
+}
+
+stop_services() {
+  local rc=0
+  stop_one web || rc=1
+  stop_one core || rc=1
+  if [ "$rc" -ne 0 ]; then
+    echo "Sampati CE did NOT fully stop; see errors above." >&2
+    return 1
+  fi
   echo "Sampati CE stopped"
 }
 
@@ -704,9 +1095,12 @@ foreground_services() {
 }
 
 status_services() {
+  local svc pid
   for svc in core web; do
-    if is_running "${PID_DIR}/${svc}.pid"; then
-      echo "${svc}: running (pid $(cat "${PID_DIR}/${svc}.pid"))"
+    if pid="$(verified_pid "$svc")"; then
+      echo "${svc}: running (pid ${pid})"
+    elif [ -f "${PID_DIR}/${svc}.pid" ]; then
+      echo "${svc}: stopped (stale pid file)"
     else
       echo "${svc}: stopped"
     fi
@@ -718,23 +1112,36 @@ backup_data() {
   local out="${1:-${APP_DIR}/sampati-backup-$(date +%Y%m%d-%H%M%S).tar.gz}"
   local tmp
   tmp="$(mktemp -d)"
-  mkdir -p "${tmp}/backup"
-  if command -v sqlite3 >/dev/null 2>&1 && [ -f "$SAMPATI_DATABASE_PATH" ]; then
-    sqlite3 "$SAMPATI_DATABASE_PATH" ".backup '${tmp}/backup/sampati.db'"
-  elif [ -f "$SAMPATI_DATABASE_PATH" ]; then
-    cp "$SAMPATI_DATABASE_PATH" "${tmp}/backup/sampati.db"
+  # Never copy the .db file by hand: recent committed transactions
+  # can still live in the WAL and would be silently missed. Use the
+  # shipped backup command (consistent snapshot + manifest with
+  # checksums); fall back to sqlite3 .backup plus a checksum
+  # manifest; otherwise fail loudly instead of writing a bad backup.
+  if [ -x "${APP_DIR}/bin/sampati-ce" ] && [ -f "$SAMPATI_DATABASE_PATH" ]; then
+    "${APP_DIR}/bin/sampati-ce" backup --out "${tmp}/backup" \
+      --database "$SAMPATI_DATABASE_PATH" \
+      --storage-dir "${SAMPATI_STORAGE_DIR:-${APP_DIR}/data/evidence_blobs}"
+  elif command -v sqlite3 >/dev/null 2>&1 && [ -f "$SAMPATI_DATABASE_PATH" ]; then
+    mkdir -p "${tmp}/backup/db"
+    sqlite3 "$SAMPATI_DATABASE_PATH" ".backup '${tmp}/backup/db/sampati.db'"
+    [ -d "${SAMPATI_STORAGE_DIR:-}" ] && cp -a "$SAMPATI_STORAGE_DIR" "${tmp}/backup/evidence_blobs"
+    (cd "${tmp}/backup" && find . -type f -exec sha256sum {} + >manifest.sha256)
+  else
+    rm -rf "$tmp"
+    echo "ERROR: cannot take a consistent backup: sampati-ce binary or sqlite3 not found, or database missing at ${SAMPATI_DATABASE_PATH:-<unset>}. Refusing to copy the database file by hand because recent transactions could be silently missed." >&2
+    return 1
   fi
-  [ -d "$SAMPATI_STORAGE_DIR" ] && cp -a "$SAMPATI_STORAGE_DIR" "${tmp}/backup/evidence_blobs"
-  [ -d "$SAMPATI_PLUGINS_DIR" ] && cp -a "$SAMPATI_PLUGINS_DIR" "${tmp}/backup/plugins"
+  [ -d "${SAMPATI_PLUGINS_DIR:-}" ] && cp -a "$SAMPATI_PLUGINS_DIR" "${tmp}/backup/plugins"
   tar -C "${tmp}" -czf "$out" backup
   rm -rf "$tmp"
-  echo "Backup written: $out (remember to back up $ENV_FILE separately in a secret manager)"
+  echo "Backup written: $out (consistent snapshot with manifest; remember to back up $ENV_FILE separately in a secret manager)"
 }
 
 case "${1:-status}" in
-  start) start_services ;;
-  stop) stop_services ;;
-  restart) stop_services; start_services ;;
+  start) acquire_ctl_lock; start_services ;;
+  wait) wait_ready ;;
+  stop) acquire_ctl_lock; stop_services ;;
+  restart) acquire_ctl_lock; stop_services && start_services ;;
   foreground) foreground_services ;;
   status) status_services ;;
   logs)
@@ -776,15 +1183,10 @@ install_native() {
 
   local src_dir="$local_repo"
   if [ -z "$src_dir" ]; then
-    command -v git >/dev/null 2>&1 || fail "git is required to clone source for direct native build."
     src_dir="${INSTALL_DIR}/src"
-    if [ ! -d "${src_dir}/.git" ]; then
-      info "Cloning Sampati CE into ${src_dir}..."
-      git clone --depth 1 "$REPO_URL" "$src_dir"
-    else
-      info "Updating Sampati CE source in ${src_dir}..."
-      git -C "$src_dir" pull --ff-only
-    fi
+    sync_source_checkout "$src_dir"
+  else
+    warn_local_checkout "$src_dir"
   fi
 
   write_env_file "${INSTALL_DIR}/.env"
@@ -868,7 +1270,9 @@ EOF
   fi
 
   if [ "$SKIP_START" = "false" ]; then
-    if ! systemctl is-active --quiet sampati.service 2>/dev/null; then
+    if systemctl is-active --quiet sampati.service 2>/dev/null; then
+      "${INSTALL_DIR}/bin/sampati-ctl" wait
+    else
       "${INSTALL_DIR}/bin/sampati-ctl" start
     fi
   fi
@@ -878,8 +1282,14 @@ EOF
   web_port="$(read_env_val "${INSTALL_DIR}/.env" "SAMPATI_WEB_PORT" "3000")"
 
   echo ""
-  ok "Sampati CE direct native installation complete!"
+  if [ "$SKIP_START" = "true" ]; then
+    ok "Sampati CE direct native installation complete (version ${VERSION}; not started)!"
+    printf "  Start it with: %s/sampati-ctl start\n" "$bin_link_dir"
+  else
+    ok "Sampati CE direct native installation complete and healthy (version ${VERSION})!"
+  fi
   printf "  Dashboard URL : http://%s:%s\n" "$domain" "$web_port"
+  print_next_steps "http://${domain}:${web_port}" "${INSTALL_DIR}/.env"
   printf "  Install dir   : %s\n" "$INSTALL_DIR"
   printf "  Config (.env) : %s/.env\n" "$INSTALL_DIR"
   printf "  Control CLI   : %s/sampati-ctl {start|stop|restart|status|logs|backup}\n" "$bin_link_dir"
@@ -887,7 +1297,7 @@ EOF
 
 main() {
   if [ -z "$VERSION" ]; then
-    fail "Empty --version/SAMPATI_VERSION refused. Pass a released tag (default: v0.1.2-beta)."
+    fail "Empty --version/SAMPATI_VERSION refused. Pass a released tag (default: v0.1.4-beta)."
   fi
   printf "\n\033[1;36m============================================\033[0m\n"
   printf "\033[1;36m  Sampati Community Edition — Quick Setup\033[0m\n"

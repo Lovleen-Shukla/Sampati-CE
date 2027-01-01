@@ -17,6 +17,8 @@
 | `SAMPATI_PLUGINS_DIR` | `./plugins` | Persistent directory scanned for installed JS/TS, Rust, and YAML plugin directories. |
 | `SAMPATI_MARKETPLACE_ENABLED` | `true` | Enable or disable remote Marketplace discovery cleanly (e.g. `false` for air-gapped environments). |
 | `SAMPATI_MARKETPLACE_INDEX_URL` | `sampati-plugin-sdk/marketplace/registry.json` | HTTPS (or offline `file://` mirror) index of commit-SHA + SHA-256 pinned community plugins. |
+| `SAMPATI_MARKETPLACE_REGISTRY_PUBLIC_KEYS` | (embedded keys) | Comma-separated base64 Ed25519 public keys trusted to sign the marketplace registry. Pinning any key makes a valid detached registry signature mandatory. |
+| `SAMPATI_MARKETPLACE_REQUIRE_SIGNATURE` | `false` | Reject a remote marketplace registry whose signature cannot be verified, even before a key is pinned. |
 | `SAMPATI_DEMO_MODE_ENABLED` | `true` | Allow the demo workspace (fictional sample data in its own SQLite file). `false` removes the option and the `/v1/demo` endpoints answer 404. |
 | `SAMPATI_DEMO_DIR` | `demo-workspace/` next to the database | Where the demo workspace keeps its database, blobs and pack copies. In Docker this is `/app/data/demo-workspace`, inside the data volume. It must be a directory of its own: if it is the same as, contains or sits inside the primary database, evidence or plugins location, demo mode stays off and nothing is created or deleted there. |
 | `SAMPATI_ENCRYPTION_KEYS` | Ephemeral in dev | Comma-separated `version:key` entries for AES-256-GCM `KeyRing` (required in prod). |
@@ -54,4 +56,4 @@ cp .env.example .env
 docker compose up --build -d
 ```
 
-Docker Compose publishes the API on `127.0.0.1:${SAMPATI_API_PORT:-8000}` and the dashboard on `${SAMPATI_WEB_LISTEN:-3000}`. Override either in `.env` when the default port is taken, and keep `SAMPATI_CORS_ORIGINS` equal to the URL opened in the browser — otherwise unsafe requests fail with `CSRF origin validation failed`. Step-by-step verification and common first-install errors are in the [README troubleshooting table](../../README.md#troubleshooting-the-first-install).
+Docker Compose publishes the API on `127.0.0.1:${SAMPATI_API_PORT:-8000}` and the dashboard on `${SAMPATI_WEB_LISTEN:-3000}`. Override either in `.env` when the default port is taken, and in split deployments keep `SAMPATI_CORS_ORIGINS` equal to the URL opened in the browser (same-host reverse-proxy setups are allowed automatically) — otherwise unsafe requests fail with `CSRF origin validation failed`. Step-by-step verification and common first-install errors are in the [README troubleshooting table](../../README.md#troubleshooting-the-first-install).

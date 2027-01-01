@@ -14,7 +14,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: organizational
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -26,6 +26,12 @@ controls:
     - field: policy_approved_and_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.1
@@ -49,7 +55,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: organizational
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -98,6 +104,12 @@ controls:
     - field: segregation_of_duties_enforced
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.3
@@ -121,7 +133,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: organizational
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -241,6 +253,12 @@ controls:
     - field: threat_intelligence_process_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.7
@@ -302,7 +320,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: organizational
-  severity: medium
+  severity: low
   owner_role_hint: it_admin
   requires:
   - asset_inventory
@@ -314,6 +332,12 @@ controls:
     - field: asset_inventory_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.9
@@ -348,6 +372,12 @@ controls:
     - field: acceptable_use_policy_published
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.10
@@ -421,6 +451,12 @@ controls:
     - field: classification_scheme_defined
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.12
@@ -518,7 +554,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: organizational
-  severity: critical
+  severity: high
   owner_role_hint: it_admin
   requires:
   - access_control_config
@@ -530,6 +566,12 @@ controls:
     - field: access_control_policy_enforced
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.15
@@ -564,6 +606,12 @@ controls:
     - field: identity_lifecycle_managed
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.16
@@ -637,6 +685,12 @@ controls:
     - field: access_reviews_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.18
@@ -672,6 +726,12 @@ controls:
     - field: supplier_risk_process_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.19
@@ -782,6 +842,12 @@ controls:
     - field: supplier_reviews_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.22
@@ -817,6 +883,12 @@ controls:
     - field: cloud_service_register_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.23
@@ -840,7 +912,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: organizational
-  severity: critical
+  severity: high
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -852,6 +924,12 @@ controls:
     - field: incident_plan_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.24
@@ -875,7 +953,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: organizational
-  severity: high
+  severity: medium
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -911,7 +989,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: organizational
-  severity: critical
+  severity: high
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -1066,6 +1144,12 @@ controls:
     - field: ict_continuity_tested
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.30
@@ -1101,6 +1185,12 @@ controls:
     - field: requirements_register_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.31
@@ -1159,7 +1249,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: organizational
-  severity: medium
+  severity: low
   owner_role_hint: data_owner
   requires:
   - data_inventory
@@ -1207,6 +1297,12 @@ controls:
     - field: privacy_requirements_mapped
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.34
@@ -1230,7 +1326,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: organizational
-  severity: medium
+  severity: low
   owner_role_hint: compliance_officer
   requires:
   - audit_record
@@ -1278,6 +1374,12 @@ controls:
     - field: compliance_review_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.36
@@ -1300,7 +1402,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: organizational
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -1312,6 +1414,12 @@ controls:
     - field: operating_procedures_documented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.5.37
@@ -1418,6 +1526,12 @@ controls:
     - field: training_completion_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.6.3
@@ -1477,7 +1591,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: people
-  severity: medium
+  severity: low
   owner_role_hint: hr
   requires:
   - hr_record
@@ -1525,6 +1639,12 @@ controls:
     - field: nda_coverage_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.6.6
@@ -1560,6 +1680,12 @@ controls:
     - field: remote_work_controls_enforced
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.6.7
@@ -1595,6 +1721,12 @@ controls:
     - field: event_reporting_channel_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.6.8
@@ -1667,6 +1799,12 @@ controls:
     - field: entry_controls_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.7.2
@@ -1733,6 +1871,12 @@ controls:
     - field: physical_monitoring_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.7.4
@@ -1942,6 +2086,12 @@ controls:
     - field: media_handling_process_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.7.10
@@ -2085,6 +2235,12 @@ controls:
     - field: secure_disposal_process_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.7.14
@@ -2120,6 +2276,13 @@ controls:
     - field: endpoint_protection_coverage_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.1
@@ -2153,6 +2316,13 @@ controls:
     - field: privileged_access_restricted
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.2
@@ -2187,6 +2357,13 @@ controls:
     - field: least_privilege_enforced
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.3
@@ -2222,6 +2399,13 @@ controls:
     - field: source_code_access_controlled
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.4
@@ -2257,6 +2441,13 @@ controls:
     - field: mfa_enabled_for_admins
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.5
@@ -2292,6 +2483,13 @@ controls:
     - field: capacity_monitoring_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.6
@@ -2315,7 +2513,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: technological
-  severity: critical
+  severity: high
   owner_role_hint: it_admin
   requires:
   - endpoint_config
@@ -2327,6 +2525,13 @@ controls:
     - field: antimalware_coverage_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.7
@@ -2361,6 +2566,13 @@ controls:
     - field: vulnerability_management_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.8
@@ -2396,6 +2608,13 @@ controls:
     - field: secure_baselines_applied
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.9
@@ -2430,6 +2649,13 @@ controls:
     - field: deletion_process_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.10
@@ -2500,6 +2726,13 @@ controls:
     - field: dlp_controls_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.12
@@ -2523,7 +2756,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: technological
-  severity: critical
+  severity: high
   owner_role_hint: it_admin
   requires:
   - backup_config
@@ -2535,6 +2768,13 @@ controls:
     - field: backups_tested_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.13
@@ -2569,6 +2809,13 @@ controls:
     - field: redundancy_in_place
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.14
@@ -2592,7 +2839,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: technological
-  severity: critical
+  severity: high
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -2604,6 +2851,13 @@ controls:
     - field: central_logging_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.15
@@ -2639,6 +2893,13 @@ controls:
     - field: security_monitoring_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.16
@@ -2673,6 +2934,13 @@ controls:
     - field: time_sync_configured
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.17
@@ -2746,6 +3014,13 @@ controls:
     - field: software_installation_controlled
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.19
@@ -2781,6 +3056,13 @@ controls:
     - field: network_security_controls_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.20
@@ -2855,6 +3137,13 @@ controls:
     - field: network_segmentation_enforced
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.22
@@ -2888,6 +3177,13 @@ controls:
     - field: web_filtering_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.23
@@ -2922,6 +3218,13 @@ controls:
     - field: encryption_standards_enforced
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.24
@@ -2956,6 +3259,13 @@ controls:
     - field: secure_sdlc_applied
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.25
@@ -3060,6 +3370,13 @@ controls:
     - field: secure_coding_standards_applied
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.28
@@ -3094,6 +3411,13 @@ controls:
     - field: security_testing_in_pipeline
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.29
@@ -3162,6 +3486,13 @@ controls:
     - field: environments_separated
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.31
@@ -3196,6 +3527,13 @@ controls:
     - field: change_management_enforced
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Annex A A.8.32
@@ -3359,7 +3697,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: management-system-context
-  severity: high
+  severity: medium
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -3371,6 +3709,12 @@ controls:
     - field: isms_scope_documented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Clause 4.3
@@ -3467,7 +3811,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: management-system-leadership
-  severity: high
+  severity: medium
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -3479,6 +3823,12 @@ controls:
     - field: isms_policy_approved_and_communicated
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Clause 5.2
@@ -3502,7 +3852,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: management-system-leadership
-  severity: high
+  severity: medium
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -3514,6 +3864,12 @@ controls:
     - field: isms_roles_assigned_and_communicated
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Clause 5.3
@@ -3574,7 +3930,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: management-system-planning
-  severity: critical
+  severity: high
   owner_role_hint: ciso
   requires:
   - risk_register
@@ -3611,7 +3967,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: management-system-planning
-  severity: critical
+  severity: high
   owner_role_hint: ciso
   requires:
   - risk_register
@@ -3648,7 +4004,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: management-system-planning
-  severity: critical
+  severity: medium
   owner_role_hint: ciso
   requires:
   - compliance_register
@@ -3698,6 +4054,12 @@ controls:
     - field: security_objectives_measured
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Clause 6.2
@@ -3803,6 +4165,12 @@ controls:
     - field: competence_evidence_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Clause 7.2
@@ -3825,7 +4193,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: management-system-support
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - training_record
@@ -3897,7 +4265,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: management-system-support
-  severity: high
+  severity: medium
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -3909,6 +4277,12 @@ controls:
     - field: documented_information_controlled
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Clause 7.5
@@ -3969,7 +4343,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: management-system-operation
-  severity: critical
+  severity: high
   owner_role_hint: ciso
   requires:
   - risk_register
@@ -4007,7 +4381,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: management-system-operation
-  severity: critical
+  severity: medium
   owner_role_hint: ciso
   requires:
   - risk_register
@@ -4056,6 +4430,12 @@ controls:
     - field: isms_metrics_reviewed
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022
     clause: Clause 9.1
@@ -4080,7 +4460,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: management-system-evaluation
-  severity: critical
+  severity: high
   owner_role_hint: ciso
   requires:
   - audit_record
@@ -4117,7 +4497,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: management-system-evaluation
-  severity: critical
+  severity: medium
   owner_role_hint: ciso
   requires:
   - audit_record
@@ -4227,7 +4607,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: documents
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -4269,7 +4649,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: documents
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -4281,6 +4661,12 @@ controls:
     - field: iso27001_7_5_2_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022 incl. Amendment 1:2024 - titles/themes paraphrased; licensed standard required
     clause: Clause 7.5.2
@@ -4305,7 +4691,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: documents
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -4317,6 +4703,12 @@ controls:
     - field: iso27001_7_5_3_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022 incl. Amendment 1:2024 - titles/themes paraphrased; licensed standard required
     clause: Clause 7.5.3
@@ -4394,6 +4786,12 @@ controls:
     - field: iso27001_9_2_2_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022 incl. Amendment 1:2024 - titles/themes paraphrased; licensed standard required
     clause: Clause 9.2.2
@@ -4418,7 +4816,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: governance
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - audit_record
@@ -4459,7 +4857,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: governance
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - audit_record
@@ -4500,7 +4898,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: governance
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - audit_record
@@ -4512,6 +4910,12 @@ controls:
     - field: iso27001_9_3_3_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: ISO/IEC 27001:2022 incl. Amendment 1:2024 - titles/themes paraphrased; licensed standard required
     clause: Clause 9.3.3
@@ -4619,7 +5023,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: leadership
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -4657,7 +5061,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: leadership
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -4694,7 +5098,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: leadership
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -4731,7 +5135,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: leadership
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -4768,7 +5172,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: risk
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - risk_register
@@ -4879,7 +5283,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: risk
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - risk_register

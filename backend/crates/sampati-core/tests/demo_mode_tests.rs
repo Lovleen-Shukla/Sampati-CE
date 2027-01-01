@@ -9,8 +9,8 @@ use sampati_core::api::{AppState, build_router};
 use sampati_core::config::Settings;
 use sampati_core::contracts::ControlDefinition;
 use sampati_core::core::demo::{
-    DEMO_MAX_UPLOAD_BYTES, DEMO_ORG_NAME, DEMO_RESOURCE_ID, DEMO_UPLOAD_QUOTA_BYTES, DemoPaths,
-    EvidenceFreshness, demo_dir_problem, demo_settings, find_existing, plan_seed,
+    DEMO_MAX_UPLOAD_BYTES, DEMO_ORG_NAME, DEMO_UPLOAD_QUOTA_BYTES, DemoPaths, EvidenceFreshness,
+    demo_dir_problem, demo_settings, find_existing, plan_seed,
 };
 use sampati_core::core::extensions::AppExtensionHooks;
 use sampati_core::core::plugin_loader::discover_plugins;
@@ -145,6 +145,35 @@ fn instance() -> Instance {
     instance_with(|_| {})
 }
 
+/// Session tokens are returned only in the HttpOnly cookie, never in
+/// the response body. Like a real client, tests read the token from
+/// Set-Cookie; it is surfaced as `access_token` purely so test call
+/// sites can use it as a bearer token.
+fn cookie_session_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    for cookie in headers.get_all(axum::http::header::SET_COOKIE) {
+        let Ok(cookie) = cookie.to_str() else {
+            continue;
+        };
+        let Some((name, rest)) = cookie.split_once('=') else {
+            continue;
+        };
+        if name == "sampati_session" || name == "sampati_demo_session" {
+            let token = rest.split(';').next().unwrap_or_default();
+            if !token.is_empty() {
+                return Some(token.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn inject_cookie_token(headers: &axum::http::HeaderMap, value: &mut Value) {
+    if let (Some(token), Some(obj)) = (cookie_session_token(headers), value.as_object_mut()) {
+        obj.entry("access_token".to_string())
+            .or_insert(Value::String(token));
+    }
+}
+
 async fn send(
     app: &Router,
     method: &str,
@@ -171,8 +200,9 @@ async fn send(
     let status = resp.status();
     let headers = resp.headers().clone();
     let bytes = to_bytes(resp.into_body(), 10 * 1024 * 1024).await.unwrap();
-    let value = serde_json::from_slice(&bytes)
+    let mut value = serde_json::from_slice(&bytes)
         .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into_owned()));
+    inject_cookie_token(&headers, &mut value);
     (status, value, headers)
 }
 
@@ -315,7 +345,26 @@ async fn fresh_install_can_enter_the_demo_and_the_primary_workspace_stays_empty(
     .await;
     let failing = failing.as_array().unwrap();
     assert_eq!(failing.len(), 4);
-    assert!(failing.iter().all(|f| f["resource_id"] == DEMO_RESOURCE_ID));
+    // Varied fictional resources, not one resource for everything.
+    assert!(
+        failing
+            .iter()
+            .all(|f| f["resource_id"].as_str().unwrap().starts_with("demo:"))
+    );
+    let distinct_resources: std::collections::HashSet<&str> = failing
+        .iter()
+        .filter_map(|f| f["resource_id"].as_str())
+        .collect();
+    assert!(
+        distinct_resources.len() > 1,
+        "demo findings should span varied resources: {distinct_resources:?}"
+    );
+    // Open findings are assigned with working notes.
+    assert!(
+        failing.iter().all(|f| !f["owner_user_id"].is_null()
+            && f["triage_note"].as_str().unwrap().contains("Demo data")),
+        "demo findings should be assigned: {failing:?}"
+    );
 
     let (_, evidence, _) = send(app, "GET", "/v1/evidence", Some(&token), true, None).await;
     let evidence = evidence.as_array().unwrap();
@@ -340,6 +389,43 @@ async fn fresh_install_can_enter_the_demo_and_the_primary_workspace_stays_empty(
         disposition.contains("sampati-DEMO-findings-"),
         "{disposition}"
     );
+
+    // A believable posture trend: several weekly snapshots improving
+    // towards today, not a single point.
+    let (_, history, _) = send(app, "GET", "/v1/posture/history", Some(&token), true, None).await;
+    let points = history["overall"].as_array().cloned().unwrap_or_default();
+    assert!(
+        points.len() >= 4,
+        "demo trend should have weekly points: {history}"
+    );
+    let first_score = points.first().unwrap()["posture_score"].as_f64().unwrap();
+    let last_score = points.last().unwrap()["posture_score"].as_f64().unwrap();
+    assert!(
+        last_score >= first_score,
+        "demo trend should improve: {first_score} -> {last_score}"
+    );
+
+    // Sample documents are real downloadable files.
+    let (_, manual, _) = send(app, "GET", "/v1/evidence/manual", Some(&token), true, None).await;
+    let manual = manual.as_array().unwrap();
+    assert!(!manual.is_empty(), "demo manual evidence missing");
+    assert!(
+        manual
+            .iter()
+            .all(|m| !m["storage_key"].is_null() && !m["original_filename"].is_null()),
+        "demo sample documents should be downloadable: {manual:?}"
+    );
+    let manual_id = manual[0]["id"].as_str().unwrap().to_string();
+    let (code, doc_body, _) = send(
+        app,
+        "GET",
+        &format!("/v1/evidence/manual/{manual_id}/download"),
+        Some(&token),
+        true,
+        None,
+    )
+    .await;
+    assert_eq!(code, StatusCode::OK, "{doc_body}");
 
     // Nothing reached the primary database.
     for table in [
@@ -388,7 +474,9 @@ async fn reset_restores_the_seed_and_remove_deletes_the_workspace() {
             "title": "Added while exploring",
             "document_ref": "demo://extra",
             "file_type": "pdf",
-            "summary": ""
+            "summary": "",
+            "attestation": "I attest this demo document is current for the demo.",
+            "expires_at": (chrono::Utc::now() + chrono::Duration::days(90)).to_rfc3339()
         })),
     )
     .await;
@@ -603,9 +691,15 @@ async fn demo_mode_can_be_switched_off_and_needs_a_pack() {
 async fn upload(app: &Router, token: &str, control_id: &str, size: usize) -> (StatusCode, Value) {
     let boundary = "demo-test-boundary";
     let mut body = Vec::new();
+    let expiry = (chrono::Utc::now() + chrono::Duration::days(180)).to_rfc3339();
     for (name, value) in [
         ("control_id", control_id),
         ("title", "Uploaded in the demo"),
+        (
+            "attestation",
+            "I attest this demo document is current for the demo.",
+        ),
+        ("expires_at", expiry.as_str()),
     ] {
         body.extend_from_slice(
             format!(

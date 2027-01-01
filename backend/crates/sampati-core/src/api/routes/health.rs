@@ -12,6 +12,10 @@ use crate::core::security::Role;
 pub async fn healthz(State(state): State<AppState>) -> Json<Value> {
     // Edition comes from the extension hooks, so Enterprise reports
     // "enterprise" here instead of a hard-coded Community label.
+    // Version, schema and migration status make an upgrade visible
+    // instead of silent (issue #151). The backup *file name* is
+    // reported, never a full filesystem path.
+    let migration = state.db.migration_status();
     Json(json!({
         "status": "ok",
         "service": if state.extensions.edition() == "enterprise" {
@@ -20,6 +24,14 @@ pub async fn healthz(State(state): State<AppState>) -> Json<Value> {
             "sampati-ce"
         },
         "edition": state.extensions.edition(),
+        "version": env!("CARGO_PKG_VERSION"),
+        "schema_version": state.db.schema_version().unwrap_or(migration.to_version),
+        "migration": {
+            "from_version": migration.from_version,
+            "to_version": migration.to_version,
+            "migrated_on_startup": migration.migrated,
+            "pre_migration_backup": migration.pre_migration_backup,
+        },
     }))
 }
 
@@ -28,9 +40,18 @@ pub async fn readyz(State(state): State<AppState>) -> Result<Json<Value>, ApiErr
         .db
         .ping()
         .map_err(|e| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, e))?;
+    let migration = state.db.migration_status();
     Ok(Json(json!({
         "status": "ready",
         "database": "ok",
+        "version": env!("CARGO_PKG_VERSION"),
+        "schema_version": state.db.schema_version().unwrap_or(migration.to_version),
+        "migration": {
+            "from_version": migration.from_version,
+            "to_version": migration.to_version,
+            "migrated_on_startup": migration.migrated,
+            "pre_migration_backup": migration.pre_migration_backup,
+        },
     })))
 }
 

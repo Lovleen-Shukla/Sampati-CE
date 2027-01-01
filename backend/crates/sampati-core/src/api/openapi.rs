@@ -12,13 +12,13 @@ fn paths_health_and_auth() -> Value {
     json!({
         "/healthz": {
             "get": {
-                "summary": "Liveness probe",
+                "summary": "Liveness probe with version, schema version and startup migration status (including the automatic pre-migration backup file name when an upgrade ran)",
                 "responses": { "200": { "description": "Service alive" } }
             }
         },
         "/readyz": {
             "get": {
-                "summary": "Database readiness probe",
+                "summary": "Database readiness probe with version, schema version and startup migration status",
                 "responses": { "200": { "description": "SQLite WAL ready" }, "503": { "description": "Database unavailable" } }
             }
         },
@@ -42,6 +42,7 @@ fn paths_health_and_auth() -> Value {
         "/v1/auth/bootstrap": {
             "post": {
                 "summary": "Create initial organization, default entity, and admin user",
+                "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["org_name", "entity_name", "admin_email", "admin_name", "admin_password"], "properties": { "org_name": { "type": "string" }, "entity_name": { "type": "string" }, "industry": { "type": "string", "description": "Shown on reports; editable later in Settings" }, "country": { "type": "string", "description": "Two-letter country code such as IN, AE or US; defaults to IN for older clients and is editable later in Settings" }, "focus_framework": { "type": ["string", "null"] }, "admin_email": { "type": "string" }, "admin_name": { "type": "string" }, "admin_password": { "type": "string" } } } } } },
                 "responses": {
                     "201": { "description": "Bootstrapped", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } },
                     "409": { "description": "Already bootstrapped" }
@@ -50,7 +51,7 @@ fn paths_health_and_auth() -> Value {
         },
         "/v1/auth/login": {
             "post": {
-                "summary": "Authenticate user with email and password",
+                "summary": "Authenticate user with email and password. The session token is returned only in the HttpOnly session cookie, never in the response body",
                 "responses": {
                     "200": { "description": "Session issued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } },
                     "401": { "description": "Invalid credentials" },
@@ -66,14 +67,48 @@ fn paths_health_and_auth() -> Value {
         },
         "/v1/auth/change-password": {
             "post": {
-                "summary": "Rotate current user password and revoke prior session token",
+                "summary": "Rotate current user password and revoke every other session",
                 "responses": { "200": { "description": "Password updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } } }
             }
         },
         "/v1/auth/me": {
             "get": {
-                "summary": "Fetch authenticated user profile",
+                "summary": "Fetch authenticated user profile, including session_expires_at so the dashboard can warn before the session ends",
                 "responses": { "200": { "description": "Current user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } } }
+            }
+        },
+        "/v1/auth/sessions": {
+            "get": {
+                "summary": "List this user's live sign-in sessions, marking the current one",
+                "responses": { "200": { "description": "Sessions", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionList" } } } } }
+            }
+        },
+        "/v1/auth/sessions/revoke-all": {
+            "post": {
+                "summary": "Sign out everywhere: revoke every session for this user, including the current one",
+                "responses": { "200": { "description": "All sessions revoked and session cookie cleared" } }
+            }
+        },
+        "/v1/auth/sessions/{id}": {
+            "delete": {
+                "summary": "Revoke one of this user's sessions by id",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Session revoked" }, "404": { "description": "Session not found" } }
+            }
+        },
+        "/v1/organization": {
+            "get": {
+                "summary": "Fetch organisation details shown on reports",
+                "responses": { "200": { "description": "Organisation profile", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrganizationProfile" } } } } }
+            },
+            "put": {
+                "summary": "Correct organisation name, entity name, industry and country after setup (admin only)",
+                "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrganizationProfile" } } } },
+                "responses": {
+                    "200": { "description": "Updated organisation profile", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrganizationProfile" } } } },
+                    "400": { "description": "Empty name or industry, or country is not a two-letter code" },
+                    "403": { "description": "Admin role required" }
+                }
             }
         },
         "/v1/users": {
@@ -92,6 +127,18 @@ fn paths_health_and_auth() -> Value {
                 "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
                 "responses": { "200": { "description": "Updated user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } } }
             }
+        },
+        "/v1/users/{id}/erase": {
+            "post": {
+                "summary": "Erase one user's personal data (admin, never yourself or the last active admin). Account anonymised, audit personal data redacted with the hash chain intact, evidence contents retained as the compliance record.",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": {
+                    "200": { "description": "Erasure summary with redaction counts" },
+                    "400": { "description": "Self-erasure, last active admin, or already erased" },
+                    "403": { "description": "Admin role required" },
+                    "404": { "description": "User not found" }
+                }
+            }
         }
     })
 }
@@ -102,6 +149,17 @@ fn paths_overview_and_plugins() -> Value {
             "get": {
                 "summary": "Posture overview for active tenant scope",
                 "responses": { "200": { "description": "Overview", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Overview" } } } } }
+            }
+        },
+        "/v1/overview/focus-framework": {
+            "put": {
+                "summary": "Choose or clear the focus framework whose posture headlines the dashboard (admin only)",
+                "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "framework": { "type": ["string", "null"], "description": "Framework name, or null to clear" } } } } } },
+                "responses": {
+                    "200": { "description": "Focus framework saved", "content": { "application/json": { "schema": { "type": "object", "properties": { "focus_framework": { "type": ["string", "null"] } } } } } },
+                    "400": { "description": "Unknown or unassigned framework" },
+                    "403": { "description": "Admin role required" }
+                }
             }
         },
         "/v1/frameworks": {
@@ -126,9 +184,16 @@ fn paths_overview_and_plugins() -> Value {
         },
         "/v1/controls": {
             "get": {
-                "summary": "List compliance controls",
-                "parameters": [{ "name": "framework", "in": "query", "required": false, "schema": { "type": "string" } }],
-                "responses": { "200": { "description": "Controls", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Control" } } } } } }
+                "summary": "List compliance controls (one page; filters and search apply across the whole catalogue before paging)",
+                "parameters": [{"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "category", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "requirement", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Evidence requirement; empty selects controls with none"}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..100", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of controls; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Control" } } } } } }
+            }
+        },
+        "/v1/controls/summary": {
+            "get": {
+                "summary": "Controls aggregates (totals, framework counts, evidence-requirement coverage) for the same filters as GET /v1/controls",
+                "parameters": [{"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "category", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "requirement", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}],
+                "responses": { "200": { "description": "Controls summary", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlsSummary" } } } } }
             }
         },
         "/v1/controls/{control_id}": {
@@ -138,15 +203,67 @@ fn paths_overview_and_plugins() -> Value {
                 "responses": { "200": { "description": "Control", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Control" } } } } }
             }
         },
+
+        "/v1/controls/{control_id}/evidence-guidance": {
+            "get": {
+                "summary": "Which evidence is missing for a control and what provides it (unevaluated is unknown, not failing)",
+                "parameters": [{ "name": "control_id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "Evidence guidance", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlEvidenceGuidance" } } } } }
+            }
+        },
+        "/v1/setup/first-evidence": {
+            "get": {
+                "summary": "Guided first-evidence setup checklist for a framework: bundled local collector, manual uploads, then the specific connector per evidence type",
+                "parameters": [{ "name": "framework", "in": "query", "required": false, "schema": { "type": "string" } }],
+                "responses": { "200": { "description": "First-evidence checklist", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FirstEvidenceChecklist" } } } } }
+            }
+        },
+        "/v1/setup/local-collector/collect": {
+            "post": {
+                "summary": "Run the bundled local-system reference collector (single-host detected facts), persist evidence and re-evaluate",
+                "responses": { "200": { "description": "Collected records and evaluation counts" } }
+            }
+        },
+        "/v1/common-controls": {
+            "get": {
+                "summary": "List common controls with status, coverage and posture",
+                "parameters": [
+                    { "name": "category", "in": "query", "required": false, "schema": { "type": "string" } },
+                    { "name": "status", "in": "query", "required": false, "schema": { "type": "string", "enum": ["pass", "fail", "partial", "unknown"] } },
+                    { "name": "framework", "in": "query", "required": false, "schema": { "type": "string" } },
+                    { "name": "q", "in": "query", "required": false, "description": "Search id and title", "schema": { "type": "string" } }
+                ],
+                "responses": {
+                    "200": { "description": "Common controls", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommonControlList" } } } },
+                    "400": { "description": "Invalid status filter" }
+                }
+            }
+        },
+        "/v1/common-controls/posture": {
+            "get": {
+                "summary": "Overall common-control posture plus per-framework coverage and posture",
+                "responses": { "200": { "description": "Common control posture", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommonControlPostureResponse" } } } } }
+            }
+        },
+        "/v1/common-controls/{id}": {
+            "get": {
+                "summary": "Get one common control with its mapped framework requirements",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": {
+                    "200": { "description": "Common control detail", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommonControlDetail" } } } },
+                    "404": { "description": "Common control not found" }
+                }
+            }
+        },
         "/v1/marketplace": {
             "get": {
-                "summary": "Fetch Sampati Plugin Marketplace index (verified & commit-pinned unverified listings)",
+                "summary": "Fetch Sampati Plugin Marketplace index (signature-authenticated registry, verified & commit-pinned unverified listings)",
                 "responses": { "200": { "description": "Marketplace index" } }
             }
         },
         "/v1/marketplace/install": {
             "post": {
-                "summary": "Verify SHA-256 + pinned commit SHA and install a Marketplace plugin persistently (admin)",
+                "summary": "Verify registry signature, archive source binding and approved version/commit/SHA-256 pin, then atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes; overwriting pack files edited on disk requires confirm_overwrite_local_edits",
                 "responses": { "201": { "description": "Installed Marketplace plugin" } }
             }
         },
@@ -176,25 +293,25 @@ fn paths_overview_and_plugins() -> Value {
         },
         "/v1/plugins/installed": {
             "get": {
-                "summary": "List installed plugin records with persistence source and status",
+                "summary": "List installed plugin records with persistence source, status, provenance hashes and pack-integrity warnings",
                 "responses": { "200": { "description": "Installed plugins" } }
             }
         },
         "/v1/plugins/install": {
             "post": {
-                "summary": "Install a platform or compliance plugin package archive (.tar.gz, .tgz, .zip) persistently (admin)",
+                "summary": "Validate and install a platform or compliance plugin package archive (.tar.gz, .tgz, .zip) persistently (admin); multipart fields acknowledge_changes and confirm_overwrite_local_edits confirm update changes and overwriting local edits",
                 "responses": { "201": { "description": "Installed plugin" } }
             }
         },
         "/v1/plugins/install-yaml": {
             "post": {
-                "summary": "Install a declarative YAML compliance pack persistently (admin)",
+                "summary": "Validate and install a declarative YAML compliance pack persistently (admin); acknowledge_changes and confirm_overwrite_local_edits confirm update changes and overwriting local edits",
                 "responses": { "201": { "description": "Installed YAML compliance pack" } }
             }
         },
         "/v1/plugins/sync": {
             "post": {
-                "summary": "Discover plugins from directory and reconcile controls and law chunks (admin)",
+                "summary": "Discover plugins, re-verify installed files against recorded hashes, and reconcile controls and law chunks (admin)",
                 "responses": { "200": { "description": "Sync summary" } }
             }
         },
@@ -204,13 +321,13 @@ fn paths_overview_and_plugins() -> Value {
                 "responses": { "200": { "description": "Instances", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/PluginInstance" } } } } } }
             },
             "post": {
-                "summary": "Create platform plugin instance (admin)",
+                "summary": "Create platform plugin instance after strict config validation and a successful credential health check; a failed test saves nothing (admin)",
                 "responses": { "201": { "description": "Created instance", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInstance" } } } } }
             }
         },
         "/v1/plugins/instances/{id}": {
             "patch": {
-                "summary": "Update plugin instance (admin)",
+                "summary": "Update plugin instance; configuration changes are re-validated and credentials re-tested before saving (admin)",
                 "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
                 "responses": { "200": { "description": "Updated instance", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInstance" } } } } }
             },
@@ -222,7 +339,7 @@ fn paths_overview_and_plugins() -> Value {
         },
         "/v1/plugins/instances/{id}/rotate-secret": {
             "post": {
-                "summary": "Rotate encrypted secret field on plugin instance (admin)",
+                "summary": "Rotate encrypted secret field after testing the new secret; a failed test keeps the previous secret (admin)",
                 "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
                 "responses": { "200": { "description": "Rotated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInstance" } } } } }
             }
@@ -247,12 +364,38 @@ fn paths_overview_and_plugins() -> Value {
     })
 }
 
+fn paths_workflow() -> Value {
+    json!({
+        "/v1/applicability/answers": {
+            "get": {
+                "summary": "Applicability answers applied to the posture denominator, if any",
+                "responses": { "200": { "description": "Applied applicability answers" } }
+            },
+            "put": {
+                "summary": "Apply applicability answers to posture: frameworks judged unlikely to apply leave the overall denominator (editor)",
+                "responses": { "200": { "description": "Applied answers with per-framework verdicts and excluded frameworks" } }
+            },
+            "delete": {
+                "summary": "Stop applying applicability answers to posture (editor)",
+                "responses": { "200": { "description": "Cleared applicability answers" } }
+            }
+        },
+        "/v1/evidence/upload-limits": {
+            "get": {
+                "summary": "Manual evidence upload limits (maximum size and accepted extensions) for client-side validation",
+                "responses": { "200": { "description": "Upload limits" } }
+            }
+        }
+    })
+}
+
 fn paths_evidence_findings_ai() -> Value {
     json!({
         "/v1/evidence": {
             "get": {
-                "summary": "List immutable evidence records",
-                "responses": { "200": { "description": "Evidence", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/EvidenceRecord" } } } } } }
+                "summary": "List immutable evidence records (one page; filtering happens before the limit, older evidence is reachable via offset/page)",
+                "parameters": [{"name": "evidence_type", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "resource_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "collection_status", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..500", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of evidence; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/EvidenceRecord" } } } } } }
             }
         },
         "/v1/evidence/{id}": {
@@ -264,17 +407,18 @@ fn paths_evidence_findings_ai() -> Value {
         },
         "/v1/evidence/manual": {
             "get": {
-                "summary": "List manual evidence attestations and uploads",
-                "responses": { "200": { "description": "Manual evidence", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ManualEvidence" } } } } } }
+                "summary": "List manual evidence attestations and uploads (one page)",
+                "parameters": [{"name": "control_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "common_control_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..500", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of manual evidence; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ManualEvidence" } } } } } }
             },
             "post": {
-                "summary": "Create manual attestation record (editor)",
+                "summary": "Create manual attestation record (editor). Attestation and a future expiry (max one year, or the control review interval) are required; the control must exist in the stated framework and accept manual evidence",
                 "responses": { "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManualEvidence" } } } } }
             }
         },
         "/v1/evidence/manual/upload": {
             "post": {
-                "summary": "Upload manual evidence file with SHA-256 verification (editor)",
+                "summary": "Upload manual evidence file with SHA-256 verification (editor). Form fields attestation and expires_at are required, as for the JSON create",
                 "responses": { "201": { "description": "Uploaded", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManualEvidence" } } } } }
             }
         },
@@ -287,8 +431,9 @@ fn paths_evidence_findings_ai() -> Value {
         },
         "/v1/findings": {
             "get": {
-                "summary": "List filtered compliance findings",
-                "responses": { "200": { "description": "Findings", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Finding" } } } } } }
+                "summary": "List filtered compliance findings (one page; filters, search and sort apply across the whole dataset before paging)",
+                "parameters": [{"name": "status", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "control_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "remediation_status", "in": "query", "required": false, "schema": {"type": "string", "enum": ["open", "in_progress", "accepted_risk", "false_positive", "remediated"]}}, {"name": "owner_user_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..100", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "responses": { "200": { "description": "One page of findings; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Finding" } } } } }, "400": { "description": "Invalid sort, order or page" } }
             }
         },
         "/v1/findings/evaluate": {
@@ -304,7 +449,7 @@ fn paths_evidence_findings_ai() -> Value {
                 "responses": { "200": { "description": "Finding detail", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FindingDetail" } } } } }
             },
             "patch": {
-                "summary": "Update finding owner or triage note (editor)",
+                "summary": "Update finding owner, triage note, due date or remediation status with reason (editor); note and decision changes are recorded in history",
                 "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
                 "responses": { "200": { "description": "Updated finding", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Finding" } } } } }
             }
@@ -326,6 +471,19 @@ fn paths_evidence_findings_ai() -> Value {
                 "responses": { "201": { "description": "Created export", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ExportRecord" } } } } }
             }
         },
+        "/v1/exports/preview": {
+            "post": {
+                "summary": "Preview what an export scope would contain without generating it",
+                "responses": { "200": { "description": "Export preview with row counts, readiness and sample rows" }, "400": { "description": "Unknown framework or status" } }
+            }
+        },
+        "/v1/exports/{id}": {
+            "delete": {
+                "summary": "Delete a stored export before it expires",
+                "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                "responses": { "204": { "description": "Export deleted" } }
+            }
+        },
         "/v1/exports/{id}/download": {
             "get": {
                 "summary": "Download generated export report",
@@ -341,8 +499,18 @@ fn paths_evidence_findings_ai() -> Value {
         },
         "/v1/audit-events": {
             "get": {
-                "summary": "List immutable audit trail events",
+                "summary": "List immutable, hash-chained audit trail events (sign-in failures, downloads and assistant queries included)",
                 "responses": { "200": { "description": "Audit events", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } } } } } }
+            }
+        },
+        "/v1/audit-events/verify": {
+            "get": {
+                "summary": "Recompute the audit hash chain for your organisation (admin). Reports event count, erasure-redacted count and head hash; a broken chain is an error naming the first broken link.",
+                "responses": {
+                    "200": { "description": "Chain valid" },
+                    "403": { "description": "Admin role required" },
+                    "500": { "description": "Chain broken: history was edited, deleted or reordered" }
+                }
             }
         },
         "/v1/ai/status": {
@@ -389,7 +557,8 @@ fn schemas_identity_and_posture() -> Value {
                 "edition": { "type": "string" },
                 "capabilities": { "type": "object", "additionalProperties": true },
                 "workspace": { "type": "string", "enum": ["primary", "demo"] },
-                "demo_available": { "type": "boolean" }
+                "demo_available": { "type": "boolean" },
+                "available_frameworks": { "type": "array", "items": { "type": "string" }, "description": "Installed framework names, for the setup focus-framework picker" }
             }
         },
         "User": {
@@ -404,16 +573,50 @@ fn schemas_identity_and_posture() -> Value {
                 "role": { "type": "string", "enum": ["admin", "editor", "viewer"] },
                 "is_active": { "type": "boolean" },
                 "last_login_at": { "type": ["string", "null"] },
-                "created_at": { "type": "string" }
+                "created_at": { "type": "string" },
+                "session_expires_at": { "type": "string", "format": "date-time", "description": "When the current session ends; present on GET /v1/auth/me only" },
+                "organization_name": { "type": "string", "description": "Light identity for the app shell; present on GET /v1/auth/me only" },
+                "entity_name": { "type": "string", "description": "Light identity for the app shell; present on GET /v1/auth/me only" },
+                "edition": { "type": "string", "description": "Present on GET /v1/auth/me only" }
+            }
+        },
+        "OrganizationProfile": {
+            "type": "object",
+            "required": ["org_name", "entity_name", "industry", "country"],
+            "properties": {
+                "org_name": { "type": "string" },
+                "entity_name": { "type": "string" },
+                "industry": { "type": "string" },
+                "country": { "type": "string", "description": "Two-letter country code such as IN, AE or US" }
             }
         },
         "LoginResponse": {
             "type": "object",
-            "required": ["access_token", "token_type", "user"],
+            "description": "The session token travels only in the HttpOnly session cookie (Set-Cookie), never in this body.",
+            "required": ["user"],
             "properties": {
-                "access_token": { "type": "string" },
-                "token_type": { "type": "string" },
+                "session_expires_at": { "type": "string", "format": "date-time", "description": "When the issued session ends, so the dashboard can warn before expiry" },
                 "user": { "$ref": "#/components/schemas/User" }
+            }
+        },
+        "SessionList": {
+            "type": "object",
+            "required": ["sessions"],
+            "properties": {
+                "sessions": { "type": "array", "items": { "$ref": "#/components/schemas/SessionInfo" } }
+            }
+        },
+        "SessionInfo": {
+            "type": "object",
+            "required": ["id", "current", "created_at", "last_seen_at", "expires_at"],
+            "properties": {
+                "id": { "type": "string" },
+                "current": { "type": "boolean" },
+                "client_ip": { "type": ["string", "null"] },
+                "user_agent": { "type": ["string", "null"] },
+                "created_at": { "type": "string", "format": "date-time" },
+                "last_seen_at": { "type": "string", "format": "date-time" },
+                "expires_at": { "type": "string", "format": "date-time" }
             }
         },
         "AuditEvent": {
@@ -432,15 +635,18 @@ fn schemas_identity_and_posture() -> Value {
         },
         "FrameworkSummary": {
             "type": "object",
-            "required": ["framework", "framework_version", "control_count", "pass_count", "fail_count", "partial_count", "unknown_count", "posture_score"],
+            "required": ["framework", "framework_version", "control_count", "catalog_control_count", "pass_count", "fail_count", "partial_count", "unknown_count", "excluded_control_count", "applicable", "posture_score"],
             "properties": {
                 "framework": { "type": "string" },
                 "framework_version": { "type": "string" },
-                "control_count": { "type": "integer" },
+                "control_count": { "type": "integer", "description": "Controls counted in the posture denominator" },
+                "catalog_control_count": { "type": "integer" },
                 "pass_count": { "type": "integer" },
                 "fail_count": { "type": "integer" },
                 "partial_count": { "type": "integer" },
                 "unknown_count": { "type": "integer" },
+                "excluded_control_count": { "type": "integer", "description": "Controls kept out of the denominator by accepted-risk or false-positive decisions" },
+                "applicable": { "type": "boolean", "description": "False when applied applicability answers exclude this framework from overall posture" },
                 "posture_score": { "type": "number" }
             }
         },
@@ -497,14 +703,13 @@ fn schemas_identity_and_posture() -> Value {
         },
         "PackApplicability": {
             "type": "object",
-            "required": ["plugin_id", "name", "framework", "framework_version", "control_count", "review_status", "scope"],
+            "required": ["plugin_id", "name", "framework", "framework_version", "control_count", "scope"],
             "properties": {
                 "plugin_id": { "type": "string" },
                 "name": { "type": "string" },
                 "framework": { "type": "string" },
                 "framework_version": { "type": "string" },
                 "control_count": { "type": "integer" },
-                "review_status": { "type": "string" },
                 "scope": { "oneOf": [{ "$ref": "#/components/schemas/PackScope" }, { "type": "null" }] }
             }
         },
@@ -515,21 +720,178 @@ fn schemas_identity_and_posture() -> Value {
                 "packs": { "type": "array", "items": { "$ref": "#/components/schemas/PackApplicability" } }
             }
         },
+
         "Overview": {
             "type": "object",
-            "required": ["organization_name", "entity_name", "edition", "overall_posture_score", "total_controls", "total_findings", "status_counts", "severity_counts", "plugin_counts", "frameworks", "recent_audit_events"],
+            "required": ["organization_name", "entity_name", "edition", "overall_posture_score", "focus_framework", "headline_framework", "headline_posture_score", "headline_pass_count", "headline_total_controls", "headline_evaluated_controls", "headline_state", "has_evidence", "total_controls", "total_findings", "status_counts", "severity_counts", "plugin_counts", "frameworks", "common_control_posture", "recent_audit_events", "next_actions"],
             "properties": {
                 "organization_name": { "type": "string" },
                 "entity_name": { "type": "string" },
                 "edition": { "type": "string" },
                 "overall_posture_score": { "type": "number" },
+                "focus_framework": { "type": ["string", "null"] },
+                "headline_framework": { "type": ["string", "null"] },
+                "headline_posture_score": { "type": "number" },
+                "headline_pass_count": { "type": "integer" },
+                "headline_total_controls": { "type": "integer" },
+                "headline_evaluated_controls": { "type": "integer" },
+                "headline_state": { "type": "string", "enum": ["not_evaluated", "evaluated"] },
+                "has_evidence": { "type": "boolean" },
                 "total_controls": { "type": "integer" },
                 "total_findings": { "type": "integer" },
                 "status_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
                 "severity_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
                 "plugin_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
                 "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkSummary" } },
-                "recent_audit_events": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } }
+                "common_control_posture": { "$ref": "#/components/schemas/CommonControlOverview" },
+                "recent_audit_events": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEvent" } },
+                "next_actions": { "type": "array", "items": { "$ref": "#/components/schemas/NextAction" } }
+            }
+        },
+        "NextAction": {
+            "type": "object",
+            "required": ["kind", "title", "detail", "control_id", "expires_at", "days_until_expiry"],
+            "properties": {
+                "kind": { "type": "string" },
+                "title": { "type": "string" },
+                "detail": { "type": "string" },
+                "control_id": { "type": "string" },
+                "expires_at": { "type": ["string", "null"] },
+                "days_until_expiry": { "type": ["integer", "null"] }
+            }
+        }
+    })
+}
+
+fn schemas_common_controls() -> Value {
+    json!({
+        "CommonControlSummary": {
+            "type": "object",
+            "required": ["id", "title", "category", "description", "evidence_types", "owner_role_hint", "review_interval_days", "version", "definition_status", "status", "reason", "evidence_ids", "last_seen", "mapped_control_count", "covers_count", "framework_count", "frameworks", "mapping_type_counts", "evidence_freshness", "manual_evidence", "mapped_controls"],
+            "properties": {
+                "id": { "type": "string" },
+                "title": { "type": "string" },
+                "category": { "type": "string" },
+                "description": { "type": "string" },
+                "evidence_types": { "type": "array", "items": { "type": "string" } },
+                "owner_role_hint": { "type": "string" },
+                "review_interval_days": { "type": "integer" },
+                "version": { "type": "integer" },
+                "definition_status": { "type": "string", "enum": ["active", "deprecated"] },
+                "status": { "type": "string", "enum": ["pass", "fail", "partial", "unknown"] },
+                "reason": { "type": "string" },
+                "evidence_ids": { "type": "array", "items": { "type": "string" } },
+                "last_seen": { "type": ["string", "null"] },
+                "mapped_control_count": { "type": "integer" },
+                "covers_count": { "type": "integer" },
+                "framework_count": { "type": "integer" },
+                "frameworks": { "type": "array", "items": { "type": "string" } },
+                "mapping_type_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
+                "evidence_freshness": { "type": ["object", "null"], "additionalProperties": true },
+                "manual_evidence": { "type": ["object", "null"], "additionalProperties": true },
+                "mapped_controls": { "type": "array", "items": { "$ref": "#/components/schemas/MappedControl" } }
+            }
+        },
+        "CommonControlPosture": {
+            "type": "object",
+            "required": ["total", "pass_count", "fail_count", "partial_count", "unknown_count", "posture_score"],
+            "properties": {
+                "total": { "type": "integer" },
+                "pass_count": { "type": "integer" },
+                "fail_count": { "type": "integer" },
+                "partial_count": { "type": "integer" },
+                "unknown_count": { "type": "integer" },
+                "posture_score": { "type": "number" }
+            }
+        },
+        "CommonControlCoverage": {
+            "type": "object",
+            "required": ["total_controls", "mapped_controls", "unmapped_controls", "coverage_percent", "common_controls", "mappings", "mappings_by_type"],
+            "properties": {
+                "total_controls": { "type": "integer" },
+                "mapped_controls": { "type": "integer" },
+                "unmapped_controls": { "type": "integer" },
+                "coverage_percent": { "type": "number" },
+                "common_controls": { "type": "integer" },
+                "mappings": { "type": "integer" },
+                "mappings_by_type": { "type": "object", "additionalProperties": { "type": "integer" } },
+            }
+        },
+        "FrameworkCoverage": {
+            "type": "object",
+            "required": ["framework", "framework_version", "total_controls", "mapped_controls", "unmapped_controls", "coverage_percent", "pass_count", "fail_count", "partial_count", "unknown_count", "posture_score"],
+            "properties": {
+                "framework": { "type": "string" },
+                "framework_version": { "type": "string" },
+                "total_controls": { "type": "integer" },
+                "mapped_controls": { "type": "integer" },
+                "unmapped_controls": { "type": "integer" },
+                "coverage_percent": { "type": "number" },
+                "pass_count": { "type": "integer" },
+                "fail_count": { "type": "integer" },
+                "partial_count": { "type": "integer" },
+                "unknown_count": { "type": "integer" },
+                "posture_score": { "type": "number" }
+            }
+        },
+        "CommonControlList": {
+            "type": "object",
+            "required": ["common_controls", "posture", "coverage"],
+            "properties": {
+                "common_controls": { "type": "array", "items": { "$ref": "#/components/schemas/CommonControlSummary" } },
+                "posture": { "$ref": "#/components/schemas/CommonControlPosture" },
+                "coverage": { "$ref": "#/components/schemas/CommonControlCoverage" }
+            }
+        },
+        "MappedControl": {
+            "type": "object",
+            "required": ["pack", "framework", "framework_version", "control_id", "title", "severity", "mapping_type", "confidence", "source", "delta", "finding_status", "status"],
+            "properties": {
+                "pack": { "type": "string" },
+                "framework": { "type": "string" },
+                "framework_version": { "type": "string" },
+                "control_id": { "type": "string" },
+                "title": { "type": ["string", "null"] },
+                "severity": { "type": ["string", "null"] },
+                "mapping_type": { "type": "string", "enum": ["equivalent", "subset", "superset", "related"] },
+                "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+                "source": { "type": "string" },
+                "delta": { "type": ["object", "null"], "additionalProperties": true },
+                "finding_status": { "type": ["string", "null"], "enum": ["pass", "fail", "partial", "unknown", null] },
+                "status": { "type": ["string", "null"], "enum": ["pass", "fail", "partial", "unknown", null] }
+            }
+        },
+        "CommonControlDetail": {
+            "type": "object",
+            "required": ["common_control", "mapped_controls", "coverage"],
+            "properties": {
+                "common_control": { "$ref": "#/components/schemas/CommonControlSummary" },
+                "mapped_controls": { "type": "array", "items": { "$ref": "#/components/schemas/MappedControl" } },
+                "coverage": { "$ref": "#/components/schemas/CommonControlCoverage" }
+            }
+        },
+        "CommonControlPostureResponse": {
+            "type": "object",
+            "required": ["overall", "frameworks", "coverage"],
+            "properties": {
+                "overall": { "$ref": "#/components/schemas/CommonControlPosture" },
+                "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkCoverage" } },
+                "coverage": { "$ref": "#/components/schemas/CommonControlCoverage" }
+            }
+        },
+        "CommonControlOverview": {
+            "type": "object",
+            "required": ["total", "pass_count", "fail_count", "partial_count", "unknown_count", "posture_score", "mapped_controls", "total_controls", "coverage_percent"],
+            "properties": {
+                "total": { "type": "integer" },
+                "pass_count": { "type": "integer" },
+                "fail_count": { "type": "integer" },
+                "partial_count": { "type": "integer" },
+                "unknown_count": { "type": "integer" },
+                "posture_score": { "type": "number" },
+                "mapped_controls": { "type": "integer" },
+                "total_controls": { "type": "integer" },
+                "coverage_percent": { "type": "number" }
             }
         }
     })
@@ -559,6 +921,34 @@ fn schemas_plugins_and_findings() -> Value {
                 "updated_at": { "type": "string" }
             }
         },
+        "ControlsSummary": {
+            "type": "object",
+            "required": ["total", "frameworks", "requirements", "requirement_coverage", "distinct_frameworks", "distinct_requirements", "shared_requirements", "controls_on_shared_requirements"],
+            "properties": {
+                "total": { "type": "integer" },
+                "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkCount" } },
+                "requirements": { "type": "array", "items": { "$ref": "#/components/schemas/RequirementCoverage" } },
+                "requirement_coverage": { "type": "array", "items": { "$ref": "#/components/schemas/RequirementCoverage" } },
+                "distinct_frameworks": { "type": "integer" },
+                "distinct_requirements": { "type": "integer" },
+                "shared_requirements": { "type": "integer" },
+                "controls_on_shared_requirements": { "type": "integer" }
+            }
+        },
+        "FrameworkCount": {
+            "type": "object",
+            "required": ["framework", "count"],
+            "properties": { "framework": { "type": "string" }, "count": { "type": "integer" } }
+        },
+        "RequirementCoverage": {
+            "type": "object",
+            "required": ["requirement", "control_count", "frameworks"],
+            "properties": {
+                "requirement": { "type": "string" },
+                "control_count": { "type": "integer" },
+                "frameworks": { "type": "array", "items": { "$ref": "#/components/schemas/FrameworkCount" } }
+            }
+        },
         "Control": {
             "type": "object",
             "required": ["id", "plugin_id", "control_id", "framework", "framework_version", "title", "description", "category", "severity", "requires", "max_evidence_age_hours", "rule", "citations", "remediation", "owner_role_hint"],
@@ -578,7 +968,54 @@ fn schemas_plugins_and_findings() -> Value {
                 "manual_evidence": { "type": ["object", "null"] },
                 "citations": { "type": "array", "items": { "type": "object" } },
                 "remediation": { "type": "string" },
-                "owner_role_hint": { "type": "string" }
+                "owner_role_hint": { "type": "string" },
+                "evidence_guidance": { "anyOf": [{ "$ref": "#/components/schemas/ControlEvidenceGuidance" }, { "type": "null" }] },
+                "status": { "type": "string", "enum": ["pass", "fail", "partial", "unknown", "accepted_risk", "false_positive"] },
+                "findings_count": { "type": "integer" },
+                "evidence_count": { "type": "integer" }
+            }
+        },
+        "MissingEvidence": {
+            "type": "object",
+            "required": ["evidence_type", "present", "route", "provider", "action", "required_fields"],
+            "properties": {
+                "evidence_type": { "type": "string" },
+                "present": { "type": "boolean" },
+                "route": { "type": "string", "enum": ["bundled_local_collector", "connector", "manual_upload", "connector_or_manual"] },
+                "provider": { "type": "string" },
+                "action": { "type": "string" },
+                "required_fields": { "type": "array", "items": { "type": "string" } }
+            }
+        },
+        "ControlEvidenceGuidance": {
+            "type": "object",
+            "required": ["control_id", "framework", "mode", "missing", "summary"],
+            "properties": {
+                "control_id": { "type": "string" },
+                "framework": { "type": "string" },
+                "mode": { "type": "string", "enum": ["manual", "automated"] },
+                "missing": { "type": "array", "items": { "$ref": "#/components/schemas/MissingEvidence" } },
+                "summary": { "type": "string" }
+            }
+        },
+        "FirstEvidenceChecklist": {
+            "type": "object",
+            "required": ["framework", "total_controls", "manual_controls", "automated_controls", "steps", "enterprise_note"],
+            "properties": {
+                "framework": { "type": ["string", "null"] },
+                "total_controls": { "type": "integer" },
+                "manual_controls": { "type": "integer" },
+                "automated_controls": { "type": "integer" },
+                "steps": { "type": "array", "items": { "type": "object", "required": ["id", "title", "action", "route", "evidence_types", "controls_affected", "done"], "properties": {
+                    "id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "action": { "type": "string" },
+                    "route": { "type": "string", "enum": ["bundled_local_collector", "connector", "manual_upload", "connector_or_manual"] },
+                    "evidence_types": { "type": "array", "items": { "type": "string" } },
+                    "controls_affected": { "type": "integer" },
+                    "done": { "type": "boolean" }
+                } } },
+                "enterprise_note": { "type": "string" }
             }
         },
         "EvidenceRecord": {
@@ -605,14 +1042,16 @@ fn schemas_plugins_and_findings() -> Value {
         },
         "ManualEvidence": {
             "type": "object",
-            "required": ["id", "control_id", "title", "document_ref", "file_type", "summary", "content_hash", "submitted_by", "created_at"],
+            "required": ["id", "control_id", "common_control_id", "title", "document_ref", "file_type", "summary", "attestation", "content_hash", "submitted_by", "created_at"],
             "properties": {
                 "id": { "type": "string" },
                 "control_id": { "type": "string" },
+                "common_control_id": { "type": ["string", "null"] },
                 "title": { "type": "string" },
                 "document_ref": { "type": "string" },
                 "file_type": { "type": "string" },
                 "summary": { "type": "string" },
+                "attestation": { "type": "string" },
                 "content_hash": { "type": "string" },
                 "submitted_by": { "type": "string" },
                 "expires_at": { "type": ["string", "null"] },
@@ -625,7 +1064,7 @@ fn schemas_plugins_and_findings() -> Value {
         },
         "Finding": {
             "type": "object",
-            "required": ["id", "org_id", "entity_id", "framework", "framework_version", "control_id", "control_title", "severity", "resource_id", "status", "reason", "remediation", "evidence_ids", "details", "triage_note", "first_seen", "last_seen"],
+            "required": ["id", "org_id", "entity_id", "framework", "framework_version", "control_id", "control_title", "severity", "resource_id", "status", "reason", "remediation", "evidence_ids", "details", "triage_note", "due_date", "remediation_status", "remediation_reason", "first_seen", "last_seen"],
             "properties": {
                 "id": { "type": "string" },
                 "org_id": { "type": "string" },
@@ -643,6 +1082,9 @@ fn schemas_plugins_and_findings() -> Value {
                 "details": { "type": "object" },
                 "owner_user_id": { "type": ["string", "null"] },
                 "triage_note": { "type": "string" },
+                "due_date": { "type": ["string", "null"], "format": "date" },
+                "remediation_status": { "type": "string", "enum": ["open", "in_progress", "accepted_risk", "false_positive", "remediated"] },
+                "remediation_reason": { "type": "string" },
                 "first_seen": { "type": "string" },
                 "last_seen": { "type": "string" }
             }
@@ -669,7 +1111,7 @@ fn schemas_exports_jobs_ai() -> Value {
     json!({
         "ExportRecord": {
             "type": "object",
-            "required": ["id", "scope", "format", "status", "created_by", "checksum", "row_count", "created_at"],
+            "required": ["id", "scope", "format", "status", "created_by", "checksum", "row_count", "created_at", "expires_at"],
             "properties": {
                 "id": { "type": "string" },
                 "scope": { "type": "object" },
@@ -678,7 +1120,8 @@ fn schemas_exports_jobs_ai() -> Value {
                 "created_by": { "type": "string" },
                 "checksum": { "type": "string" },
                 "row_count": { "type": "integer" },
-                "created_at": { "type": "string" }
+                "created_at": { "type": "string" },
+                "expires_at": { "type": "string" }
             }
         },
         "JobRun": {
@@ -749,7 +1192,7 @@ fn paths_demo() -> Value {
         "/v1/demo": {
             "get": {
                 "summary": "Whether a demo workspace exists and what it was seeded with",
-                "description": "The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with a demo session token to call any other endpoint against it.",
+                "description": "The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with the demo session cookie to call any other endpoint against it.",
                 "responses": {
                     "200": { "description": "Demo status", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DemoStatus" } } } },
                     "401": { "description": "Sign-in required once the instance is set up" }
@@ -821,10 +1264,9 @@ fn schemas_demo() -> Value {
         },
         "DemoSession": {
             "type": "object",
-            "required": ["access_token", "token_type", "user", "summary"],
+            "description": "The demo session token travels only in its HttpOnly cookie (Set-Cookie), never in this body.",
+            "required": ["user", "summary"],
             "properties": {
-                "access_token": { "type": "string" },
-                "token_type": { "type": "string" },
                 "user": { "$ref": "#/components/schemas/User" },
                 "summary": { "$ref": "#/components/schemas/DemoSeedSummary" }
             }
@@ -841,6 +1283,7 @@ pub fn generate_openapi_spec() -> Value {
     let mut paths = Map::new();
     insert_all(&mut paths, paths_health_and_auth());
     insert_all(&mut paths, paths_overview_and_plugins());
+    insert_all(&mut paths, paths_workflow());
     insert_all(&mut paths, paths_evidence_findings_ai());
     insert_all(&mut paths, paths_demo());
     let integration = integration_spec();
@@ -848,6 +1291,7 @@ pub fn generate_openapi_spec() -> Value {
 
     let mut schemas = Map::new();
     insert_all(&mut schemas, schemas_identity_and_posture());
+    insert_all(&mut schemas, schemas_common_controls());
     insert_all(&mut schemas, schemas_plugins_and_findings());
     insert_all(&mut schemas, schemas_exports_jobs_ai());
     insert_all(&mut schemas, schemas_demo());
@@ -857,7 +1301,7 @@ pub fn generate_openapi_spec() -> Value {
         "openapi": "3.1.0",
         "info": {
             "title": "Sampati Community Edition API",
-            "version": "0.1.2",
+            "version": "0.1.4-beta",
             "description": "Local-first compliance automation engine API implemented in Rust (Axum + embedded SQLite + isolated JS/Rust subprocess plugins).",
             "license": {
                 "name": "GNU AGPL-3.0-or-later"

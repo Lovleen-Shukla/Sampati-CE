@@ -159,16 +159,16 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
   const TrendIcon = change === null || change === 0 ? Minus : change > 0 ? TrendingUp : TrendingDown;
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card">
+    <section className="rounded-2xl border border-line bg-card p-6 shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold tracking-tight text-navy-900">{t("trend.title")}</h2>
-          <p className="text-xs text-slate-500">{t("trend.subtitle")}</p>
+          <h2 className="text-base font-bold tracking-tight text-primary">{t("trend.title")}</h2>
+          <p className="text-xs text-muted">{t("trend.subtitle")}</p>
         </div>
         {change !== null && (
-          <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-600">
-            <TrendIcon className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            <span className="font-bold tabular-nums text-navy-900">
+          <div className="flex items-center gap-1.5 rounded-full border border-line bg-surface-muted px-3 py-1 text-xs text-muted">
+            <TrendIcon className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+            <span className="font-bold tabular-nums text-primary">
               {change > 0 ? "+" : ""}
               {change}
             </span>
@@ -183,7 +183,7 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
         <div
           role="group"
           aria-label={t("trend.rangeLabel")}
-          className="inline-flex rounded-xl border border-slate-300 bg-slate-50 p-0.5 text-xs font-semibold"
+          className="inline-flex rounded-xl border border-line-strong bg-surface-muted p-0.5 text-xs font-semibold"
         >
           {PRESETS.map((option) => (
             <button
@@ -196,8 +196,8 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
               }}
               className={
                 preset === option
-                  ? "rounded-[10px] bg-navy-700 px-3 py-1.5 text-white shadow-sm"
-                  : "rounded-[10px] px-3 py-1.5 text-navy-800 transition hover:bg-white"
+                  ? "rounded-[10px] bg-action px-3 py-1.5 text-action-text shadow-sm"
+                  : "rounded-[10px] px-3 py-1.5 text-primary transition hover:bg-card"
               }
             >
               {t(`trend.range.${option}`)}
@@ -205,7 +205,7 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
           ))}
         </div>
         {preset === "custom" && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
             <label className="flex items-center gap-1.5">
               {t("trend.from")}
               <input
@@ -213,7 +213,7 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
                 value={custom.from}
                 max={custom.to || today}
                 onChange={(e) => setCustom((prev) => ({ ...prev, from: e.target.value }))}
-                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-navy-900 shadow-2xs"
+                className="rounded-lg border border-line-strong bg-card px-2 py-1.5 text-xs text-primary shadow-2xs"
               />
             </label>
             <label className="flex items-center gap-1.5">
@@ -224,7 +224,7 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
                 min={custom.from}
                 max={today}
                 onChange={(e) => setCustom((prev) => ({ ...prev, to: e.target.value }))}
-                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-navy-900 shadow-2xs"
+                className="rounded-lg border border-line-strong bg-card px-2 py-1.5 text-xs text-primary shadow-2xs"
               />
             </label>
           </div>
@@ -233,7 +233,7 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
           aria-label={t("trend.frameworkLabel")}
           value={framework}
           onChange={(e) => setFramework(e.target.value)}
-          className="ml-auto rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-navy-800 shadow-2xs"
+          className="ml-auto rounded-xl border border-line-strong bg-card px-3 py-1.5 text-xs font-medium text-primary shadow-2xs"
         >
           <option value="">{t("trend.allFrameworks")}</option>
           {frameworks.map((fw) => (
@@ -245,12 +245,12 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
       </div>
 
       {problem && (
-        <p role="alert" className="mt-3 text-xs font-medium text-rose-700">
+        <p role="alert" className="mt-3 text-xs font-medium text-danger-strong">
           {t(`trend.rangeError.${problem}`)}
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-xs font-medium text-rose-700">
+        <p role="alert" className="mt-3 text-xs font-medium text-danger-strong">
           {error}
         </p>
       )}
@@ -270,8 +270,8 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
             const y = area.bottom - (value / 100) * (area.bottom - area.top);
             return (
               <g key={value}>
-                <line x1={area.left} x2={area.right} y1={y} y2={y} className="stroke-slate-200" strokeWidth={1} />
-                <text x={area.left - 8} y={y + 3.5} textAnchor="end" className="fill-slate-500 text-[11px] tabular-nums">
+                <line x1={area.left} x2={area.right} y1={y} y2={y} className="stroke-line" strokeWidth={1} />
+                <text x={area.left - 8} y={y + 3.5} textAnchor="end" className="fill-muted text-[11px] tabular-nums">
                   {value}%
                 </text>
               </g>
@@ -289,7 +289,7 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
                     ? "start"
                     : "middle"
               }
-              className="fill-slate-500 text-[11px]"
+              className="fill-muted text-[11px]"
             >
               {shortDate(tick.date)}
             </text>
@@ -314,7 +314,7 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
               x2={current.x}
               y1={area.top}
               y2={area.bottom}
-              className="stroke-slate-400"
+              className="stroke-faint"
               strokeWidth={1}
             />
           )}
@@ -328,7 +328,7 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
                 cy={p.y}
                 r={isActive ? 5.5 : 4}
                 fill="currentColor"
-                stroke="#ffffff"
+                stroke="var(--surface-card)"
                 strokeWidth={2}
               />
             );
@@ -359,43 +359,43 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
         {current && (
           <div
             role="status"
-            className="pointer-events-none absolute z-10 w-max max-w-[220px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg"
+            className="pointer-events-none absolute z-10 w-max max-w-[220px] rounded-xl border border-line bg-card px-3 py-2 text-xs shadow-lg"
             style={{
               top: Math.max(current.y - 74, 0),
               ...(current.x > width / 2 ? { right: width - current.x + 12 } : { left: current.x + 12 }),
             }}
           >
             <div className="flex items-center gap-1.5">
-              <span className="inline-block h-0.5 w-3 rounded bg-navy-500" aria-hidden="true" />
-              <span className="text-sm font-bold tabular-nums text-navy-900">{formatScore(current.score)}</span>
+              <span className="inline-block h-0.5 w-3 rounded bg-faint" aria-hidden="true" />
+              <span className="text-sm font-bold tabular-nums text-primary">{formatScore(current.score)}</span>
             </div>
-            <div className="mt-0.5 tabular-nums text-slate-600">
+            <div className="mt-0.5 tabular-nums text-muted">
               {current.pass} {t("trend.of")} {current.total} {t("trend.controlsPassing")}
             </div>
-            <div className="mt-0.5 text-slate-500">
+            <div className="mt-0.5 text-muted">
               {seriesName} · {shortDate(current.date, true)}
             </div>
           </div>
         )}
 
         {!loading && !error && !problem && plotted.length === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center px-12 text-center text-sm font-medium text-slate-500">
+          <div className="absolute inset-0 flex items-center justify-center px-12 text-center text-sm font-medium text-muted">
             {t("trend.empty")}
           </div>
         )}
       </div>
 
-      {plotted.length === 1 && <p className="mt-2 text-xs text-slate-500">{t("trend.singlePoint")}</p>}
+      {plotted.length === 1 && <p className="mt-2 text-xs text-muted">{t("trend.singlePoint")}</p>}
 
       {series.length > 0 && (
         <details className="mt-3 text-xs">
-          <summary className="cursor-pointer font-semibold text-navy-700">{t("trend.tableToggle")}</summary>
-          <div className="mt-2 max-h-56 overflow-auto rounded-xl border border-slate-200">
+          <summary className="cursor-pointer font-semibold text-primary">{t("trend.tableToggle")}</summary>
+          <div className="mt-2 max-h-56 overflow-auto rounded-xl border border-line">
             <table className="w-full text-left tabular-nums">
               <caption className="sr-only">
                 {t("trend.title")} — {seriesName}
               </caption>
-              <thead className="sticky top-0 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-600">
+              <thead className="sticky top-0 bg-surface-muted text-[11px] uppercase tracking-wider text-muted">
                 <tr>
                   <th scope="col" className="px-3 py-2 font-bold">
                     {t("trend.colDate")}
@@ -411,14 +411,14 @@ export function PostureTrend({ frameworks, refreshKey }: PostureTrendProps) {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tbody className="divide-y divide-line text-primary">
                 {series
                   .slice()
                   .reverse()
                   .map((p) => (
                     <tr key={p.date}>
                       <td className="px-3 py-1.5">{shortDate(p.date, true)}</td>
-                      <td className="px-3 py-1.5 font-semibold text-navy-900">{formatScore(p.score)}</td>
+                      <td className="px-3 py-1.5 font-semibold text-primary">{formatScore(p.score)}</td>
                       <td className="px-3 py-1.5">{p.pass}</td>
                       <td className="px-3 py-1.5">{p.total}</td>
                     </tr>

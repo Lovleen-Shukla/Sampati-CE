@@ -3,6 +3,7 @@ pub mod demo;
 pub mod error;
 pub mod middleware;
 pub mod openapi;
+pub mod pagination;
 pub mod routes;
 
 use std::sync::{Arc, RwLock};
@@ -79,6 +80,8 @@ impl AppState {
         {
             let conn = db.lock();
             sync_installed_plugins_table(&settings.plugins_dir, &conn, &registry)?;
+            crate::core::common_controls::sync_bundle(&conn)?;
+            crate::core::citation::seed_framework_metadata(&conn)?;
             reconcile_compliance_plugins(&conn, &registry)?;
         }
 
@@ -107,6 +110,8 @@ impl AppState {
             extensions: self.extensions.clone(),
             notify: self.worker_notify.clone(),
             scheduler_enabled: self.settings.scheduler_enabled,
+            metrics: self.metrics.clone(),
+            retention: crate::core::retention::RetentionPolicy::from_settings(&self.settings),
         }
     }
 }
@@ -139,6 +144,12 @@ pub fn build_router_with_extension_routes(state: AppState, extra_routes: Router)
 
     workspace_routes(state.clone())
         .merge(demo_routes)
+        // Content-Length body gate for every CE route class; extension
+        // routes merged afterwards keep their own limits.
+        .layer(from_fn_with_state(
+            state.clone(),
+            middleware::body_limit_middleware,
+        ))
         .merge(extra_routes)
         // Requests that ask for the demo workspace are answered by its own router and state.
         .layer(from_fn_with_state(demo, demo::workspace_dispatch))
@@ -192,6 +203,20 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
             post(routes::auth_users::change_password),
         )
         .route("/v1/auth/me", get(routes::auth_users::me))
+        .route("/v1/auth/sessions", get(routes::auth_users::list_sessions))
+        .route(
+            "/v1/auth/sessions/revoke-all",
+            post(routes::auth_users::revoke_all_sessions),
+        )
+        .route(
+            "/v1/auth/sessions/{id}",
+            axum::routing::delete(routes::auth_users::revoke_session),
+        )
+        .route(
+            "/v1/organization",
+            get(routes::auth_users::get_organization_profile)
+                .put(routes::auth_users::update_organization_profile),
+        )
         .route(
             "/v1/api-keys",
             get(routes::public::list_keys).post(routes::public::create_key),
@@ -243,8 +268,13 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
             get(routes::auth_users::list_users).post(routes::auth_users::create_user),
         )
         .route("/v1/users/{id}", patch(routes::auth_users::update_user))
+        .route("/v1/users/{id}/erase", post(routes::auth_users::erase_user))
         // Overview, Frameworks, Controls
         .route("/v1/overview", get(routes::overview::overview))
+        .route(
+            "/v1/overview/focus-framework",
+            put(routes::overview::set_focus_framework),
+        )
         .route("/v1/frameworks", get(routes::overview::list_frameworks))
         .route(
             "/v1/posture/history",
@@ -252,8 +282,50 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         )
         .route("/v1/controls", get(routes::overview::list_controls))
         .route(
+            "/v1/controls/summary",
+            get(routes::overview::controls_summary),
+        )
+        .route(
             "/v1/controls/{control_id}",
             get(routes::overview::get_control),
+        )
+        .route(
+            "/v1/controls/{control_id}/evidence-guidance",
+            get(routes::setup::control_evidence_guidance),
+        )
+        // Guided first evidence: checklist + bundled local collector
+        .route(
+            "/v1/setup/first-evidence",
+            get(routes::setup::first_evidence_checklist),
+        )
+        .route(
+            "/v1/setup/local-collector/collect",
+            post(routes::setup::collect_local),
+        )
+        // Common control layer
+        .route(
+            "/v1/common-controls",
+            get(routes::common_controls::list_common_controls),
+        )
+        .route(
+            "/v1/common-controls/posture",
+            get(routes::common_controls::common_control_posture),
+        )
+        .route(
+            "/v1/common-controls/review-queue",
+            get(routes::common_controls::list_review_queue_handler),
+        )
+        .route(
+            "/v1/common-controls/review-queue/{id}/resolve",
+            post(routes::common_controls::resolve_review_queue_handler),
+        )
+        .route(
+            "/v1/common-controls/{id}",
+            get(routes::common_controls::get_common_control),
+        )
+        .route(
+            "/v1/frameworks/metadata",
+            get(routes::common_controls::list_framework_metadata_handler),
         )
         // Marketplace & Plugins
         .route("/v1/marketplace", get(routes::plugins::marketplace_index))
@@ -265,6 +337,16 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         .route(
             "/v1/applicability/packs",
             get(routes::plugins::applicability_packs),
+        )
+        .route(
+            "/v1/applicability/answers",
+            get(routes::plugins::applicability_answers)
+                .put(routes::plugins::apply_applicability_answers)
+                .delete(routes::plugins::clear_applicability_answers),
+        )
+        .route(
+            "/v1/evidence/upload-limits",
+            get(routes::evidence::upload_limits),
         )
         .route(
             "/v1/plugins/catalog/{plugin_id}",
@@ -328,6 +410,14 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
             get(routes::exports_jobs::list_exports).post(routes::exports_jobs::create_export),
         )
         .route(
+            "/v1/exports/preview",
+            post(routes::exports_jobs::preview_export_handler),
+        )
+        .route(
+            "/v1/exports/{id}",
+            axum::routing::delete(routes::exports_jobs::delete_export),
+        )
+        .route(
             "/v1/exports/{id}/download",
             get(routes::exports_jobs::download_export),
         )
@@ -335,6 +425,10 @@ pub(crate) fn workspace_routes(state: AppState) -> Router {
         .route(
             "/v1/audit-events",
             get(routes::exports_jobs::list_audit_events),
+        )
+        .route(
+            "/v1/audit-events/verify",
+            get(routes::exports_jobs::verify_audit_events),
         )
         // AI Assistant
         .route("/v1/ai/status", get(routes::ai::status))

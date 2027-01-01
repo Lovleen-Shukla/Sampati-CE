@@ -1,6 +1,6 @@
 # Sampati CERT-In Pack
 
-- **Label:** obligation-level draft / legal-review-needed. Not legal advice. **Not complete/certified; do not market as complete.**
+- **Label:** obligation-level. Not legal advice. **Not complete/certified; do not market as complete.**
 - **Controls:** 51 (22 yaml-rule, 29 manual-evidence) in `controls/controls.yaml` (`controls:` wrapper, per-control `schema_version: 1.0.0`)
 - **Framework/version:** CERT-In — 2022 Directions
 - **Applicability:** conditional duties state applicability in the description; category/SDF/entity-conditional duties use manual evidence (incl. non-applicability declaration) until the schema supports machine-readable `applies_when`. Do not evaluate conditional controls as universal.
@@ -33,3 +33,20 @@
 - **Assurance:** yaml-boolean = attested, manual upload = evidence submitted pending review; neither is verified assurance (../ASSURANCE_LABELING.md). Evidence synonyms: ../EVIDENCE_REGISTRY.md.
 - **Gaps:** see ../GAPS_AND_NEXT_STEPS.md (this pack) - licensed/restricted text, legal/CA/CS review, applicability enforcement and evidence-plugin field mapping remain.
 <!-- REVIEW-LESSONS:END -->
+
+## Review record
+
+- **Named expert review: none recorded yet.** No lawyer, CA, CS or auditor
+  review of this pack has been completed or signed off, and nothing in this
+  pack should be read as claiming one. The dated passes above are internal
+  self-review against public sources, which is not a substitute.
+- **Still needed before customer reliance:** a named reviewer who knows the
+  CERT-In Directions 2022 first-hand to check control wording, citations and
+  severity, including the six-hour incident reporting duty, the rolling
+  180-day log retention duty and NIC/NPL time synchronisation. Record the
+  reviewer name, qualification, date and pack version reviewed here when
+  that happens; until then this section stays as the honest record.
+
+## Severity and rule-depth counts
+
+51 controls: 4 critical, 31 high, 15 medium, 1 low. Rule types: 29 manual-evidence, 17 YAML rules with two or more clauses, 5 single-clause YAML rules (measured count/percentage/retention checks). Severity is a Sampati triage default, not a framework value; the rating rationale, companion-clause fields (`coverage_percent`, `unapproved_exception_count`) and evaluator contract are documented in [docs/control-quality.md](../../../docs/control-quality.md).

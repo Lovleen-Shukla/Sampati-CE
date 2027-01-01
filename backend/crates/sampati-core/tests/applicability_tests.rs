@@ -67,8 +67,7 @@ requires_evidence_types:
     }
 }
 
-const SCOPED_SIDECAR: &str = r#"schema_version: applicability-sidecar/1.0.0-draft
-status: draft_needs_legal_review
+const SCOPED_SIDECAR: &str = r#"schema_version: applicability-sidecar/1.0.0
 pack: unit-scoped
 pack_scope:
   basis: law
@@ -92,14 +91,11 @@ controls:
 fn sidecar_is_optional_and_bad_files_are_ignored() {
     let temp = tempfile::tempdir().unwrap();
 
-    let (status, scope) = read_pack_scope(temp.path());
-    assert_eq!(status, "");
+    let scope = read_pack_scope(temp.path());
     assert!(scope.is_none(), "no sidecar means no scope");
 
     std::fs::write(temp.path().join("applicability.yaml"), SCOPED_SIDECAR).unwrap();
-    let (status, scope) = read_pack_scope(temp.path());
-    assert_eq!(status, "draft_needs_legal_review");
-    let scope = scope.unwrap();
+    let scope = read_pack_scope(temp.path()).unwrap();
     assert_eq!(scope.basis, "law");
     assert_eq!(scope.jurisdictions, vec!["XX"]);
     assert_eq!(scope.data_types, vec!["personal_data"]);
@@ -111,13 +107,12 @@ fn sidecar_is_optional_and_bad_files_are_ignored() {
     )
     .unwrap();
     assert!(
-        read_pack_scope(temp.path()).1.is_none(),
+        read_pack_scope(temp.path()).is_none(),
         "malformed YAML is ignored"
     );
 
-    std::fs::write(temp.path().join("applicability.yaml"), "status: reviewed\n").unwrap();
-    let (status, scope) = read_pack_scope(temp.path());
-    assert_eq!(status, "reviewed");
+    std::fs::write(temp.path().join("applicability.yaml"), "pack: unit\n").unwrap();
+    let scope = read_pack_scope(temp.path());
     assert!(scope.is_none(), "a sidecar without pack_scope has no scope");
 }
 
@@ -131,14 +126,42 @@ fn oversized_values_and_lists_are_clipped() {
         format!("pack_scope:\n  basis: {long}\n  triggers:\n{many}"),
     )
     .unwrap();
-    let scope = read_pack_scope(temp.path()).1.unwrap();
+    let scope = read_pack_scope(temp.path()).unwrap();
     assert_eq!(scope.basis.chars().count(), 160);
     assert_eq!(scope.triggers.len(), 40);
 }
 
+/// Session tokens are returned only in the HttpOnly cookie, never in
+/// the response body. Like a real client, tests read the token from
+/// Set-Cookie; it is surfaced as `access_token` purely so test call
+/// sites can use it as a bearer token.
+fn cookie_session_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    for cookie in headers.get_all(axum::http::header::SET_COOKIE) {
+        let Ok(cookie) = cookie.to_str() else {
+            continue;
+        };
+        let Some((name, rest)) = cookie.split_once('=') else {
+            continue;
+        };
+        if name == "sampati_session" || name == "sampati_demo_session" {
+            let token = rest.split(';').next().unwrap_or_default();
+            if !token.is_empty() {
+                return Some(token.to_string());
+            }
+        }
+    }
+    None
+}
+
 async fn body_json(resp: axum::response::Response) -> Value {
+    let cookie_token = cookie_session_token(resp.headers());
     let bytes = to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
-    serde_json::from_slice(&bytes).unwrap_or(Value::Null)
+    let mut value: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if let (Some(token), Some(obj)) = (cookie_token, value.as_object_mut()) {
+        obj.entry("access_token".to_string())
+            .or_insert(Value::String(token));
+    }
+    value
 }
 
 #[tokio::test]
@@ -220,10 +243,8 @@ async fn endpoint_lists_every_pack_with_or_without_scope_and_requires_auth() {
     assert_eq!(packs[0]["plugin_id"], "unit.plain");
     assert_eq!(packs[0]["control_count"], 1);
     assert!(packs[0]["scope"].is_null());
-    assert_eq!(packs[0]["review_status"], "");
 
     assert_eq!(packs[1]["framework"], "SCOPED");
-    assert_eq!(packs[1]["review_status"], "draft_needs_legal_review");
     assert_eq!(packs[1]["scope"]["basis"], "law");
     assert_eq!(packs[1]["scope"]["jurisdictions"], json!(["XX"]));
     assert_eq!(packs[1]["scope"]["exclusions"], json!(["household_use"]));

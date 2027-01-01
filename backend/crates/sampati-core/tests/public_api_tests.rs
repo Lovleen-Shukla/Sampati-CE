@@ -5,9 +5,37 @@ use sampati_core::config::Settings;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+/// Session tokens are returned only in the HttpOnly cookie, never in
+/// the response body. Like a real client, tests read the token from
+/// Set-Cookie; it is surfaced as `access_token` purely so test call
+/// sites can use it as a bearer token.
+fn cookie_session_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    for cookie in headers.get_all(axum::http::header::SET_COOKIE) {
+        let Ok(cookie) = cookie.to_str() else {
+            continue;
+        };
+        let Some((name, rest)) = cookie.split_once('=') else {
+            continue;
+        };
+        if name == "sampati_session" || name == "sampati_demo_session" {
+            let token = rest.split(';').next().unwrap_or_default();
+            if !token.is_empty() {
+                return Some(token.to_string());
+            }
+        }
+    }
+    None
+}
+
 async fn json_body(response: axum::response::Response) -> Value {
+    let cookie_token = cookie_session_token(response.headers());
     let body = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
-    serde_json::from_slice(&body).unwrap()
+    let mut value: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    if let (Some(token), Some(obj)) = (cookie_token, value.as_object_mut()) {
+        obj.entry("access_token".to_string())
+            .or_insert(Value::String(token));
+    }
+    value
 }
 
 #[tokio::test]
@@ -214,7 +242,7 @@ fn migration_from_existing_v1_preserves_data() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 2);
+    assert_eq!(version, sampati_core::db::Database::CURRENT_SCHEMA_VERSION);
     let old: String = conn
         .query_row("SELECT name FROM organizations WHERE id='old'", [], |r| {
             r.get(0)
@@ -261,6 +289,10 @@ fn finding_creation_and_posture_count_changes_are_distinct_events() {
     let now = sampati_core::db::now_iso();
     conn.execute("INSERT INTO organizations (id,name,slug,created_at,updated_at) VALUES ('o','Org','o',?1,?1)", rusqlite::params![&now]).unwrap();
     conn.execute("INSERT INTO entities (id,org_id,name,slug,created_at,updated_at) VALUES ('e','o','Entity','e',?1,?1)", rusqlite::params![&now]).unwrap();
+    // Events are recorded only for subscribers (#145), so subscribe
+    // before the domain writes this test counts.
+    conn.execute("INSERT INTO encrypted_secrets (id,org_id,entity_id,key_version,ciphertext,rotated_at,created_at,updated_at) VALUES ('s','o','e','v1','encrypted',?1,?1,?1)", rusqlite::params![&now]).unwrap();
+    conn.execute("INSERT INTO webhook_subscriptions (id,org_id,entity_id,destination_url,secret_id,events_json,created_at) VALUES ('w','o','e','https://example.test/hook','s','[\"finding.created\",\"posture.changed\"]',?1)", rusqlite::params![&now]).unwrap();
     conn.execute("INSERT INTO findings (id,org_id,entity_id,framework,framework_version,control_id,control_title,severity,resource_id,reason,remediation,first_seen,last_seen,created_at,updated_at) VALUES ('f','o','e','FW','1','C','Control','high','r','reason','fix',?1,?1,?1,?1)", rusqlite::params![&now]).unwrap();
     conn.execute("UPDATE findings SET status = 'pass' WHERE id = 'f'", [])
         .unwrap();

@@ -7,13 +7,22 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::contracts::{
-    CheckResult, CollectContext, ControlDefinition, EvaluationStatus, EvidenceRecord,
-    HealthCheckResult, MapValue, RuleSpec, Severity,
+    CheckResult, CollectContext, CollectionStatus, ControlDefinition, EvaluationStatus,
+    EvidenceRecord, HealthCheckResult, MapValue, MappingType, RuleEngine, RuleSpec, Severity,
+    redact_secrets_value,
 };
 use crate::core::audit::append_audit_event;
+use crate::core::common_controls::{
+    CommonControl, CommonControlFinding, FrameworkMapping, MappingEvaluation, derive_row_status,
+    evaluate_common_controls, load_from_db as load_common_controls_from_db, sync_bundle,
+    worst_status,
+};
 use crate::core::crypto::{KeyRing, decrypt_instance_secrets};
 use crate::core::extensions::AppExtensionHooks;
+use crate::core::marketplace::is_version_revoked;
 use crate::core::normalizer::normalize_evidence_record;
+use crate::core::plugin_installer::verify_plugin_integrity;
+use crate::core::plugin_lifecycle::{redact_connector_error, validate_evidence_batch};
 use crate::core::plugin_loader::{LoadedCompliancePlugin, PluginExecutor, PluginRegistry};
 use crate::core::posture::record_posture_snapshot_filtered;
 use crate::core::rule_evaluator::evaluate_control;
@@ -35,6 +44,12 @@ pub struct CollectionOutcome {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EvaluationSummary {
     pub evaluated_controls: usize,
+    /// Common controls evaluated from evidence in this run.
+    #[serde(default)]
+    pub common_controls_evaluated: usize,
+    /// Framework findings whose status was derived from common controls.
+    #[serde(default)]
+    pub derived_findings: usize,
     pub pass_count: usize,
     pub fail_count: usize,
     pub partial_count: usize,
@@ -89,6 +104,81 @@ fn json_to_map(v: &Value) -> MapValue {
         .unwrap_or_default()
 }
 
+/// A version revoked in the marketplace registry stops running: collection
+/// and health checks refuse before any secret is decrypted or plugin code
+/// executes, even if the version was installed before it was revoked.
+fn ensure_not_revoked(conn: &Connection, instance: &PluginInstanceRow) -> Result<(), String> {
+    let installed_version: Option<String> = conn
+        .query_row(
+            "SELECT version FROM installed_plugins WHERE plugin_id = ?1",
+            params![&instance.plugin_id],
+            |r| r.get(0),
+        )
+        .optional()
+        .unwrap_or(None);
+    for version in
+        std::iter::once(instance.plugin_version.as_str()).chain(installed_version.as_deref())
+    {
+        if is_version_revoked(conn, &instance.plugin_id, version)? {
+            return Err(format!(
+                "Plugin '{}' version {} has been revoked in the marketplace registry and will not run. Update to a non-revoked version or uninstall it.",
+                instance.plugin_id, version
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Tests connector credentials against the plugin's health check without
+/// persisting anything. Creation, configuration edits and secret rotation
+/// run this first: "connected" must mean the credentials were actually
+/// tested, and a failed test saves nothing.
+pub async fn test_connector_credentials(
+    registry: &PluginRegistry,
+    executor: &dyn PluginExecutor,
+    plugin_id: &str,
+    config: &serde_json::Map<String, Value>,
+    secrets: &HashMap<String, String>,
+) -> Result<HealthCheckResult, String> {
+    let plugin = registry.platform_plugins.get(plugin_id).ok_or_else(|| {
+        format!("Platform plugin '{plugin_id}' is not currently loaded in registry")
+    })?;
+    let known_secret_strings: Vec<String> = secrets.values().cloned().collect();
+    let known_secret_refs: Vec<&str> = known_secret_strings.iter().map(String::as_str).collect();
+    let ctx = CollectContext {
+        instance_id: "credential-test".to_string(),
+        org_id: String::new(),
+        entity_id: String::new(),
+        config: config.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        secrets: secrets.clone(),
+    };
+    let result = match executor.health_check(plugin, &ctx).await {
+        Ok(res) => res,
+        Err(err) => HealthCheckResult {
+            ok: false,
+            message: err,
+            details: MapValue::new(),
+        },
+    };
+    Ok(HealthCheckResult {
+        ok: result.ok,
+        message: redact_connector_error(&result.message, &known_secret_refs),
+        details: match redact_secrets_value(
+            &Value::Object(
+                result
+                    .details
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect(),
+            ),
+            &known_secret_refs,
+        ) {
+            Value::Object(map) => map.into_iter().collect(),
+            _ => MapValue::new(),
+        },
+    })
+}
+
 pub async fn test_instance_connection(
     db: &Database,
     scope: &TenantScope,
@@ -115,6 +205,7 @@ pub async fn test_instance_connection(
                 instance.display_name, instance.plugin_id
             ));
         }
+        ensure_not_revoked(&conn, &instance)?;
         let secrets = decrypt_instance_secrets(&conn, scope, &instance.secret_refs, keyring)?;
         (instance, secrets)
     };
@@ -128,7 +219,13 @@ pub async fn test_instance_connection(
                 instance.plugin_id
             )
         })?;
+    {
+        let conn = db.lock();
+        verify_plugin_integrity(&conn, &instance.plugin_id, &plugin.plugin_dir)?;
+    }
 
+    let known_secret_strings: Vec<String> = secrets.values().cloned().collect();
+    let known_secret_refs: Vec<&str> = known_secret_strings.iter().map(String::as_str).collect();
     let ctx = CollectContext {
         instance_id: instance.id.clone(),
         org_id: scope.org_id.clone(),
@@ -137,12 +234,29 @@ pub async fn test_instance_connection(
         secrets,
     };
 
-    let result = match executor.health_check(plugin, &ctx).await {
+    let raw_result = match executor.health_check(plugin, &ctx).await {
         Ok(res) => res,
         Err(err) => HealthCheckResult {
             ok: false,
             message: err,
             details: MapValue::new(),
+        },
+    };
+    let result = HealthCheckResult {
+        ok: raw_result.ok,
+        message: redact_connector_error(&raw_result.message, &known_secret_refs),
+        details: match redact_secrets_value(
+            &Value::Object(
+                raw_result
+                    .details
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect(),
+            ),
+            &known_secret_refs,
+        ) {
+            Value::Object(map) => map.into_iter().collect(),
+            _ => MapValue::new(),
         },
     };
 
@@ -174,7 +288,7 @@ pub async fn test_instance_connection(
     Ok(result)
 }
 
-fn persist_evidence_record(
+pub(crate) fn persist_evidence_record(
     conn: &Connection,
     scope: &TenantScope,
     instance_id: &str,
@@ -263,6 +377,7 @@ pub async fn collect_for_instance(
                 instance.display_name, instance.plugin_id
             ));
         }
+        ensure_not_revoked(&conn, &instance)?;
         let secrets = decrypt_instance_secrets(&conn, scope, &instance.secret_refs, keyring)?;
         (instance, secrets)
     };
@@ -276,6 +391,11 @@ pub async fn collect_for_instance(
                 instance.plugin_id
             )
         })?;
+
+    {
+        let conn = db.lock();
+        verify_plugin_integrity(&conn, &instance.plugin_id, &plugin.plugin_dir)?;
+    }
 
     let known_secret_strings: Vec<String> = secrets.values().cloned().collect();
     let known_secret_refs: Vec<&str> = known_secret_strings.iter().map(String::as_str).collect();
@@ -293,11 +413,28 @@ pub async fn collect_for_instance(
 
     let (status_str, records_stored, errors) = match batch_res {
         Ok(batch) => {
+            // Declared evidence types only, sane timestamps, size limits,
+            // secret-redacted errors. Invalid records are dropped and
+            // reported, never stored.
+            let batch_status = batch.status.clone();
+            let validated =
+                validate_evidence_batch(&plugin.manifest, batch, Utc::now(), &known_secret_refs);
             let conn = db.lock();
-            let st = match batch.status {
-                crate::contracts::CollectionStatus::Complete => "healthy",
-                crate::contracts::CollectionStatus::Partial => "partial",
-                crate::contracts::CollectionStatus::Error => "error",
+            let st = if validated.dropped > 0 && validated.records.is_empty() {
+                "error"
+            } else if validated.dropped > 0 {
+                "partial"
+            } else {
+                match batch_status {
+                    CollectionStatus::Complete => "healthy",
+                    CollectionStatus::Partial => "partial",
+                    CollectionStatus::Error => "error",
+                }
+            };
+            let batch = crate::contracts::EvidenceBatch {
+                status: batch_status,
+                records: validated.records,
+                errors: validated.errors,
             };
             conn.execute_batch("BEGIN IMMEDIATE")
                 .map_err(|e| e.to_string())?;
@@ -349,6 +486,7 @@ pub async fn collect_for_instance(
             (st.to_string(), stored, batch.errors)
         }
         Err(err) => {
+            let err = redact_connector_error(&err, &known_secret_refs);
             let conn = db.lock();
             conn.execute(
                 "UPDATE plugin_instances SET status = 'error', last_error = ?1, updated_at = ?2 WHERE id = ?3 AND org_id = ?4 AND entity_id = ?5",
@@ -479,6 +617,13 @@ fn load_controls_from_db(
     Ok(out)
 }
 
+/// Latest evidence per (evidence_type, resource_id) for evaluation.
+///
+/// The database does the deduplication (#145): a NOT EXISTS probe on
+/// ix_evidence_tenant_type_resource_latest keeps only the newest row
+/// per type/resource, so evaluation cost stays flat as collected
+/// history grows instead of loading and discarding the whole history
+/// in memory on every run.
 fn load_latest_evidence_by_type(
     conn: &Connection,
     scope: &TenantScope,
@@ -486,9 +631,22 @@ fn load_latest_evidence_by_type(
     let mut stmt = conn
         .prepare(
             "SELECT id, org_id, entity_id, plugin_instance_id, schema_version, source_plugin_id, evidence_type, resource_id, resource_name, collection_status, collection_error, raw, normalized, content_hash, supersedes_id, collected_at
-             FROM evidence
-             WHERE org_id = ?1 AND entity_id = ?2
-             ORDER BY collected_at DESC, created_at DESC",
+             FROM evidence AS e
+             WHERE e.org_id = ?1 AND e.entity_id = ?2
+               AND NOT EXISTS (
+                   SELECT 1 FROM evidence AS newer
+                   WHERE newer.org_id = e.org_id
+                     AND newer.entity_id = e.entity_id
+                     AND newer.evidence_type = e.evidence_type
+                     AND newer.resource_id = e.resource_id
+                     AND (newer.collected_at > e.collected_at
+                          OR (newer.collected_at = e.collected_at
+                              AND newer.created_at > e.created_at)
+                          OR (newer.collected_at = e.collected_at
+                              AND newer.created_at = e.created_at
+                              AND newer.id > e.id))
+               )
+             ORDER BY e.evidence_type, e.resource_id",
         )
         .map_err(|e| format!("Failed querying latest evidence: {e}"))?;
 
@@ -517,34 +675,50 @@ fn load_latest_evidence_by_type(
         })
         .map_err(|e| format!("Failed reading evidence rows: {e}"))?;
 
-    let mut seen: HashSet<(String, String)> = HashSet::new();
     let mut by_type: HashMap<String, Vec<EvidenceRow>> = HashMap::new();
     for item in rows {
         let row = item.map_err(|e| format!("Evidence row decode error: {e}"))?;
-        if seen.insert((row.evidence_type.clone(), row.resource_id.clone())) {
-            by_type
-                .entry(row.evidence_type.clone())
-                .or_default()
-                .push(row);
-        }
+        by_type
+            .entry(row.evidence_type.clone())
+            .or_default()
+            .push(row);
     }
     Ok(by_type)
 }
 
+/// Manual uploads evaluation can actually use (#145).
+///
+/// The manual evaluator only ever looks at the newest upload for a
+/// control and the newest *valid* one (attested and unexpired), so
+/// loading every historical upload was pure waste. A window function
+/// keeps at most two rows per (control_id, common_control_id): the
+/// newest valid and the newest invalid upload. That preserves the
+/// evaluator's semantics exactly — a valid upload passes, otherwise
+/// the newest upload explains why not.
 fn load_manual_evidence(
     conn: &Connection,
     scope: &TenantScope,
 ) -> Result<Vec<ManualEvidenceRow>, String> {
+    let now = now_iso();
     let mut stmt = conn
         .prepare(
-            "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at
-             FROM manual_evidence_uploads
-             WHERE org_id = ?1 AND entity_id = ?2
-             ORDER BY created_at DESC",
+            "SELECT id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at, common_control_id, attestation
+             FROM (
+                 SELECT *,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY control_id, COALESCE(common_control_id, ''),
+                                         (TRIM(attestation) <> '' AND expires_at IS NOT NULL AND expires_at > ?3)
+                            ORDER BY created_at DESC, id DESC
+                        ) AS rn
+                 FROM manual_evidence_uploads
+                 WHERE org_id = ?1 AND entity_id = ?2
+             )
+             WHERE rn = 1
+             ORDER BY created_at DESC, id DESC",
         )
         .map_err(|e| format!("Failed querying manual evidence: {e}"))?;
     let rows = stmt
-        .query_map(params![&scope.org_id, &scope.entity_id], |r| {
+        .query_map(params![&scope.org_id, &scope.entity_id, &now], |r| {
             Ok(ManualEvidenceRow {
                 id: r.get(0)?,
                 control_id: r.get(1)?,
@@ -560,6 +734,8 @@ fn load_manual_evidence(
                 mime_type: r.get(11)?,
                 size_bytes: r.get(12)?,
                 created_at: parse_dt(&r.get::<_, String>(13)?),
+                common_control_id: r.get(14)?,
+                attestation: r.get(15)?,
             })
         })
         .map_err(|e| format!("Failed mapping manual evidence: {e}"))?
@@ -581,9 +757,22 @@ fn upsert_finding_and_history(
     let details_json = serde_json::to_string(&res.details).unwrap_or_else(|_| "{}".to_string());
     let status_str = res.status.as_str().to_string();
 
-    let existing: Option<(String, String, Option<String>, String, String)> = conn
+    // Triage fields (owner, note, due date, remediation status and its
+    // reason) belong to the user, not the evaluator: re-evaluation
+    // reads them back unchanged instead of resetting an accepted risk.
+    type ExistingFinding = (
+        String,
+        String,
+        Option<String>,
+        String,
+        String,
+        Option<String>,
+        String,
+        String,
+    );
+    let existing: Option<ExistingFinding> = conn
         .query_row(
-            "SELECT id, status, owner_user_id, triage_note, first_seen FROM findings
+            "SELECT id, status, owner_user_id, triage_note, first_seen, due_date, remediation_status, remediation_reason FROM findings
              WHERE org_id = ?1 AND entity_id = ?2 AND framework = ?3 AND control_id = ?4 AND resource_id = ?5",
             params![
                 &scope.org_id,
@@ -592,13 +781,33 @@ fn upsert_finding_and_history(
                 &control.control_id,
                 &res.resource_id
             ],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                ))
+            },
         )
         .optional()
         .map_err(|e| format!("Failed querying existing finding: {e}"))?;
 
-    let (finding_id, previous_status, owner_user_id, triage_note, first_seen) = match existing {
-        Some((id, prev_status, owner, note, first)) => {
+    let (
+        finding_id,
+        previous_status,
+        owner_user_id,
+        triage_note,
+        first_seen,
+        due_date,
+        remediation_status,
+        remediation_reason,
+    ) = match existing {
+        Some((id, prev_status, owner, note, first, due, rem_status, rem_reason)) => {
             conn.execute(
                 "UPDATE findings SET
                     framework_version = ?1,
@@ -626,7 +835,16 @@ fn upsert_finding_and_history(
                 ],
             )
             .map_err(|e| format!("Failed updating finding '{id}': {e}"))?;
-            (id, Some(prev_status), owner, note, first)
+            (
+                id,
+                Some(prev_status),
+                owner,
+                note,
+                first,
+                due,
+                rem_status,
+                rem_reason,
+            )
         }
         None => {
             let id = Uuid::new_v4().to_string();
@@ -652,7 +870,16 @@ fn upsert_finding_and_history(
                 ],
             )
             .map_err(|e| format!("Failed inserting finding: {e}"))?;
-            (id, None, None, String::new(), now.clone())
+            (
+                id,
+                None,
+                None,
+                String::new(),
+                now.clone(),
+                None,
+                "open".to_string(),
+                String::new(),
+            )
         }
     };
 
@@ -701,9 +928,135 @@ fn upsert_finding_and_history(
         details: details_val,
         owner_user_id,
         triage_note,
+        due_date,
+        remediation_status,
+        remediation_reason,
         first_seen: parse_dt(&first_seen),
         last_seen: parse_dt(&now),
     })
+}
+
+fn upsert_common_control_finding(
+    conn: &Connection,
+    scope: &TenantScope,
+    finding: &CommonControlFinding,
+) -> Result<(), String> {
+    let now = now_iso();
+    let evidence_json =
+        serde_json::to_string(&finding.evidence_ids).unwrap_or_else(|_| "[]".to_string());
+    let details_value = Value::Object(
+        finding
+            .details
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect(),
+    );
+    let details_json = serde_json::to_string(&details_value).unwrap_or_else(|_| "{}".to_string());
+    conn.execute(
+        "INSERT INTO common_control_findings (id, org_id, entity_id, common_control_id, title, resource_id, status, reason, evidence_ids, details, first_seen, last_seen, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11, ?11, ?11)
+         ON CONFLICT(org_id, entity_id, common_control_id, resource_id) DO UPDATE SET
+           title = excluded.title, status = excluded.status, reason = excluded.reason,
+           evidence_ids = excluded.evidence_ids, details = excluded.details,
+           last_seen = excluded.last_seen, updated_at = excluded.updated_at",
+        params![
+            Uuid::new_v4().to_string(),
+            &scope.org_id,
+            &scope.entity_id,
+            &finding.common_control_id,
+            &finding.title,
+            &finding.resource_id,
+            finding.status.as_str(),
+            &finding.reason,
+            &evidence_json,
+            &details_json,
+            &now,
+        ],
+    )
+    .map_err(|e| {
+        format!(
+            "Failed upserting common control finding '{}': {e}",
+            finding.common_control_id
+        )
+    })?;
+    Ok(())
+}
+
+/// Common-control status for one framework result: exact resource match
+/// first, then the organisation-scoped finding (manual uploads), then the
+/// weakest finding for that control.
+fn common_control_status_for(
+    findings: &[CommonControlFinding],
+    common_control_id: &str,
+    resource_id: &str,
+    org_resource_id: &str,
+) -> (EvaluationStatus, Vec<String>) {
+    let mine: Vec<&CommonControlFinding> = findings
+        .iter()
+        .filter(|f| f.common_control_id == common_control_id)
+        .collect();
+    if mine.is_empty() {
+        return (EvaluationStatus::Unknown, vec![]);
+    }
+    for wanted in [resource_id, org_resource_id] {
+        if let Some(found) = mine.iter().find(|f| f.resource_id == wanted) {
+            return (found.status.clone(), found.evidence_ids.clone());
+        }
+    }
+    let status = worst_status(mine.iter().map(|f| &f.status));
+    let evidence_ids = mine
+        .iter()
+        .flat_map(|f| f.evidence_ids.iter().cloned())
+        .collect();
+    (status, evidence_ids)
+}
+
+/// Delta status for a superset mapping. `direct_row` deltas are the
+/// requirement's own direct evaluation; a delta carrying its own rule or
+/// manual spec is evaluated separately with the same rule evaluator.
+#[allow(clippy::too_many_arguments)]
+async fn delta_status_for(
+    mapping: &FrameworkMapping,
+    control: &ControlDefinition,
+    direct: &EvaluationStatus,
+    scope: &TenantScope,
+    evidence_by_type: &HashMap<String, Vec<EvidenceRow>>,
+    manual_uploads: &[ManualEvidenceRow],
+    executor: &dyn PluginExecutor,
+    now: chrono::DateTime<Utc>,
+) -> EvaluationStatus {
+    let Some(delta) = &mapping.delta else {
+        return direct.clone();
+    };
+    if delta.test.is_none() && delta.manual_evidence.is_none() {
+        return direct.clone();
+    }
+    let rule = delta.test.clone().unwrap_or(RuleSpec {
+        engine: RuleEngine::Manual,
+        quantifier: "all".to_string(),
+        all_of: vec![],
+        any_of: vec![],
+        none_of: vec![],
+        check_function: None,
+        params: MapValue::new(),
+    });
+    let synthetic = ControlDefinition {
+        control_id: control.control_id.clone(),
+        rule,
+        manual_evidence: delta.manual_evidence.clone(),
+        ..control.clone()
+    };
+    let results = evaluate_control(
+        &synthetic,
+        scope,
+        evidence_by_type,
+        manual_uploads,
+        None,
+        executor,
+        now,
+    )
+    .await;
+    worst_status(results.iter().map(|r| &r.status))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -724,24 +1077,85 @@ pub async fn evaluate_controls_for_tenant(
         let conn = db.lock();
         extensions.entity_framework_filter(&conn, &scope.entity_id)
     };
-    let (controls, evidence_by_type, manual_uploads) = {
+    let (controls, evidence_by_type, manual_uploads, common_controls) = {
         let conn = db.lock();
-        let mut controls = load_controls_from_db(&conn, framework_filter, control_ids_filter)?;
+        // Reference data first: definitions/mappings synced from the bundle
+        // so derivation below always sees the shipped mapping set.
+        sync_bundle(&conn)?;
+        let common_controls = load_common_controls_from_db(&conn)?;
+        // A filter may name framework requirements or common controls (a
+        // manual upload against a common control rechecks every mapped
+        // requirement), so load broadly and filter with mappings in hand.
+        let mut controls = load_controls_from_db(&conn, framework_filter, None)?;
         if let Some(allowed) = &assigned_frameworks {
             controls.retain(|(_, c)| allowed.iter().any(|a| a == &c.framework));
         }
+        if let Some(ids) = control_ids_filter {
+            let mapped_control_ids: HashSet<String> = common_controls
+                .iter()
+                .filter(|cc| ids.iter().any(|id| id == &cc.id))
+                .flat_map(|cc| cc.mappings.iter().map(|m| m.control_id.clone()))
+                .collect();
+            controls.retain(|(_, c)| {
+                ids.iter().any(|id| id == &c.control_id)
+                    || mapped_control_ids.contains(&c.control_id)
+            });
+        }
         let ev = load_latest_evidence_by_type(&conn, scope)?;
         let man = load_manual_evidence(&conn, scope)?;
-        (controls, ev, man)
+        (controls, ev, man, common_controls)
     };
 
     let now = Utc::now();
+
+    // Mappings per framework requirement, and the common controls this run
+    // must evaluate: every control mapped to an evaluated requirement, plus
+    // any explicitly named in the filter, plus all of them on a full run.
+    let evaluated_keys: HashSet<(String, String)> = controls
+        .iter()
+        .map(|(_, c)| (c.framework.clone(), c.control_id.clone()))
+        .collect();
+    let mut mappings_by_control: HashMap<(String, String), Vec<FrameworkMapping>> = HashMap::new();
+    let mut controls_to_evaluate: Vec<CommonControl> = Vec::new();
+    for cc in &common_controls {
+        let mut relevant = framework_filter.is_none() && control_ids_filter.is_none();
+        if let Some(ids) = control_ids_filter
+            && ids.iter().any(|id| id == &cc.id)
+        {
+            relevant = true;
+        }
+        for mapping in &cc.mappings {
+            if evaluated_keys.contains(&(mapping.framework.clone(), mapping.control_id.clone())) {
+                relevant = true;
+                mappings_by_control
+                    .entry((mapping.framework.clone(), mapping.control_id.clone()))
+                    .or_default()
+                    .push(mapping.clone());
+            }
+        }
+        if relevant {
+            controls_to_evaluate.push(cc.clone());
+        }
+    }
+    let common_control_findings = evaluate_common_controls(
+        &controls_to_evaluate,
+        scope,
+        &evidence_by_type,
+        &manual_uploads,
+        executor,
+        now,
+    )
+    .await;
+    let common_controls_evaluated = controls_to_evaluate.len();
+    let org_resource_id = format!("org:{}", scope.entity_id);
+
     let mut evaluated_controls = 0usize;
     let mut pass_count = 0usize;
     let mut fail_count = 0usize;
     let mut partial_count = 0usize;
     let mut unknown_count = 0usize;
     let mut total_findings = 0usize;
+    let mut derived_findings = 0usize;
 
     let mut pending_writes: Vec<(ControlDefinition, CheckResult)> = Vec::new();
     for (plugin_id, control) in controls {
@@ -758,7 +1172,77 @@ pub async fn evaluate_controls_for_tenant(
         )
         .await;
         evaluated_controls += 1;
-        for res in results {
+        let mappings = mappings_by_control
+            .get(&(control.framework.clone(), control.control_id.clone()))
+            .cloned()
+            .unwrap_or_default();
+        for mut res in results {
+            if !mappings.is_empty() {
+                let direct_status = res.status.clone();
+                let mut evaluations = Vec::new();
+                let mut derivation_detail = Vec::new();
+                for mapping in &mappings {
+                    let (cc_status, cc_evidence_ids) = common_control_status_for(
+                        &common_control_findings,
+                        &mapping.common_control_id,
+                        &res.resource_id,
+                        &org_resource_id,
+                    );
+                    let delta_status = if mapping.mapping_type == MappingType::Superset {
+                        Some(
+                            delta_status_for(
+                                mapping,
+                                &control,
+                                &direct_status,
+                                scope,
+                                &evidence_by_type,
+                                &manual_uploads,
+                                executor,
+                                now,
+                            )
+                            .await,
+                        )
+                    } else {
+                        None
+                    };
+                    if mapping.mapping_type != MappingType::Related {
+                        for evidence_id in cc_evidence_ids {
+                            if !res.evidence_ids.contains(&evidence_id) {
+                                res.evidence_ids.push(evidence_id);
+                            }
+                        }
+                    }
+                    derivation_detail.push(json!({
+                        "common_control_id": mapping.common_control_id,
+                        "mapping_type": mapping.mapping_type.as_str(),
+                        "common_control_status": cc_status.as_str(),
+                        "delta_status": delta_status.as_ref().map(EvaluationStatus::as_str),
+                        "confidence": mapping.confidence,
+                    }));
+                    evaluations.push(MappingEvaluation {
+                        common_control_id: mapping.common_control_id.clone(),
+                        mapping_type: mapping.mapping_type,
+                        common_control_status: cc_status,
+                        delta_status,
+                    });
+                }
+                let derived = derive_row_status(direct_status.clone(), &evaluations);
+                res.details
+                    .insert("direct_status".to_string(), json!(direct_status.as_str()));
+                res.details.insert(
+                    "derived_from_common_controls".to_string(),
+                    json!(derivation_detail),
+                );
+                if derived.derived {
+                    derived_findings += 1;
+                    res.reason = format!(
+                        "Derived from common control(s): {}. Direct evaluation: {}",
+                        derived.reasons.join("; "),
+                        res.reason
+                    );
+                }
+                res.status = derived.status;
+            }
             match res.status {
                 EvaluationStatus::Pass => pass_count += 1,
                 EvaluationStatus::Fail => fail_count += 1,
@@ -774,6 +1258,9 @@ pub async fn evaluate_controls_for_tenant(
     conn.execute_batch("BEGIN IMMEDIATE")
         .map_err(|e| e.to_string())?;
     let result = (|| -> Result<Vec<(ControlDefinition, FindingRow)>, String> {
+        for finding in &common_control_findings {
+            upsert_common_control_finding(&conn, scope, finding)?;
+        }
         let mut recorded = Vec::new();
         for (control, res) in pending_writes {
             let finding = upsert_finding_and_history(&conn, scope, &control, &res, actor)?;
@@ -807,6 +1294,8 @@ pub async fn evaluate_controls_for_tenant(
         scope.entity_id.as_str(),
         json!({
             "evaluated_controls": evaluated_controls,
+            "common_controls_evaluated": common_controls_evaluated,
+            "derived_findings": derived_findings,
             "pass": pass_count,
             "fail": fail_count,
             "partial": partial_count,
@@ -816,6 +1305,8 @@ pub async fn evaluate_controls_for_tenant(
 
     Ok(EvaluationSummary {
         evaluated_controls,
+        common_controls_evaluated,
+        derived_findings,
         pass_count,
         fail_count,
         partial_count,

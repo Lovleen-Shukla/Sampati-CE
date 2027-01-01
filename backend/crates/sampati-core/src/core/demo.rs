@@ -31,7 +31,9 @@ use crate::core::exporters::generate_export;
 use crate::core::normalizer::normalize_evidence_record;
 use crate::core::pipeline::evaluate_controls_for_tenant;
 use crate::core::plugin_loader::PluginRegistry;
+use crate::core::posture::{compute_frameworks_summary, posture_score};
 use crate::core::security::hash_password_async;
+use crate::core::storage::StorageBackend;
 use crate::db::{TenantScope, now_iso};
 
 pub const DEMO_ORG_NAME: &str = "Fictional Co (demo data)";
@@ -81,6 +83,40 @@ pub struct PlannedEvidence {
     pub freshness: EvidenceFreshness,
     pub normalized: MapValue,
     pub raw: MapValue,
+    /// The fictional system this evidence came from. Varied on purpose:
+    /// one resource for everything is the first thing that makes demo
+    /// data look fake.
+    pub resource_id: String,
+    pub resource_name: String,
+}
+
+/// Fictional systems the demo evidence is spread across, chosen
+/// deterministically from the evidence type so a reset is identical.
+const DEMO_RESOURCES: [(&str, &str); 8] = [
+    (
+        "demo:aws-account-prod",
+        "AWS production account (demo data)",
+    ),
+    ("demo:azure-subscription", "Azure subscription (demo data)"),
+    ("demo:gcp-project", "Google Cloud project (demo data)"),
+    ("demo:github-org", "GitHub organization (demo data)"),
+    (
+        "demo:google-workspace",
+        "Google Workspace tenant (demo data)",
+    ),
+    ("demo:hr-system", "HR system (demo data)"),
+    ("demo:laptop-fleet", "Employee laptop fleet (demo data)"),
+    ("demo:production-servers", "Production servers (demo data)"),
+];
+
+fn demo_resource_for(evidence_type: &str) -> (&'static str, &'static str) {
+    // Stable, dependency-free hash so the same evidence type always
+    // lands on the same fictional system.
+    let mut hash: usize = 5381;
+    for byte in evidence_type.bytes() {
+        hash = hash.wrapping_mul(33).wrapping_add(byte as usize);
+    }
+    DEMO_RESOURCES[hash % DEMO_RESOURCES.len()]
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -324,6 +360,7 @@ pub fn plan_seed(controls: &[ControlDefinition]) -> SeedPlan {
         let mut raw = MapValue::new();
         raw.insert("demo_data".to_string(), Value::Bool(true));
         raw.insert("note".to_string(), Value::String(DEMO_NOTE.to_string()));
+        let (resource_id, resource_name) = demo_resource_for(evidence_type);
         records.insert(
             (*evidence_type).to_string(),
             PlannedEvidence {
@@ -331,6 +368,8 @@ pub fn plan_seed(controls: &[ControlDefinition]) -> SeedPlan {
                 freshness,
                 normalized: MapValue::new(),
                 raw,
+                resource_id: resource_id.to_string(),
+                resource_name: resource_name.to_string(),
             },
         );
     }
@@ -724,6 +763,7 @@ pub fn demo_settings(primary: &Settings, paths: &DemoPaths) -> Settings {
     settings.ai_api_key = String::new();
     settings.ai_base_url = String::new();
     settings.demo_workspace = true;
+    settings.bootstrap_token = None;
     settings
 }
 
@@ -743,12 +783,13 @@ fn insert_demo_user(
     role: &str,
     password_hash: &str,
     now: &str,
-) -> Result<(), String> {
+) -> Result<String, String> {
+    let id = Uuid::new_v4().to_string();
     conn.execute(
         "INSERT INTO users (id, org_id, default_entity_id, email, full_name, password_hash, role, is_active, sso_subject, last_login_at, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, NULL, NULL, ?8, ?8)",
         params![
-            Uuid::new_v4().to_string(),
+            &id,
             &scope.org_id,
             &scope.entity_id,
             email,
@@ -759,7 +800,7 @@ fn insert_demo_user(
         ],
     )
     .map_err(|e| format!("Failed creating demo user: {e}"))?;
-    Ok(())
+    Ok(id)
 }
 
 fn insert_evidence(
@@ -768,8 +809,15 @@ fn insert_evidence(
     planned: &PlannedEvidence,
     now: DateTime<Utc>,
 ) -> Result<(), String> {
+    // Spread collection times over the last few days instead of one
+    // identical timestamp for every record.
+    let spread_hours = (planned
+        .evidence_type
+        .bytes()
+        .fold(0usize, |acc, b| acc + b as usize)
+        % 72) as i64;
     let collected_at = match planned.freshness {
-        EvidenceFreshness::Fresh => now - Duration::hours(2),
+        EvidenceFreshness::Fresh => now - Duration::hours(2 + spread_hours),
         EvidenceFreshness::Stale => now - Duration::days(5 * 365),
         EvidenceFreshness::Missing => return Ok(()),
     };
@@ -777,8 +825,8 @@ fn insert_evidence(
         EvidenceRecord {
             schema_version: V1_SCHEMA_VERSION.to_string(),
             evidence_type: planned.evidence_type.clone(),
-            resource_id: DEMO_RESOURCE_ID.to_string(),
-            resource_name: DEMO_RESOURCE_NAME.to_string(),
+            resource_id: planned.resource_id.clone(),
+            resource_name: planned.resource_name.clone(),
             source_plugin_id: DEMO_SOURCE_PLUGIN_ID.to_string(),
             collection_status: CollectionStatus::Complete,
             collected_at,
@@ -817,6 +865,7 @@ fn insert_evidence(
 fn insert_manual_upload(
     conn: &rusqlite::Connection,
     scope: &TenantScope,
+    storage: &dyn StorageBackend,
     planned: &PlannedManualUpload,
     now: DateTime<Utc>,
 ) -> Result<(), String> {
@@ -825,30 +874,174 @@ fn insert_manual_upload(
     } else {
         (now - Duration::days(10), now + Duration::days(170))
     };
-    let title = format!("Sample document for {} (demo data)", planned.control_id);
-    let document_ref = format!("demo://fictional-co/{}", planned.control_id);
-    let summary = "Fictional sample entry created by demo mode. No real document is attached.";
-    let mut hasher = Sha256::new();
-    hasher.update(format!("{}|{title}|{document_ref}|{summary}", planned.control_id).as_bytes());
+    // Varied, believable document kinds instead of the same title
+    // repeated for every control, each with a real downloadable file.
+    const KINDS: [(&str, &str); 6] = [
+        ("Information Security Policy", "policy"),
+        ("Access Review Register", "register"),
+        ("Incident Response Procedure", "procedure"),
+        ("Vendor Risk Assessment", "assessment"),
+        ("Backup Restoration Test Record", "record"),
+        ("Employee Training Completion Report", "report"),
+    ];
+    let kind_idx = planned
+        .control_id
+        .bytes()
+        .fold(0usize, |acc, b| acc + b as usize)
+        % KINDS.len();
+    let (kind_title, kind_slug) = KINDS[kind_idx];
+    let title = format!("{kind_title} for {} (demo data)", planned.control_id);
+    let original_filename = format!(
+        "sample-{}-{}.txt",
+        kind_slug,
+        planned.control_id.to_ascii_lowercase()
+    );
+    let document_ref = format!("demo://fictional-co/{original_filename}");
+    let summary = format!(
+        "Fictional sample {kind_slug} created by demo mode for {}. Download it to see the kind of document this control expects; it is not a real company document.",
+        planned.control_id
+    );
+    let body = format!(
+        "{title}\n{}\n\nOwner: Demo Owner (demo data)\nApproved: {}\nReview due: {}\n\nThis is fictional sample data created by Sampati demo mode.\nIt shows the shape of a document an auditor would ask for\ncontrol {}: who owns it, when it was approved, when it is\nreviewed next, and what it covers. Replace it with your real\ndocument in your own workspace.\n",
+        "=".repeat(title.len().min(72)),
+        created_at.format("%Y-%m-%d"),
+        expires_at.format("%Y-%m-%d"),
+        planned.control_id,
+    );
+    let id = Uuid::new_v4().to_string();
+    let storage_key = format!(
+        "orgs/{}/entities/{}/manual/{}_{}",
+        scope.org_id, scope.entity_id, id, original_filename
+    );
+    let content_hash = storage.put(&storage_key, body.as_bytes())?;
+    let size_bytes = body.len() as i64;
     conn.execute(
-        "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, NULL, NULL, NULL, NULL, ?12)",
+        "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, attestation, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, 'text/plain', ?15, ?16)",
         params![
-            Uuid::new_v4().to_string(),
+            &id,
             &scope.org_id,
             &scope.entity_id,
             &planned.control_id,
             &title,
             &document_ref,
+            // The planned type is one the control accepts; the stored
+            // sample itself stays a plain-text illustration.
             &planned.file_type,
-            summary,
-            hex::encode(hasher.finalize()),
+            &summary,
+            "Demo data: fictional attestation for illustration only.",
+            &content_hash,
             DEMO_ACTOR,
             expires_at.to_rfc3339(),
+            &storage_key,
+            &original_filename,
+            size_bytes,
             created_at.to_rfc3339(),
         ],
     )
     .map_err(|e| format!("Failed inserting demo manual evidence: {e}"))?;
+    Ok(())
+}
+
+/// Give open demo findings owners and working notes, the way a real
+/// workspace mid-remediation looks, instead of every finding being
+/// unassigned with no context.
+fn assign_demo_findings(
+    conn: &rusqlite::Connection,
+    scope: &TenantScope,
+    user_ids: &[String],
+) -> Result<(), String> {
+    if user_ids.is_empty() {
+        return Ok(());
+    }
+    const NOTES: [&str; 5] = [
+        "Demo data: owner is collecting the missing evidence.",
+        "Demo data: remediation is scheduled for this sprint.",
+        "Demo data: waiting on the vendor response.",
+        "Demo data: fix is in review, recheck after the next collection.",
+        "Demo data: accepted for now, revisit at the next review.",
+    ];
+    let mut stmt = conn
+        .prepare(
+            "SELECT id FROM findings
+             WHERE org_id = ?1 AND entity_id = ?2 AND status IN ('fail', 'partial', 'unknown')
+             ORDER BY framework, control_id, resource_id",
+        )
+        .map_err(|e| format!("Failed preparing demo findings query: {e}"))?;
+    let ids: Vec<String> = stmt
+        .query_map(params![&scope.org_id, &scope.entity_id], |r| {
+            r.get::<_, String>(0)
+        })
+        .map_err(|e| format!("Failed listing demo findings: {e}"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| format!("Demo finding decode error: {e}"))?;
+    drop(stmt);
+    for (idx, id) in ids.iter().enumerate() {
+        conn.execute(
+            "UPDATE findings SET owner_user_id = ?1, triage_note = ?2 WHERE id = ?3",
+            params![
+                &user_ids[idx % user_ids.len()],
+                NOTES[idx % NOTES.len()],
+                id
+            ],
+        )
+        .map_err(|e| format!("Failed assigning demo finding: {e}"))?;
+    }
+    Ok(())
+}
+
+/// Backfill weekly posture snapshots so the trend chart shows a
+/// believable improvement story: fewer passes and more unknowns in the
+/// past, converging on today's real evaluated numbers.
+fn seed_demo_posture_trend(
+    conn: &rusqlite::Connection,
+    scope: &TenantScope,
+    now: DateTime<Utc>,
+) -> Result<(), String> {
+    let (summaries, _, _) = compute_frameworks_summary(conn, &scope.org_id, &scope.entity_id)?;
+    for weeks_ago in (1..=6).rev() {
+        let at = now - Duration::days(7 * weeks_ago);
+        let date = at.date_naive().format("%Y-%m-%d").to_string();
+        // Six weeks ago only about half of today's passes were in place;
+        // the rest sat in unknown, with a couple more failures.
+        let pass_share = 1.0 - (weeks_ago as f64) * 0.08;
+        for fw in &summaries {
+            let pass = ((fw.pass_count as f64) * pass_share).round() as usize;
+            let moved = fw.pass_count.saturating_sub(pass);
+            let extra_fail = (weeks_ago as usize).min(moved / 3);
+            let fail = fw.fail_count + extra_fail;
+            let unknown = fw.unknown_count + moved.saturating_sub(extra_fail);
+            conn.execute(
+                "INSERT INTO posture_snapshots (
+                    id, org_id, entity_id, snapshot_date, framework, framework_version,
+                    control_count, pass_count, fail_count, partial_count, unknown_count,
+                    posture_score, recorded_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+                 ON CONFLICT(org_id, entity_id, framework, framework_version, snapshot_date)
+                 DO UPDATE SET pass_count = excluded.pass_count,
+                    fail_count = excluded.fail_count,
+                    unknown_count = excluded.unknown_count,
+                    posture_score = excluded.posture_score,
+                    recorded_at = excluded.recorded_at",
+                params![
+                    Uuid::new_v4().to_string(),
+                    &scope.org_id,
+                    &scope.entity_id,
+                    &date,
+                    &fw.framework,
+                    &fw.framework_version,
+                    fw.control_count as i64,
+                    pass as i64,
+                    fail as i64,
+                    fw.partial_count as i64,
+                    unknown as i64,
+                    posture_score(pass, fw.control_count),
+                    at.to_rfc3339(),
+                ],
+            )
+            .map_err(|e| format!("Failed seeding demo posture trend: {e}"))?;
+        }
+    }
     Ok(())
 }
 
@@ -859,7 +1052,7 @@ pub async fn seed_demo_workspace(state: &AppState) -> Result<DemoSeedSummary, St
         return Err("Refusing to seed demo data outside the demo workspace".to_string());
     }
 
-    let registry = state.registry.read().expect("registry poisoned").clone();
+    let registry = crate::sync_util::read_recovering(&state.registry).clone();
     let controls: Vec<ControlDefinition> = registry
         .compliance_plugins
         .values()
@@ -874,6 +1067,7 @@ pub async fn seed_demo_workspace(state: &AppState) -> Result<DemoSeedSummary, St
     let owner_hash = hash_password_async(random_password()).await?;
     let unusable_hash = hash_password_async(random_password()).await?;
 
+    let mut demo_user_ids: Vec<String> = Vec::new();
     let scope = {
         let conn = state.db.lock();
         let (owner, _) = bootstrap_admin_in_db_with_hash(
@@ -881,6 +1075,7 @@ pub async fn seed_demo_workspace(state: &AppState) -> Result<DemoSeedSummary, St
             DEMO_ORG_NAME,
             DEMO_ENTITY_NAME,
             DEMO_INDUSTRY,
+            "IN",
             DEMO_OWNER_EMAIL,
             "Demo Owner",
             &owner_hash,
@@ -894,7 +1089,8 @@ pub async fn seed_demo_workspace(state: &AppState) -> Result<DemoSeedSummary, St
             .unchecked_transaction()
             .map_err(|e| format!("Failed starting demo seed transaction: {e}"))?;
         let stamp = now_iso();
-        insert_demo_user(
+        demo_user_ids.push(owner.id.clone());
+        demo_user_ids.push(insert_demo_user(
             &tx,
             &scope,
             DEMO_EDITOR_EMAIL,
@@ -902,8 +1098,8 @@ pub async fn seed_demo_workspace(state: &AppState) -> Result<DemoSeedSummary, St
             "editor",
             &unusable_hash,
             &stamp,
-        )?;
-        insert_demo_user(
+        )?);
+        demo_user_ids.push(insert_demo_user(
             &tx,
             &scope,
             DEMO_VIEWER_EMAIL,
@@ -911,12 +1107,12 @@ pub async fn seed_demo_workspace(state: &AppState) -> Result<DemoSeedSummary, St
             "viewer",
             &unusable_hash,
             &stamp,
-        )?;
+        )?);
         for planned in &plan.evidence {
             insert_evidence(&tx, &scope, planned, now)?;
         }
         for planned in &plan.manual_uploads {
-            insert_manual_upload(&tx, &scope, planned, now)?;
+            insert_manual_upload(&tx, &scope, state.storage.as_ref(), planned, now)?;
         }
         append_audit_event(
             &tx,
@@ -950,6 +1146,8 @@ pub async fn seed_demo_workspace(state: &AppState) -> Result<DemoSeedSummary, St
 
     {
         let conn = state.db.lock();
+        assign_demo_findings(&conn, &scope, &demo_user_ids)?;
+        seed_demo_posture_trend(&conn, &scope, now)?;
         generate_export(&conn, &scope, DEMO_ACTOR, "csv", None, None)?;
     }
 

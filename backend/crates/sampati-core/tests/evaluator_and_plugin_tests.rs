@@ -210,10 +210,12 @@ async fn test_manual_control_expiry_and_submission() {
     let expired = ManualEvidenceRow {
         id: "m1".to_string(),
         control_id: "MAN-1".to_string(),
+        common_control_id: None,
         title: "IR Policy".to_string(),
         document_ref: "doc://1".to_string(),
         file_type: "pdf".to_string(),
         summary: "v1".to_string(),
+        attestation: "I attest this policy is current.".to_string(),
         content_hash: "abc".to_string(),
         submitted_by: "admin@acme.in".to_string(),
         expires_at: Some(now - Duration::days(1)),
@@ -239,10 +241,12 @@ async fn test_manual_control_expiry_and_submission() {
     let active = ManualEvidenceRow {
         id: "m2".to_string(),
         control_id: "MAN-1".to_string(),
+        common_control_id: None,
         title: "IR Policy 2026".to_string(),
         document_ref: "doc://2".to_string(),
         file_type: "pdf".to_string(),
         summary: "Signed".to_string(),
+        attestation: "I attest this policy is current and signed.".to_string(),
         content_hash: "def".to_string(),
         submitted_by: "admin@acme.in".to_string(),
         expires_at: Some(now + Duration::days(90)),
@@ -925,7 +929,7 @@ fn test_audit_report_status_filtering_and_unevaluated_controls() {
         generate_export(&conn, &scope_o1, "priya@acme.in", "csv", Some("DPDP"), None).unwrap();
     assert_eq!(exp_all.row_count, 3);
 
-    // JSON export preserves backward compatibility: evaluated findings only (no synthesized rows)
+    // JSON export is at parity with CSV and PDF: unevaluated controls included
     let exp_json = generate_export(
         &conn,
         &scope_o1,
@@ -935,10 +939,14 @@ fn test_audit_report_status_filtering_and_unevaluated_controls() {
         None,
     )
     .unwrap();
-    assert_eq!(exp_json.row_count, 2);
+    assert_eq!(exp_json.row_count, 3);
     let parsed: serde_json::Value = serde_json::from_str(&exp_json.content).unwrap();
-    assert_eq!(parsed["count"], 2);
-    assert_eq!(parsed["findings"].as_array().unwrap().len(), 2);
+    assert_eq!(parsed["count"], 3);
+    assert_eq!(parsed["findings"].as_array().unwrap().len(), 3);
+    assert_eq!(parsed["rows"].as_array().unwrap().len(), 3);
+    assert!(parsed["rows"].as_array().unwrap().iter().any(
+        |row| row["is_unevaluated"] == true && !row["citations"].as_array().unwrap().is_empty()
+    ));
 }
 
 #[test]
@@ -988,6 +996,11 @@ fn test_enriched_csv_columns_and_formula_neutralization_on_new_fields() {
             "citations",
             "evidence_hashes",
             "evidence_refs",
+            "pass_basis",
+            "is_unevaluated",
+            "due_date",
+            "remediation_status",
+            "remediation_reason",
         ]
     );
 
@@ -1095,14 +1108,16 @@ fn test_pdf_generation_structure_multipage_wrapping_and_evidence() {
 }
 
 #[test]
-fn test_pdf_unicode_normalization_and_visible_notice() {
+fn test_pdf_unicode_indic_scripts_render_without_question_marks() {
+    // Hindi and the rupee sign are preserved exactly; only punctuation is
+    // transliterated, and nothing is marked with '?'.
     let (norm, count) = normalize_pdf_text("₹500 — “सुरक्षा” → ok…");
-    assert!(count > 0);
-    assert!(norm.contains("INR 500"));
+    assert_eq!(count, 0);
+    assert!(norm.contains("₹500"));
+    assert!(norm.contains("सुरक्षा"));
     assert!(norm.contains("- \""));
     assert!(norm.contains("-> ok..."));
-    // Unsupported Devanagari characters are visibly marked with '?' rather than silently dropped
-    assert!(norm.contains("??????"));
+    assert!(!norm.contains('?'));
 
     let db = Database::open_in_memory().unwrap();
     let conn = db.lock();
@@ -1129,12 +1144,18 @@ fn test_pdf_unicode_normalization_and_visible_notice() {
         generate_export(&conn, &scope_o1, "priya@acme.in", "csv", Some("DPDP"), None).unwrap();
     assert!(csv_exp.content.contains("“Verified” → ok"));
 
-    // PDF normalizes unsupported glyphs and renders a visible normalization notice
+    // PDF renders the Hindi organisation name with an embedded subsetted
+    // Devanagari font: no '?' substitution and no normalization notice.
     let rendered = render_pdf_report(&report, "report-unicode-1").unwrap();
-    assert!(rendered.normalized_char_count > 0);
+    assert_eq!(rendered.normalized_char_count, 0);
+    let raw_pdf = String::from_utf8_lossy(&rendered.bytes);
+    assert!(raw_pdf.contains("NotoSansDevanagari"));
+    assert!(raw_pdf.contains("/Identity-H"));
+    assert!(raw_pdf.contains("/ToUnicode"));
     let stream_text = extract_pdf_stream_text(&rendered.bytes);
-    assert!(stream_text.contains("Text Normalization Notice:"));
-    assert!(stream_text.contains("INR 100"));
+    assert!(!stream_text.contains("Text Normalization Notice:"));
+    assert!(!stream_text.contains("????"));
+    assert!(!stream_text.contains("INR 100"));
 }
 
 #[test]
@@ -1162,8 +1183,9 @@ fn test_pdf_export_storage_checksum_isolation_and_empty_scope() {
     assert!(!stream_text.contains("ISO-01"));
     assert!(!stream_text.contains("hash-secret-o2"));
 
-    // Empty scope produces a valid PDF with row_count == 0
-    let empty_exp = generate_export(
+    // An empty scope is refused loudly instead of producing a
+    // successful empty report (issue #144).
+    let empty_err = generate_export(
         &conn,
         &scope_o1,
         "priya@acme.in",
@@ -1171,12 +1193,28 @@ fn test_pdf_export_storage_checksum_isolation_and_empty_scope() {
         Some("DPDP"),
         Some("partial"),
     )
-    .unwrap();
-    assert_eq!(empty_exp.row_count, 0);
-    let empty_decoded = BASE64_STANDARD.decode(&empty_exp.content).unwrap();
-    assert!(empty_decoded.starts_with(b"%PDF-1.4\n"));
-    let empty_text = extract_pdf_stream_text(&empty_decoded);
-    assert!(
-        empty_text.contains("No assessment rows match the selected framework or status scope.")
-    );
+    .unwrap_err();
+    assert!(empty_err.contains("No rows match"), "{empty_err}");
+
+    // A mistyped framework or status also fails, naming the valid values.
+    let typo_err = generate_export(
+        &conn,
+        &scope_o1,
+        "priya@acme.in",
+        "csv",
+        Some("DPDPP"),
+        None,
+    )
+    .unwrap_err();
+    assert!(typo_err.contains("DPDP"), "{typo_err}");
+    let status_err = generate_export(
+        &conn,
+        &scope_o1,
+        "priya@acme.in",
+        "csv",
+        Some("DPDP"),
+        Some("passed"),
+    )
+    .unwrap_err();
+    assert!(status_err.contains("pass, fail"), "{status_err}");
 }

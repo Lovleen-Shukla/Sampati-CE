@@ -1,4 +1,4 @@
-.PHONY: help check-all backend-lint backend-test ai-evals gen-api frontend-lint frontend-test frontend-build up down
+.PHONY: help check-all backend-lint backend-test ai-evals gen-api frontend-lint frontend-test frontend-build installer-test shell-lint up down
 
 help:
 	@echo "Sampati Community Edition (Rust + JS/TS) targets:"
@@ -9,6 +9,8 @@ help:
 	@echo "  make gen-api        Export OpenAPI spec and regenerate frontend types"
 	@echo "  make frontend-lint  Run ESLint and tsc typecheck"
 	@echo "  make frontend-build Build production Next.js bundle"
+	@echo "  make installer-test Run installer dry-run tests (no Docker daemon needed)"
+	@echo "  make shell-lint     Run ShellCheck over installer/entrypoint scripts"
 	@echo "  make up / down      Start or stop Docker Compose services"
 
 backend-lint:
@@ -33,7 +35,13 @@ frontend-test:
 frontend-build:
 	cd frontend && npm run build
 
-check-all: backend-lint backend-test ai-evals gen-api frontend-lint frontend-test frontend-build
+installer-test:
+	bash scripts/test-installers.sh
+
+shell-lint:
+	shellcheck scripts/*.sh backend/docker-entrypoint.sh
+
+check-all: backend-lint backend-test ai-evals gen-api frontend-lint frontend-test frontend-build installer-test shell-lint
 
 up:
 	docker compose up --build -d

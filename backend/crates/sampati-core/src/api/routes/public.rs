@@ -395,12 +395,12 @@ pub async fn manual_evidence(
     let scope = machine_key(&state, &headers, "evidence:read")?;
     let (limit, offset) = page(&q)?;
     let conn = state.db.lock();
-    let mut stmt = conn.prepare("SELECT id, control_id, title, file_type, summary, content_hash, expires_at, created_at FROM manual_evidence_uploads WHERE org_id = ?1 AND entity_id = ?2 AND (?3 IS NULL OR control_id = ?3) ORDER BY created_at DESC, id DESC LIMIT ?4 OFFSET ?5")
+    let mut stmt = conn.prepare("SELECT id, control_id, title, file_type, summary, content_hash, expires_at, created_at, attestation, submitted_by FROM manual_evidence_uploads WHERE org_id = ?1 AND entity_id = ?2 AND (?3 IS NULL OR control_id = ?3) ORDER BY created_at DESC, id DESC LIMIT ?4 OFFSET ?5")
         .map_err(|e| ApiError::internal(e.to_string()))?;
     let rows = stmt.query_map(params![scope.org_id, scope.entity_id, q.control_id, limit, offset], |r| {
         Ok(json!({"id": r.get::<_, String>(0)?, "control_id": r.get::<_, String>(1)?, "title": r.get::<_, String>(2)?,
             "file_type": r.get::<_, String>(3)?, "summary": r.get::<_, String>(4)?, "content_hash": r.get::<_, String>(5)?,
-            "expires_at": r.get::<_, Option<String>>(6)?, "created_at": r.get::<_, String>(7)?}))
+            "expires_at": r.get::<_, Option<String>>(6)?, "created_at": r.get::<_, String>(7)?, "attestation": r.get::<_, String>(8)?, "submitted_by": r.get::<_, String>(9)?, "evidence_kind": "manual_upload"}))
     }).map_err(|e| ApiError::internal(e.to_string()))?
       .collect::<Result<Vec<_>, _>>().map_err(|e| ApiError::internal(e.to_string()))?;
     Ok(Json(rows))
@@ -413,10 +413,10 @@ pub async fn manual_evidence_one(
 ) -> Result<Json<Value>, ApiError> {
     let scope = machine_key(&state, &headers, "evidence:read")?;
     let conn = state.db.lock();
-    let row = conn.query_row("SELECT id, control_id, title, file_type, summary, content_hash, expires_at, created_at FROM manual_evidence_uploads WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
+    let row = conn.query_row("SELECT id, control_id, title, file_type, summary, content_hash, expires_at, created_at, attestation, submitted_by FROM manual_evidence_uploads WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
         params![id, scope.org_id, scope.entity_id], |r| Ok(json!({"id": r.get::<_, String>(0)?, "control_id": r.get::<_, String>(1)?,
             "title": r.get::<_, String>(2)?, "file_type": r.get::<_, String>(3)?, "summary": r.get::<_, String>(4)?,
-            "content_hash": r.get::<_, String>(5)?, "expires_at": r.get::<_, Option<String>>(6)?, "created_at": r.get::<_, String>(7)?})))
+            "content_hash": r.get::<_, String>(5)?, "expires_at": r.get::<_, Option<String>>(6)?, "created_at": r.get::<_, String>(7)?, "attestation": r.get::<_, String>(8)?, "submitted_by": r.get::<_, String>(9)?, "evidence_kind": "manual_upload"})))
         .optional().map_err(|e| ApiError::internal(e.to_string()))?.ok_or_else(|| ApiError::not_found("Manual evidence not found"))?;
     Ok(Json(row))
 }

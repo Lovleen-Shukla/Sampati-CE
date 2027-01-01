@@ -53,9 +53,13 @@ async fn admin_token(app: &axum::Router) -> String {
         .await
         .unwrap();
     assert_eq!(resp.status(), StatusCode::CREATED);
-    let bytes = to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
-    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    value["access_token"].as_str().unwrap().to_string()
+    // The session token arrives only in the HttpOnly cookie.
+    resp.headers()
+        .get(header::SET_COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|c| c.split_once('='))
+        .map(|(_, rest)| rest.split(';').next().unwrap_or_default().to_string())
+        .expect("session cookie")
 }
 
 #[tokio::test]
@@ -180,6 +184,153 @@ async fn plugin_archive_over_limit_returns_413() {
                 .header(header::CONTENT_TYPE, content_type)
                 .header(header::AUTHORIZATION, format!("Bearer {token}"))
                 .body(Body::from(body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+}
+
+fn bootstrap_app(env: &str, token: Option<&str>) -> axum::Router {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut settings = Settings::for_test(tmp.path());
+    settings.env = env.to_string();
+    settings.bootstrap_token = token.map(str::to_string);
+    std::mem::forget(tmp);
+    let state = AppState::initialize(settings, None).unwrap();
+    build_router(state)
+}
+
+async fn try_bootstrap(app: &axum::Router, token: Option<&str>) -> StatusCode {
+    let mut builder = Request::builder()
+        .method(Method::POST)
+        .uri("/v1/auth/bootstrap")
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(token) = token {
+        builder = builder.header("x-bootstrap-token", token);
+    }
+    app.clone()
+        .oneshot(
+            builder
+                .body(Body::from(
+                    serde_json::json!({
+                        "org_name": "Acme Corp India",
+                        "entity_name": "Acme FinTech Pvt Ltd",
+                        "industry": "FinTech",
+                        "admin_email": "ciso@acme.in",
+                        "admin_name": "Asha Rao",
+                        "admin_password": "StrongAdminPassword123!"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+        .status()
+}
+
+#[tokio::test]
+async fn bootstrap_without_token_is_rejected_when_token_configured() {
+    let app = bootstrap_app("production", Some("owner-only-bootstrap-token"));
+    assert_eq!(
+        try_bootstrap(&app, None).await,
+        StatusCode::UNAUTHORIZED,
+        "first-admin creation without the token must be rejected"
+    );
+    assert_eq!(
+        try_bootstrap(&app, Some("wrong-token")).await,
+        StatusCode::UNAUTHORIZED,
+        "first-admin creation with a wrong token must be rejected"
+    );
+    assert_eq!(
+        try_bootstrap(&app, Some("owner-only-bootstrap-token")).await,
+        StatusCode::CREATED,
+        "the owner with the installer token must complete first-run"
+    );
+}
+
+#[tokio::test]
+async fn bootstrap_is_locked_in_production_without_configured_token() {
+    let app = bootstrap_app("production", None);
+    assert_eq!(
+        try_bootstrap(&app, None).await,
+        StatusCode::UNAUTHORIZED,
+        "production bootstrap must fail closed when no token is configured"
+    );
+    // Pre-setup demo controls are locked the same way.
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/v1/demo/start")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn body_limit_gate_applies_per_route_class() {
+    // The Content-Length gate covers handlers that never extract a body
+    // (demo start) and applies the upload/archive classes only to their
+    // own routes, not to the whole API.
+    let app = test_app(vec!["http://localhost:3000".to_string()]);
+
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/v1/demo/start")
+                .header(header::CONTENT_LENGTH, 2 * 1024 * 1024)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/v1/evidence/manual/upload")
+                .header(header::CONTENT_LENGTH, 11 * 1024 * 1024)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+    // 2 MiB is over the JSON limit but inside the archive class, so the
+    // archive route must not be stopped by the gate (auth rejects instead).
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/v1/plugins/install")
+                .header(header::CONTENT_LENGTH, 2 * 1024 * 1024)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_ne!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+    // And the same declared size on a JSON route is stopped.
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/v1/marketplace/install")
+                .header(header::CONTENT_LENGTH, 2 * 1024 * 1024)
+                .body(Body::empty())
                 .unwrap(),
         )
         .await

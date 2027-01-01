@@ -5,7 +5,7 @@ version: 0.3.0
 plugin_type: compliance
 runtime: yaml
 entrypoint: controls
-description: 'IT Act section 43A and SPDI Rules 2011 control pack for Sampati. Mapped to official sources, being strengthened through independent expert review.'
+description: 'IT Act section 43A and SPDI Rules 2011 control pack for Sampati. Mapped to official sources.'
 author: VayuX Systems
 license: MIT
 framework: IT-SPDI

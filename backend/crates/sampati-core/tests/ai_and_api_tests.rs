@@ -12,9 +12,37 @@ use sha2::{Digest, Sha256};
 use tar::Builder;
 use tower::ServiceExt;
 
+/// Session tokens are returned only in the HttpOnly cookie, never in
+/// the response body. Like a real client, tests read the token from
+/// Set-Cookie; it is surfaced as `access_token` purely so test call
+/// sites can use it as a bearer token.
+fn cookie_session_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    for cookie in headers.get_all(axum::http::header::SET_COOKIE) {
+        let Ok(cookie) = cookie.to_str() else {
+            continue;
+        };
+        let Some((name, rest)) = cookie.split_once('=') else {
+            continue;
+        };
+        if name == "sampati_session" || name == "sampati_demo_session" {
+            let token = rest.split(';').next().unwrap_or_default();
+            if !token.is_empty() {
+                return Some(token.to_string());
+            }
+        }
+    }
+    None
+}
+
 async fn body_json(resp: axum::response::Response) -> Value {
+    let cookie_token = cookie_session_token(resp.headers());
     let bytes = to_bytes(resp.into_body(), 10 * 1024 * 1024).await.unwrap();
-    serde_json::from_slice(&bytes).unwrap_or(Value::Null)
+    let mut value: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    if let (Some(token), Some(obj)) = (cookie_token, value.as_object_mut()) {
+        obj.entry("access_token".to_string())
+            .or_insert(Value::String(token));
+    }
+    value
 }
 
 fn create_ephemeral_test_plugins(plugins_dir: &Path) {
@@ -581,10 +609,14 @@ async fn test_full_http_vertical_slice_and_security_controls() {
 
     // 8. Multipart manual evidence upload + download + oversized guard
     let boundary = "----SampatiTestBoundary";
+    let manual_expiry = (chrono::Utc::now() + chrono::Duration::days(180)).to_rfc3339();
     let valid_multipart = format!(
         "--{boundary}\r\nContent-Disposition: form-data; name=\"control_id\"\r\n\r\nUNIT-004\r\n\
+         --{boundary}\r\nContent-Disposition: form-data; name=\"framework\"\r\n\r\nUNIT-BASE\r\n\
          --{boundary}\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nIR Policy 2026\r\n\
          --{boundary}\r\nContent-Disposition: form-data; name=\"summary\"\r\n\r\nBoard approved\r\n\
+         --{boundary}\r\nContent-Disposition: form-data; name=\"attestation\"\r\n\r\nI attest this IR policy is current and board approved.\r\n\
+         --{boundary}\r\nContent-Disposition: form-data; name=\"expires_at\"\r\n\r\n{manual_expiry}\r\n\
          --{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"ir_policy.txt\"\r\nContent-Type: text/plain\r\n\r\nSigned IR policy v1\r\n\
          --{boundary}--\r\n"
     );
@@ -1263,7 +1295,7 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
                         "published_at": "2026-12-26T00:00:00Z",
                         "verification": {
                             "status": "verified",
-                            "reviewed_by": "vayux-maintainers",
+                            "reviewed_by": "PragneshKumar S. Singh",
                             "reviewed_at": "2026-12-26T01:00:00Z",
                             "notes": "Verified clean"
                         }
@@ -1333,7 +1365,36 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
                         "published_at": "2026-12-26T00:00:00Z",
                         "verification": {
                             "status": "verified",
-                            "reviewed_by": "maintainer",
+                            "reviewed_by": "PragneshKumar S. Singh",
+                            "reviewed_at": "2026-12-26T01:00:00Z"
+                        }
+                    }
+                ]
+            },
+            {
+                "schema_version": "1.0.0",
+                "plugin_id": "unit.unbound",
+                "name": "Unbound Archive Test",
+                "description": "Archive hosted away from the claimed source repository.",
+                "plugin_type": "platform",
+                "license": "MIT",
+                "repository": "https://github.com/vendor/unbound",
+                "author": {"name": "Vendor"},
+                "latest_verified_version": "0.1.0",
+                "provides_evidence_types": ["unit.identity_mfa"],
+                "versions": [
+                    {
+                        "version": "0.1.0",
+                        "commit_sha": "3333333333333333333333333333333333333333",
+                        "archive_url": "https://example.com/vendor/unbound/releases/download/v0.1.0/unbound.tgz",
+                        "artifact_sha256": archive_sha,
+                        "manifest_sha256": manifest_sha,
+                        "sdk_version": ">=0.1.0,<0.2.0",
+                        "runtime": "node",
+                        "published_at": "2026-12-26T00:00:00Z",
+                        "verification": {
+                            "status": "verified",
+                            "reviewed_by": "PragneshKumar S. Singh",
                             "reviewed_at": "2026-12-26T01:00:00Z"
                         }
                     }
@@ -1402,6 +1463,17 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
             mkt_json["plugins"][0]["versions"].as_array().unwrap().len(),
             2
         );
+        // Local mirror registry is labelled unsigned, never verified, and
+        // the listing whose archive is not bound to its claimed source
+        // repository is not shown as installable.
+        assert_eq!(mkt_json["signature_status"], "unsigned");
+        assert!(
+            mkt_json["plugins"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|plugin| plugin["plugin_id"] != "unit.unbound")
+        );
 
         // 2a. Pending version (0.2.0) refused WITHOUT explicit allow_unverified acknowledgment
         let pend = app
@@ -1438,6 +1510,56 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
             .await
             .unwrap();
         assert_eq!(revoked.status(), StatusCode::BAD_REQUEST);
+
+        // 2c. Approval pinning: if the registry entry changed after the
+        // user reviewed it (different archive hash than approved), the
+        // install is refused instead of installing the changed release.
+        let pin_mismatch = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/marketplace/install")
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "plugin_id": "unit.platform",
+                            "version": "0.1.0",
+                            "expected_artifact_sha256": "0".repeat(64),
+                            "expected_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(pin_mismatch.status(), StatusCode::BAD_REQUEST);
+        assert!(
+            body_json(pin_mismatch)
+                .await
+                .to_string()
+                .contains("changed since you reviewed"),
+            "approval pin mismatch must be explained"
+        );
+
+        // 2d. Archive not bound to the claimed source repository is refused.
+        let unbound = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/marketplace/install")
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(json!({"plugin_id": "unit.unbound"}).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(unbound.status(), StatusCode::BAD_REQUEST);
+        assert!(!plugins_dir.join("unit.unbound").exists());
 
         // 3. Upstream tampered tarball rejected by SHA-256 check, nothing written to disk
         let tamper = app
@@ -1485,7 +1607,8 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
             "marketplace_unverified"
         );
 
-        // 5. Verified plugin installs cleanly with commit SHA + SHA-256 provenance persisted
+        // 5. Going back to the verified 0.1.0 is now a downgrade from
+        // 0.2.0 and is blocked (#147): silent downgrades never apply.
         let inst = app
             .clone()
             .oneshot(
@@ -1495,19 +1618,19 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
                     .header(header::AUTHORIZATION, format!("Bearer {token}"))
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(
-                        json!({"plugin_id": "unit.platform"}).to_string(),
+                        json!({
+                            "plugin_id": "unit.platform",
+                            "version": "0.1.0",
+                            "expected_artifact_sha256": archive_sha,
+                            "expected_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+                        })
+                        .to_string(),
                     ))
                     .unwrap(),
             )
             .await
             .unwrap();
-        assert_eq!(inst.status(), StatusCode::CREATED);
-        let inst_json = body_json(inst).await;
-        assert_eq!(inst_json["installed"]["source"], "marketplace");
-        assert_eq!(
-            inst_json["installed"]["commit_sha"],
-            "0123456789abcdef0123456789abcdef01234567"
-        );
+        assert_eq!(inst.status(), StatusCode::BAD_REQUEST);
         token
     };
 
@@ -1527,12 +1650,14 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
         .unwrap();
     assert_eq!(cat.status(), StatusCode::OK);
     let list = body_json(cat).await;
-    assert_eq!(list[0]["source"], "marketplace");
+    assert_eq!(list[0]["source"], "marketplace_unverified");
+    assert_eq!(list[0]["version"], "0.2.0");
     assert_eq!(
         list[0]["commit_sha"],
-        "0123456789abcdef0123456789abcdef01234567"
+        "fedcba9876543210fedcba9876543210fedcba98"
     );
-    assert_eq!(list[0]["artifact_sha256"], archive_sha);
+    assert_eq!(list[0]["artifact_sha256"], archive_v2_sha);
+    assert_eq!(list[0]["integrity_status"], "verified");
 
     // 6. Verify admin password reset + login flow works cleanly for pilot support
     let created_user = app2

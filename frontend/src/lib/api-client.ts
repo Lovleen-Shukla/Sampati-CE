@@ -1,17 +1,22 @@
 import type {
   AIStatus,
+  ApplicabilityAnswersState,
   ApiKeyMetadata,
   AuditEvent,
   AuthStatus,
   Control,
+  ControlsSummary,
+  Paged,
   DemoSession,
   DemoStatus,
   EvidenceRecord,
   ExplainFindingResponse,
   ExportFormat,
+  ExportPreview,
   ExportRecord,
   Finding,
   FindingDetail,
+  FirstEvidenceChecklist,
   FrameworkSummary,
   InstalledPluginRecord,
   JobRun,
@@ -19,12 +24,17 @@ import type {
   ManualEvidence,
   MappingSuggestionResponse,
   MarketplaceFetchResponse,
+  OrganizationProfile,
   Overview,
   PackApplicability,
   PluginInstance,
   PluginManifest,
+  PluginSandboxStatus,
   PostureHistory,
+  RemediationStatus,
   Role,
+  SessionInfo,
+  UploadLimits,
   User,
   PublicScope,
   WebhookAttempt,
@@ -40,8 +50,27 @@ import {
   type ExportAndDownloadResult,
 } from "./export-utils";
 import { demoSessionEnded, isDemoMode, leaveDemo, sessionHeaders } from "./workspace";
+import {
+  normalizeCommonControlDetail,
+  normalizeCommonControlList,
+  type CommonControlDetail,
+  type CommonControlSummary,
+} from "./common-controls";
+import {
+  normalizeReviewQueueEntry,
+  normalizeReviewQueueList,
+  type ReviewQueueEntry,
+  type ReviewQueueList,
+  type ReviewQueueStatus,
+  type ReviewResolveAction,
+} from "./review-queue";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+
+/** True when a request was cancelled because a newer one replaced it. */
+export function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === "AbortError";
+}
 
 export class ApiError extends Error {
   status: number;
@@ -72,7 +101,10 @@ async function request<T>(path: string, init: RequestInit = {}, primary = false)
     ...init,
     headers,
     credentials: "include",
-    cache: "no-store",
+    // No forced no-store: the server marks sensitive responses no-store
+    // itself, and paginated list GETs are private/no-cache with an ETag,
+    // so the browser revalidates instead of re-downloading every page.
+    cache: "default",
   });
   if (!resp.ok) {
     dropEndedDemoSession(resp.status, primary);
@@ -89,6 +121,58 @@ async function request<T>(path: string, init: RequestInit = {}, primary = false)
     return undefined as T;
   }
   return resp.json() as Promise<T>;
+}
+
+/**
+ * GET one page of a server-paginated list. The body stays a plain array;
+ * the matching total travels in X-Total-Count. Against an older server
+ * without those headers the page itself is the best total available.
+ */
+async function requestPaged<T>(path: string, signal?: AbortSignal): Promise<Paged<T>> {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(sessionHeaders(false))) {
+    headers.set(name, value);
+  }
+  const resp = await fetch(`${API_BASE}${path}`, {
+    headers,
+    credentials: "include",
+    cache: "default",
+    signal,
+  });
+  if (!resp.ok) {
+    dropEndedDemoSession(resp.status, false);
+    let detail = resp.statusText;
+    try {
+      const data = await resp.json();
+      detail = data.detail || detail;
+    } catch {
+      // ignore non-JSON body
+    }
+    throw new ApiError(resp.status, String(detail));
+  }
+  const items = (await resp.json()) as T[];
+  const headerInt = (name: string, fallback: number) => {
+    const raw = resp.headers.get(name);
+    const value = raw === null ? NaN : Number(raw);
+    return Number.isFinite(value) ? value : fallback;
+  };
+  const limit = headerInt("x-limit", items.length);
+  const total = headerInt("x-total-count", items.length);
+  return {
+    items,
+    total,
+    limit,
+    offset: headerInt("x-offset", 0),
+    totalPages: headerInt(
+      "x-total-pages",
+      limit > 0 ? Math.ceil(total / limit) : 0
+    ),
+  };
+}
+
+function withQuery(path: string, params?: URLSearchParams): string {
+  const query = params?.toString();
+  return query ? `${path}?${query}` : path;
 }
 
 export async function downloadWithAuth(path: string, fallbackName: string): Promise<string> {
@@ -157,8 +241,10 @@ export const api = {
       org_name: string;
       entity_name: string;
       industry: string;
+      country: string;
       admin_email: string;
       admin_name: string;
+      focus_framework?: string;
       admin_password: string;
     },
     bootstrapToken?: string
@@ -179,6 +265,20 @@ export const api = {
       body: JSON.stringify({ current_password, new_password }),
     }),
   me: () => request<User>("/v1/auth/me"),
+  listSessions: () =>
+    request<{ sessions: SessionInfo[] }>("/v1/auth/sessions").then((r) => r.sessions),
+  revokeSession: (id: string) =>
+    request<{ ok: boolean }>(`/v1/auth/sessions/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+  revokeAllSessions: () =>
+    request<{ ok: boolean }>("/v1/auth/sessions/revoke-all", { method: "POST" }),
+  organizationProfile: () => request<OrganizationProfile>("/v1/organization"),
+  updateOrganizationProfile: (body: OrganizationProfile) =>
+    request<OrganizationProfile>("/v1/organization", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
   // Demo management always talks to the real workspace, with the real session if there is one.
   demoStatus: () => request<DemoStatus>("/v1/demo", {}, true),
   demoStart: (bootstrapToken?: string) =>
@@ -221,6 +321,11 @@ export const api = {
     id: string,
     body: { role?: Role; is_active?: boolean; full_name?: string; new_password?: string }
   ) => request<User>(`/v1/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  setFocusFramework: (framework: string | null) =>
+    request<{ focus_framework: string | null }>("/v1/overview/focus-framework", {
+      method: "PUT",
+      body: JSON.stringify({ framework }),
+    }),
   overview: () => request<Overview>("/v1/overview"),
   listFrameworks: () => request<FrameworkSummary[]>("/v1/frameworks"),
   postureHistory: (range: { from: string; to: string }) =>
@@ -228,17 +333,92 @@ export const api = {
       `/v1/posture/history?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
     ),
   applicabilityPacks: () => request<{ packs: PackApplicability[] }>("/v1/applicability/packs"),
-  listControls: (framework?: string) =>
-    request<Control[]>(`/v1/controls${framework ? `?framework=${encodeURIComponent(framework)}` : ""}`),
+  applicabilityAnswers: () =>
+    request<ApplicabilityAnswersState>("/v1/applicability/answers"),
+  applyApplicabilityAnswers: (answers: {
+    regions: string[] | null;
+    personalData: "yes" | "no" | "unsure" | null;
+    wantsStandard: "yes" | "no" | "unsure" | null;
+  }) =>
+    request<ApplicabilityAnswersState>("/v1/applicability/answers", {
+      method: "PUT",
+      body: JSON.stringify(answers),
+    }),
+  clearApplicabilityAnswers: () =>
+    request<ApplicabilityAnswersState>("/v1/applicability/answers", { method: "DELETE" }),
+  uploadLimits: () => request<UploadLimits>("/v1/evidence/upload-limits"),
+  listControls: (params?: URLSearchParams, signal?: AbortSignal) =>
+    requestPaged<Control>(withQuery("/v1/controls", params), signal),
+  controlsSummary: (params?: URLSearchParams, signal?: AbortSignal) =>
+    request<ControlsSummary>(withQuery("/v1/controls/summary", params), { signal }),
+  firstEvidenceChecklist: (framework?: string) =>
+    request<FirstEvidenceChecklist>(
+      `/v1/setup/first-evidence${framework ? `?framework=${encodeURIComponent(framework)}` : ""}`
+    ),
+  collectLocalSystem: () =>
+    request<{
+      collector: string;
+      scope: string;
+      records: Array<{ evidence_type: string; resource_id: string }>;
+      evaluation: { evaluated_controls: number; pass: number; fail: number; partial: number; unknown: number };
+      note: string;
+    }>("/v1/setup/local-collector/collect", { method: "POST" }),
+  // Common control layer. Same /v1 convention as every other route here;
+  // responses are normalized so alternate envelope/field spellings and a
+  // not-yet-deployed backend (404) degrade gracefully in the UI.
+  listCommonControls: async (): Promise<CommonControlSummary[]> =>
+    normalizeCommonControlList(await request<unknown>("/v1/common-controls")),
+  /** Raw list payload, for row-level mapping data when the API includes it. */
+  listCommonControlsRaw: () => request<unknown>("/v1/common-controls"),
+  getCommonControl: async (id: string): Promise<CommonControlDetail | null> =>
+    normalizeCommonControlDetail(
+      await request<unknown>(`/v1/common-controls/${encodeURIComponent(id)}`),
+      id
+    ),
+  // Auto-mapping review queue: uncertain plugin-control matches waiting for
+  // a human. Resolving is admin-only on the server; the UI also hides the
+  // actions from non-admins instead of letting them fail.
+  listReviewQueue: async (status?: ReviewQueueStatus): Promise<ReviewQueueList> =>
+    normalizeReviewQueueList(
+      await request<unknown>(
+        `/v1/common-controls/review-queue${status ? `?status=${encodeURIComponent(status)}` : ""}`
+      )
+    ),
+  resolveReviewQueueEntry: async (
+    id: string,
+    action: ReviewResolveAction,
+    commonControlId?: string
+  ): Promise<ReviewQueueEntry | null> =>
+    normalizeReviewQueueEntry(
+      await request<unknown>(
+        `/v1/common-controls/review-queue/${encodeURIComponent(id)}/resolve`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            action,
+            ...(commonControlId ? { common_control_id: commonControlId } : {}),
+          }),
+        }
+      )
+    ),
   pluginCatalog: () =>
     request<{
       plugins: PluginManifest[];
       load_errors: Array<Record<string, string>>;
       installed?: InstalledPluginRecord[];
+      plugin_sandbox?: PluginSandboxStatus;
     }>("/v1/plugins/catalog"),
-  installPluginArchive: (file: File) => {
+  installPluginArchive: (
+    file: File,
+    acknowledgeChanges = false,
+    confirmOverwriteLocalEdits = false
+  ) => {
     const fd = new FormData();
     fd.append("file", file);
+    if (acknowledgeChanges) fd.append("acknowledge_changes", "true");
+    if (confirmOverwriteLocalEdits) {
+      fd.append("confirm_overwrite_local_edits", "true");
+    }
     return request<{ installed: InstalledPluginRecord }>("/v1/plugins/install", {
       method: "POST",
       body: fd,
@@ -248,6 +428,8 @@ export const api = {
     manifest_yaml: string;
     controls_yaml: string;
     laws?: Array<{ filename: string; content: string }>;
+    acknowledge_changes?: boolean;
+    confirm_overwrite_local_edits?: boolean;
   }) =>
     request<{ installed: InstalledPluginRecord }>("/v1/plugins/install-yaml", {
       method: "POST",
@@ -259,29 +441,62 @@ export const api = {
       enabled: boolean;
       synced_controls: number;
       pruned_controls: number;
+      pruned_findings: number;
+      paused_instances: number;
     }>(`/v1/plugins/catalog/${encodeURIComponent(pluginId)}`, {
       method: "PATCH",
       body: JSON.stringify({ enabled }),
     }),
   uninstallPlugin: (pluginId: string) =>
-    request<{ uninstalled: string; pruned_controls: number; pruned_chunks: number }>(
+    request<{
+      uninstalled: string;
+      pruned_controls: number;
+      pruned_findings: number;
+      pruned_chunks: number;
+      deleted_instances: number;
+      deleted_secrets: number;
+    }>(
       `/v1/plugins/catalog/${encodeURIComponent(pluginId)}`,
       { method: "DELETE" }
     ),
   marketplaceIndex: () => request<MarketplaceFetchResponse>("/v1/marketplace"),
-  installMarketplacePlugin: (plugin_id: string, version?: string, allow_unverified = false) =>
+  installMarketplacePlugin: (
+    plugin_id: string,
+    version?: string,
+    allow_unverified = false,
+    acknowledge_changes = false,
+    confirm_overwrite_local_edits = false,
+    approval?: {
+      expected_artifact_sha256?: string;
+      expected_commit_sha?: string;
+      allow_unsigned_registry?: boolean;
+    }
+  ) =>
     request<{ installed: InstalledPluginRecord }>("/v1/marketplace/install", {
       method: "POST",
-      body: JSON.stringify({ plugin_id, version, allow_unverified }),
+      body: JSON.stringify({
+        plugin_id,
+        version,
+        allow_unverified,
+        acknowledge_changes,
+        confirm_overwrite_local_edits,
+        // Pin exactly what the user saw and approved: the backend refuses
+        // the install if the registry entry changed in between.
+        expected_artifact_sha256: approval?.expected_artifact_sha256,
+        expected_commit_sha: approval?.expected_commit_sha,
+        allow_unsigned_registry: approval?.allow_unsigned_registry ?? false,
+      }),
     }),
   syncPlugins: () =>
     request<{
       synced_controls: number;
       pruned_controls: number;
+      pruned_findings: number;
       pruned_chunks: number;
       platform_plugins: string[];
       compliance_plugins: string[];
       load_errors: Array<Record<string, string>>;
+      integrity_mismatches: string[];
     }>("/v1/plugins/sync", { method: "POST" }),
   pluginInstances: () => request<PluginInstance[]>("/v1/plugins/instances"),
   createPluginInstance: (body: {
@@ -315,22 +530,35 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ field_name, new_value }),
     }),
-  listEvidence: () => request<EvidenceRecord[]>("/v1/evidence"),
-  listManualEvidence: () => request<ManualEvidence[]>("/v1/evidence/manual"),
+  listEvidence: (params?: URLSearchParams, signal?: AbortSignal) =>
+    requestPaged<EvidenceRecord>(withQuery("/v1/evidence", params), signal),
+  listManualEvidence: (params?: URLSearchParams, signal?: AbortSignal) =>
+    requestPaged<ManualEvidence>(withQuery("/v1/evidence/manual", params), signal),
   createManualEvidence: (body: {
     control_id: string;
+    framework?: string;
     title: string;
     document_ref: string;
     file_type: string;
     summary: string;
-    expires_at?: string;
+    attestation: string;
+    expires_at: string;
   }) => request<ManualEvidence>("/v1/evidence/manual", { method: "POST", body: JSON.stringify(body) }),
   uploadManualEvidence: (formData: FormData) =>
     request<ManualEvidence>("/v1/evidence/manual/upload", { method: "POST", body: formData }),
-  listFindings: (params: URLSearchParams) =>
-    request<Finding[]>(`/v1/findings${params.toString() ? `?${params.toString()}` : ""}`),
+  listFindings: (params?: URLSearchParams, signal?: AbortSignal) =>
+    requestPaged<Finding>(withQuery("/v1/findings", params), signal),
   getFinding: (id: string) => request<FindingDetail>(`/v1/findings/${id}`),
-  updateFinding: (id: string, body: { owner_user_id?: string | null; triage_note?: string }) =>
+  updateFinding: (
+    id: string,
+    body: {
+      owner_user_id?: string | null;
+      triage_note?: string;
+      due_date?: string | null;
+      remediation_status?: RemediationStatus;
+      remediation_reason?: string;
+    }
+  ) =>
     request<Finding>(`/v1/findings/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   recheckFinding: (id: string) => request<FindingDetail>(`/v1/findings/${id}/recheck`, { method: "POST" }),
   evaluateAll: () =>
@@ -338,6 +566,16 @@ export const api = {
       method: "POST",
     }),
   listExports: () => request<ExportRecord[]>("/v1/exports"),
+  previewExport: (framework?: string, status?: string) =>
+    request<ExportPreview>("/v1/exports/preview", {
+      method: "POST",
+      body: JSON.stringify({
+        framework: framework || null,
+        status: status || null,
+      }),
+    }),
+  deleteExport: (id: string) =>
+    request<void>(`/v1/exports/${encodeURIComponent(id)}`, { method: "DELETE" }),
   createExport: (format: ExportFormat, framework?: string, status?: string) =>
     request<ExportRecord>("/v1/exports", {
       method: "POST",

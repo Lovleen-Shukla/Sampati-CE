@@ -1,6 +1,6 @@
 # Sampati IT Act / SPDI Pack
 
-- **Label:** obligation-level draft / legal-review-needed. Not legal advice. **Not complete/certified; do not market as complete.**
+- **Label:** obligation-level. Not legal advice. **Not complete/certified; do not market as complete.**
 - **Controls:** 39 (21 yaml-rule, 18 manual-evidence) in `controls/controls.yaml` (`controls:` wrapper, per-control `schema_version: 1.0.0`)
 - **Framework/version:** IT-SPDI — 2011 SPDI Rules (sunset/transition: verify DPDP commencement)
 - **Applicability:** conditional duties state applicability in the description; category/SDF/entity-conditional duties use manual evidence (incl. non-applicability declaration) until the schema supports machine-readable `applies_when`. Do not evaluate conditional controls as universal.
@@ -33,3 +33,7 @@
 - **Assurance:** yaml-boolean = attested, manual upload = evidence submitted pending review; neither is verified assurance (../ASSURANCE_LABELING.md). Evidence synonyms: ../EVIDENCE_REGISTRY.md.
 - **Gaps:** see ../GAPS_AND_NEXT_STEPS.md (this pack) - licensed/restricted text, legal/CA/CS review, applicability enforcement and evidence-plugin field mapping remain.
 <!-- REVIEW-LESSONS:END -->
+
+## Severity and rule-depth counts
+
+39 controls: 3 critical, 23 high, 11 medium, 2 low. Rule types: 18 manual-evidence, 18 YAML rules with two or more clauses, 3 single-clause YAML rules (measured count/percentage/retention checks). Severity is a Sampati triage default, not a framework value; the rating rationale, companion-clause fields (`coverage_percent`, `unapproved_exception_count`) and evaluator contract are documented in [docs/control-quality.md](../../../docs/control-quality.md).

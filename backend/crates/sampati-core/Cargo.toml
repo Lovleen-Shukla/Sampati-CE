@@ -16,6 +16,7 @@ bytes = "1"
 chrono = { version = "0.4", features = ["serde"] }
 cookie = "0.18"
 csv = "1.4"
+ed25519-dalek = { version = "2", default-features = false, features = ["alloc"] }
 flate2 = "1.1"
 hex = "0.4"
 hmac = "0.12"
@@ -25,17 +26,23 @@ rand = "0.9"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 rusqlite = { version = "0.41", features = ["bundled"] }
+rustybuzz = "0.20.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml_ng = "0.10"
 sha2 = "0.10"
+subsetter = "0.2.6"
 tar = "0.4"
 tempfile = "3"
 tokio = { version = "1", features = ["full"] }
 tower = "0.5"
 tracing = "0.1"
+ttf-parser = "0.25.1"
 uuid = { version = "1", features = ["v4"] }
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

@@ -1,14 +1,16 @@
 use axum::Json;
 use axum::extract::State;
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use rusqlite::params;
 use serde_json::{Value, json};
 
 use crate::api::AppState;
-use crate::api::auth::{AuthUser, authenticate, require_min_role};
+use crate::api::auth::{
+    AuthUser, DEMO_COOKIE_NAME, authenticate, record_session, require_min_role,
+};
 use crate::api::demo::{ActiveDemo, DemoError, DemoManager};
 use crate::api::error::ApiError;
-use crate::api::routes::auth_users::{query_user_out, verify_bootstrap_token};
+use crate::api::routes::auth_users::{build_named_cookie, query_user_out, verify_bootstrap_token};
 use crate::core::audit::append_audit_event;
 use crate::core::demo::{DEMO_EDITOR_EMAIL, DEMO_VIEWER_EMAIL};
 use crate::core::security::{Role, create_access_token};
@@ -56,10 +58,15 @@ fn require_editor(who: &Option<AuthUser>) -> Result<(), ApiError> {
     }
 }
 
-fn record(primary: &AppState, who: &Option<AuthUser>, action: &str, metadata: Value) {
+fn record(
+    primary: &AppState,
+    who: &Option<AuthUser>,
+    action: &str,
+    metadata: Value,
+) -> Result<(), ApiError> {
     if let Some(user) = who {
         let conn = primary.db.lock();
-        let _ = append_audit_event(
+        append_audit_event(
             &conn,
             &user.org_id,
             Some(&user.entity_id),
@@ -67,8 +74,10 @@ fn record(primary: &AppState, who: &Option<AuthUser>, action: &str, metadata: Va
             action,
             "demo-workspace",
             metadata,
-        );
+        )
+        .map_err(ApiError::internal)?;
     }
+    Ok(())
 }
 
 fn status_body(manager: &DemoManager) -> Value {
@@ -83,7 +92,27 @@ fn status_body(manager: &DemoManager) -> Value {
 /// A session inside the demo workspace. Nobody is an admin there: a viewer of the primary
 /// workspace stays a viewer, everyone else is an editor. That is enough to upload evidence,
 /// re-evaluate, triage and export, and keeps plugin installation and user management out.
-fn demo_session(demo: &ActiveDemo, who: &Option<AuthUser>) -> Result<Value, ApiError> {
+/// The demo session token travels only in its own HttpOnly cookie,
+/// never in the response body or browser storage: page scripts have
+/// no copy to leak, and the primary session cookie is untouched.
+fn demo_session_response(
+    demo: &ActiveDemo,
+    who: &Option<AuthUser>,
+    headers: &HeaderMap,
+) -> Result<(StatusCode, HeaderMap, Json<Value>), ApiError> {
+    let (body, cookie) = demo_session(demo, who, headers)?;
+    let mut resp_headers = HeaderMap::new();
+    if let Ok(hv) = HeaderValue::from_str(&cookie) {
+        resp_headers.insert(header::SET_COOKIE, hv);
+    }
+    Ok((StatusCode::OK, resp_headers, Json(body)))
+}
+
+fn demo_session(
+    demo: &ActiveDemo,
+    who: &Option<AuthUser>,
+    headers: &HeaderMap,
+) -> Result<(Value, String), ApiError> {
     let (email, role) = match who.as_ref().map(|u| u.role) {
         Some(Role::Viewer) => (DEMO_VIEWER_EMAIL, Role::Viewer),
         _ => (DEMO_EDITOR_EMAIL, Role::Editor),
@@ -99,7 +128,7 @@ fn demo_session(demo: &ActiveDemo, who: &Option<AuthUser>) -> Result<Value, ApiE
             .map_err(|e| ApiError::internal(format!("Demo user is missing: {e}")))?;
         query_user_out(&conn, &user_id)?
     };
-    let (token, _) = create_access_token(
+    let (token, claims) = create_access_token(
         &user.id,
         &user.org_id,
         &user.default_entity_id,
@@ -109,12 +138,30 @@ fn demo_session(demo: &ActiveDemo, who: &Option<AuthUser>) -> Result<Value, ApiE
         demo.state.settings.jwt_expire_minutes,
     )
     .map_err(ApiError::internal)?;
-    Ok(json!({
-        "access_token": token,
-        "token_type": "bearer",
-        "user": user,
-        "summary": demo.summary,
-    }))
+    {
+        let conn = demo.state.db.lock();
+        record_session(
+            &conn,
+            &claims,
+            None,
+            headers
+                .get(header::USER_AGENT)
+                .and_then(|v| v.to_str().ok()),
+        );
+    }
+    let cookie = build_named_cookie(
+        &demo.state,
+        DEMO_COOKIE_NAME,
+        &token,
+        demo.state.settings.jwt_expire_minutes * 60,
+    );
+    Ok((
+        json!({
+            "user": user,
+            "summary": demo.summary,
+        }),
+        cookie,
+    ))
 }
 
 pub async fn status(
@@ -128,10 +175,10 @@ pub async fn status(
 pub async fn start(
     State(manager): State<DemoManager>,
     headers: HeaderMap,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<(StatusCode, HeaderMap, Json<Value>), ApiError> {
     let who = caller(manager.primary(), &headers)?;
     if who.is_none() {
-        verify_bootstrap_token(&headers)?;
+        verify_bootstrap_token(&manager.primary().settings, &headers)?;
     }
     let existed = manager.summary().is_some();
     if !existed {
@@ -147,18 +194,18 @@ pub async fn start(
             &who,
             "demo.start",
             json!({"controls": demo.summary.controls, "packs": demo.summary.packs}),
-        );
+        )?;
     }
-    Ok(Json(demo_session(&demo, &who)?))
+    demo_session_response(&demo, &who, &headers)
 }
 
 pub async fn reset(
     State(manager): State<DemoManager>,
     headers: HeaderMap,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<(StatusCode, HeaderMap, Json<Value>), ApiError> {
     let who = caller(manager.primary(), &headers)?;
     if who.is_none() {
-        verify_bootstrap_token(&headers)?;
+        verify_bootstrap_token(&manager.primary().settings, &headers)?;
     }
     require_editor(&who)?;
     manager.available()?;
@@ -169,24 +216,33 @@ pub async fn reset(
         &who,
         "demo.reset",
         json!({"controls": demo.summary.controls, "packs": demo.summary.packs}),
-    );
-    Ok(Json(demo_session(&demo, &who)?))
+    )?;
+    demo_session_response(&demo, &who, &headers)
 }
 
 pub async fn remove(
     State(manager): State<DemoManager>,
     headers: HeaderMap,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<(StatusCode, HeaderMap, Json<Value>), ApiError> {
     let who = caller(manager.primary(), &headers)?;
     if who.is_none() {
-        verify_bootstrap_token(&headers)?;
+        verify_bootstrap_token(&manager.primary().settings, &headers)?;
     }
     require_editor(&who)?;
     manager.available()?;
     manager.throttle()?;
     let removed = manager.remove().await?;
     if removed {
-        record(manager.primary(), &who, "demo.remove", json!({}));
+        record(manager.primary(), &who, "demo.remove", json!({}))?;
     }
-    Ok(Json(json!({ "removed": removed })))
+    let mut resp_headers = HeaderMap::new();
+    let clear = build_named_cookie(manager.primary(), DEMO_COOKIE_NAME, "", 0);
+    if let Ok(hv) = HeaderValue::from_str(&clear) {
+        resp_headers.insert(header::SET_COOKIE, hv);
+    }
+    Ok((
+        StatusCode::OK,
+        resp_headers,
+        Json(json!({ "removed": removed })),
+    ))
 }

@@ -77,11 +77,33 @@ export function safeHttpsUrl(raw?: string | null): string | null {
   }
 }
 
+// Team/role strings are not a named reviewer; they never earn a badge.
+const GENERIC_REVIEWERS = new Set([
+  "maintainer",
+  "maintainers",
+  "maintainer-team",
+  "maintainer team",
+  "sampati maintainers",
+  "vayux",
+  "vayux systems",
+  "vayux systems llp",
+  "admin",
+  "system",
+]);
+
+export function isNamedReviewer(reviewer?: string | null): boolean {
+  const trimmed = reviewer?.trim();
+  return (
+    Boolean(trimmed) &&
+    !trimmed!.toLowerCase().includes("maintainer") &&
+    !GENERIC_REVIEWERS.has(trimmed!.toLowerCase())
+  );
+}
+
 function hasCompleteReview(version: MarketplaceVersionEntry | null): boolean {
   if (!version || version.verification.status !== "verified") return false;
-  const reviewer = version.verification.reviewed_by?.trim();
   const reviewedAt = version.verification.reviewed_at?.trim();
-  if (!reviewer || !reviewedAt) return false;
+  if (!isNamedReviewer(version.verification.reviewed_by) || !reviewedAt) return false;
   return parseIsoTimestamp(reviewedAt) !== null;
 }
 
@@ -98,53 +120,64 @@ export function isReleaseReviewed(
 
 export function requiresInstallWarning(
   listing: MarketplaceListing,
-  version: MarketplaceVersionEntry | null
+  version: MarketplaceVersionEntry | null,
+  registrySignatureStatus?: string | null
 ): InstallWarningInfo {
   if (!version || version.verification.status === "revoked") {
     return {
       required: false,
       isReviewed: false,
-      isUnsigned: true,
+      isUnsigned: registrySignatureStatus !== "verified",
       reason: "Release is unavailable or revoked.",
     };
   }
   const reviewed = isReleaseReviewed(listing, version);
+  // The registry itself is the root of trust for every listing in it: when
+  // its detached Ed25519 signature could not be verified against a trusted
+  // key, even a maintainer-reviewed release needs explicit acknowledgement
+  // before install. A verified registry plus a reviewed release installs
+  // without the warning.
+  const unsignedRegistry = registrySignatureStatus !== "verified";
   return {
-    required: true,
+    required: !reviewed || unsignedRegistry,
     isReviewed: reviewed,
-    isUnsigned: true,
-    reason: reviewed
-      ? "Maintainer-reviewed release, but unsigned (no cryptographic signature metadata in registry v1 yet)."
-      : "Unreviewed and unsigned community submission awaiting complete maintainer review.",
+    isUnsigned: unsignedRegistry,
+    reason: !reviewed
+      ? "Unreviewed community submission awaiting complete maintainer review."
+      : unsignedRegistry
+        ? "Maintainer-reviewed release, but the marketplace registry signature could not be verified."
+        : "Maintainer-reviewed release from a signature-verified registry.",
   };
 }
 
 export function derivePublisherStatus(
   listing: MarketplaceListing,
-  _version: MarketplaceVersionEntry | null
+  _version: MarketplaceVersionEntry | null,
+  translate: (key: string) => string
 ): PublisherStatus {
   const url = safeHttpsUrl(listing.author.url);
   return {
     verified: false,
     label: null,
     criteria:
-      "Registry v1 does not attest publisher identity yet, so no publisher badge is shown. Review badges apply only to individual pinned releases.",
+      translate("marketplaceBadges.publisherCriteria"),
     url,
   };
 }
 
 export function deriveQualityBadges(
   listing: MarketplaceListing,
-  version: MarketplaceVersionEntry | null
+  version: MarketplaceVersionEntry | null,
+  translate: (key: string) => string
 ): MarketplaceBadge[] {
   const badges: MarketplaceBadge[] = [];
   if (!version) {
     return [
       {
         id: "unreviewed",
-        label: "No release",
+        label: translate("marketplaceBadges.noReleaseLabel"),
         tone: "warning",
-        criteria: "No version entry is published in the registry for this plugin.",
+        criteria: translate("marketplaceBadges.noReleaseCriteria"),
       },
     ];
   }
@@ -152,58 +185,65 @@ export function deriveQualityBadges(
   if (version.verification.status === "revoked") {
     badges.push({
       id: "revoked",
-      label: "Revoked",
+      label: translate("marketplaceBadges.revokedLabel"),
       tone: "danger",
-      criteria: "Blocked by Sampati maintainers in the registry and cannot be installed.",
+      criteria: translate("marketplaceBadges.revokedCriteria"),
     });
   } else if (isReleaseReviewed(listing, version)) {
     const reviewer = version.verification.reviewed_by!.trim();
     const reviewedAt = version.verification.reviewed_at!.trim();
     badges.push({
       id: "reviewed",
-      label: "Reviewed",
+      label: translate("marketplaceBadges.reviewedLabel"),
       tone: "verified",
-      criteria: `Reviewed by ${reviewer} on ${reviewedAt} in the marketplace registry.`,
+      criteria: translate("marketplaceBadges.reviewedCriteria").replace(/\{(reviewer|reviewedAt|version)\}/g, (_, name: string) => {
+        const values: Record<string, string> = {
+          reviewer: String(reviewer),
+          reviewedAt: String(reviewedAt),
+          version: String(version.version),
+        };
+        return values[name];
+      }),
     });
   } else {
     badges.push({
       id: "unreviewed",
-      label: "Unreviewed",
+      label: translate("marketplaceBadges.unreviewedLabel"),
       tone: "warning",
       criteria:
-        "Awaiting complete maintainer review (status verified, valid reviewed_by and reviewed_at, and matching latest_verified_version).",
+        translate("marketplaceBadges.unreviewedCriteria"),
     });
   }
 
   if (COMMIT_SHA_RE.test(version.commit_sha)) {
     badges.push({
       id: "commit_pinned",
-      label: "Commit pinned",
+      label: translate("marketplaceBadges.commitPinnedLabel"),
       tone: "verified",
-      criteria: "Registry pins a full 40-character lowercase Git commit SHA instead of a mutable branch.",
+      criteria: translate("marketplaceBadges.commitPinnedCriteria"),
     });
   } else {
     badges.push({
       id: "commit_pinned",
-      label: "Unpinned commit",
+      label: translate("marketplaceBadges.unpinnedCommitLabel"),
       tone: "warning",
-      criteria: "Release commit_sha is not a valid 40-character lowercase Git commit SHA.",
+      criteria: translate("marketplaceBadges.unpinnedCommitCriteria"),
     });
   }
 
   if (SHA256_RE.test(version.artifact_sha256) && SHA256_RE.test(version.manifest_sha256)) {
     badges.push({
       id: "checksum_pinned",
-      label: "SHA-256 pinned",
+      label: translate("marketplaceBadges.checksumPinnedLabel"),
       tone: "verified",
-      criteria: "Registry records valid 64-character SHA-256 digests for both archive and manifest.",
+      criteria: translate("marketplaceBadges.checksumPinnedCriteria"),
     });
   } else {
     badges.push({
       id: "checksum_pinned",
-      label: "Missing checksum",
+      label: translate("marketplaceBadges.missingChecksumLabel"),
       tone: "warning",
-      criteria: "Registry entry is missing valid 64-character artifact_sha256 or manifest_sha256 digests.",
+      criteria: translate("marketplaceBadges.missingChecksumCriteria"),
     });
   }
 
@@ -212,9 +252,9 @@ export function deriveQualityBadges(
     const day = published.toISOString().slice(0, 10);
     badges.push({
       id: "updated",
-      label: `Updated ${day}`,
+      label: translate("marketplaceBadges.updatedLabel").replace("{day}", () => String(day)),
       tone: "neutral",
-      criteria: `Last published timestamp recorded in registry: ${version.published_at}.`,
+      criteria: translate("marketplaceBadges.updatedCriteria").replace("{timestamp}", () => String(version.published_at)),
     });
   }
 

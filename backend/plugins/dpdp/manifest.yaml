@@ -5,7 +5,7 @@ version: 0.3.0
 plugin_type: compliance
 runtime: yaml
 entrypoint: controls
-description: DPDP Act 2023 and DPDP Rules 2025 control pack for Sampati. Mapped to official sources, being strengthened through independent expert review.
+description: DPDP Act 2023 and DPDP Rules 2025 control pack for Sampati. Mapped to official sources.
 author: VayuX Systems
 license: MIT
 framework: DPDP

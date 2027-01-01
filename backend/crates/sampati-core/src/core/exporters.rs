@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -57,6 +57,8 @@ pub struct EvidenceReference {
     pub collected_at: Option<DateTime<Utc>>,
     pub expires_at: Option<DateTime<Utc>>,
     pub submitted_by: Option<String>,
+    /// Uploader attestation for manual evidence; None for collected.
+    pub attestation: Option<String>,
     pub content_hash: Option<String>,
     pub expired: bool,
 }
@@ -77,8 +79,210 @@ pub struct AuditReportData {
     pub overall_posture_score: f64,
     pub total_controls: usize,
     pub passing_controls: usize,
+    /// Passing rows whose pass rests on a manual upload + attestation,
+    /// counted separately so reports never blend them with collected
+    /// evidence passes.
+    pub manual_passing_controls: usize,
     pub rows: Vec<AuditReportRow>,
     pub evidence_appendix: Vec<EvidenceReference>,
+}
+
+/// Exports are kept for this long, then purged. The content is a snapshot
+/// of compliance state, so keeping it forever only accumulates stale,
+/// sensitive copies.
+pub const EXPORT_RETENTION_DAYS: i64 = 90;
+
+pub const VALID_EXPORT_STATUSES: [&str; 4] = ["pass", "fail", "partial", "unknown"];
+
+pub fn export_expires_at(created_at: DateTime<Utc>) -> DateTime<Utc> {
+    created_at + Duration::days(EXPORT_RETENTION_DAYS)
+}
+
+pub fn export_is_expired(created_at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
+    export_expires_at(created_at) <= now
+}
+
+/// Delete this tenant's expired exports. Returns how many were removed.
+/// Called on list, create and download so old exports cannot accumulate
+/// forever even without a background job.
+pub fn purge_expired_exports(
+    conn: &Connection,
+    scope: &TenantScope,
+    now: DateTime<Utc>,
+) -> Result<usize, String> {
+    let cutoff = (now - Duration::days(EXPORT_RETENTION_DAYS)).to_rfc3339();
+    let removed = conn
+        .execute(
+            "DELETE FROM exports WHERE org_id = ?1 AND entity_id = ?2 AND created_at <= ?3",
+            params![&scope.org_id, &scope.entity_id, &cutoff],
+        )
+        .map_err(|e| format!("Failed purging expired exports: {e}"))?;
+    Ok(removed)
+}
+
+/// Whether a report may honestly be called audit-ready, and the wording
+/// to use when it may not.
+#[derive(Debug, Clone, Serialize)]
+pub struct ReportReadiness {
+    pub audit_ready: bool,
+    pub label: String,
+    pub note: String,
+    pub evaluated_controls: usize,
+    pub unknown_controls: usize,
+    pub unknown_share_percent: f64,
+}
+
+pub fn report_readiness(report: &AuditReportData) -> ReportReadiness {
+    let unknown_rows = report
+        .rows
+        .iter()
+        .filter(|r| r.finding.status == "unknown")
+        .count();
+    let evaluated = report.rows.len().saturating_sub(unknown_rows);
+    let unknown_share = if report.rows.is_empty() {
+        100.0
+    } else {
+        unknown_rows as f64 * 100.0 / report.rows.len() as f64
+    };
+    // Audit-ready needs a report that is mostly evaluated evidence, not
+    // mostly controls nobody has looked at yet.
+    let audit_ready = !report.rows.is_empty() && unknown_share <= 20.0;
+    let (label, note) = if audit_ready {
+        (
+            "Audit-ready".to_string(),
+            format!(
+                "{evaluated} of {} rows are evaluated; {unknown_rows} remain unknown.",
+                report.rows.len()
+            ),
+        )
+    } else {
+        (
+            "Not audit-ready yet".to_string(),
+            format!(
+                "This is an assessment snapshot, not an audit-ready report: {unknown_rows} of {} rows are still unknown or unevaluated. Collect evidence and evaluate those controls before presenting this to an auditor.",
+                report.rows.len()
+            ),
+        )
+    };
+    ReportReadiness {
+        audit_ready,
+        label,
+        note,
+        evaluated_controls: evaluated,
+        unknown_controls: unknown_rows,
+        unknown_share_percent: (unknown_share * 10.0).round() / 10.0,
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ExportPreviewRow {
+    pub framework: String,
+    pub control_id: String,
+    pub control_title: String,
+    pub severity: String,
+    pub status: String,
+    pub is_unevaluated: bool,
+}
+
+/// What an export with this scope would contain, before generating it.
+#[derive(Debug, Clone, Serialize)]
+pub struct ExportPreview {
+    pub framework: Option<String>,
+    pub status: Option<String>,
+    pub row_count: usize,
+    pub total_controls: usize,
+    pub pass_count: usize,
+    pub fail_count: usize,
+    pub partial_count: usize,
+    pub unknown_count: usize,
+    pub unevaluated_count: usize,
+    pub evidence_reference_count: usize,
+    pub citation_count: usize,
+    pub readiness: ReportReadiness,
+    pub warning: Option<String>,
+    /// A narrower scope worth starting from when the requested scope is
+    /// very large or mostly unknown: the framework with the most
+    /// evaluated controls.
+    pub recommended_framework: Option<String>,
+    pub sample_rows: Vec<ExportPreviewRow>,
+}
+
+pub fn preview_export(
+    conn: &Connection,
+    scope: &TenantScope,
+    actor: &str,
+    framework: Option<&str>,
+    status: Option<&str>,
+) -> Result<ExportPreview, String> {
+    let report = build_audit_report_data(conn, scope, actor, framework, status)?;
+    let count_status = |wanted: &str| {
+        report
+            .rows
+            .iter()
+            .filter(|r| r.finding.status == wanted)
+            .count()
+    };
+    let readiness = report_readiness(&report);
+    let warning = if report.rows.is_empty() {
+        Some(
+            "No rows match this scope, so no export can be generated from it. Widen the framework or status scope."
+                .to_string(),
+        )
+    } else if !readiness.audit_ready {
+        Some(readiness.note.clone())
+    } else if report.rows.len() > 200 {
+        Some(format!(
+            "This scope produces {} rows. Consider starting with a single framework.",
+            report.rows.len()
+        ))
+    } else {
+        None
+    };
+    let recommended_framework = if report.metadata.framework.is_none() {
+        report
+            .framework_summaries
+            .iter()
+            .max_by_key(|s| s.pass_count + s.fail_count + s.partial_count)
+            .filter(|s| s.pass_count + s.fail_count + s.partial_count > 0)
+            .map(|s| s.framework.clone())
+            .or_else(|| {
+                report
+                    .framework_summaries
+                    .first()
+                    .map(|s| s.framework.clone())
+            })
+    } else {
+        None
+    };
+    Ok(ExportPreview {
+        framework: report.metadata.framework.clone(),
+        status: report.metadata.status_filter.clone(),
+        row_count: report.rows.len(),
+        total_controls: report.total_controls,
+        pass_count: count_status("pass"),
+        fail_count: count_status("fail"),
+        partial_count: count_status("partial"),
+        unknown_count: count_status("unknown"),
+        unevaluated_count: report.rows.iter().filter(|r| r.is_unevaluated).count(),
+        evidence_reference_count: report.evidence_appendix.len(),
+        citation_count: report.rows.iter().map(|r| r.citations.len()).sum(),
+        readiness,
+        warning,
+        recommended_framework,
+        sample_rows: report
+            .rows
+            .iter()
+            .take(10)
+            .map(|r| ExportPreviewRow {
+                framework: r.finding.framework.clone(),
+                control_id: r.finding.control_id.clone(),
+                control_title: r.finding.control_title.clone(),
+                severity: r.finding.severity.clone(),
+                status: r.finding.status.clone(),
+                is_unevaluated: r.is_unevaluated,
+            })
+            .collect(),
+    })
 }
 
 struct ControlSnapshot {
@@ -111,7 +315,7 @@ pub fn query_findings(
 ) -> Result<Vec<FindingRow>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen
+            "SELECT id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, due_date, remediation_status, remediation_reason
              FROM findings
              WHERE org_id = ?1 AND entity_id = ?2
              ORDER BY
@@ -141,6 +345,9 @@ pub fn query_findings(
                 details: serde_json::from_str(&det_str).unwrap_or_else(|_| json!({})),
                 owner_user_id: r.get(14)?,
                 triage_note: r.get(15)?,
+                due_date: r.get(18)?,
+                remediation_status: r.get(19)?,
+                remediation_reason: r.get(20)?,
                 first_seen: parse_dt(&r.get::<_, String>(16)?),
                 last_seen: parse_dt(&r.get::<_, String>(17)?),
             })
@@ -324,6 +531,7 @@ fn unresolved_evidence_ref(reference_id: &str) -> EvidenceReference {
         collected_at: None,
         expires_at: None,
         submitted_by: None,
+        attestation: None,
         content_hash: None,
         expired: false,
     }
@@ -338,7 +546,7 @@ fn resolve_evidence_reference(
     if let Some(manual_id) = reference_id.strip_prefix("manual:") {
         let row = conn
             .query_row(
-                "SELECT title, document_ref, content_hash, submitted_by, expires_at, original_filename, created_at
+                "SELECT title, document_ref, content_hash, submitted_by, expires_at, original_filename, created_at, attestation
                  FROM manual_evidence_uploads
                  WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
                 params![manual_id, &scope.org_id, &scope.entity_id],
@@ -351,6 +559,7 @@ fn resolve_evidence_reference(
                         parse_opt_dt(r.get(4)?),
                         r.get::<_, Option<String>>(5)?,
                         parse_dt(&r.get::<_, String>(6)?),
+                        r.get::<_, String>(7)?,
                     ))
                 },
             )
@@ -358,7 +567,16 @@ fn resolve_evidence_reference(
             .map_err(|e| format!("Failed resolving manual evidence '{reference_id}': {e}"))?;
 
         return match row {
-            Some((title, doc_ref, hash, submitted_by, expires_at, orig_filename, created_at)) => {
+            Some((
+                title,
+                doc_ref,
+                hash,
+                submitted_by,
+                expires_at,
+                orig_filename,
+                created_at,
+                attestation,
+            )) => {
                 let expired = expires_at.is_some_and(|exp| exp <= now);
                 Ok(EvidenceReference {
                     reference_id: reference_id.to_string(),
@@ -376,6 +594,7 @@ fn resolve_evidence_reference(
                     collected_at: Some(created_at),
                     expires_at,
                     submitted_by: Some(submitted_by),
+                    attestation: Some(attestation),
                     content_hash: Some(hash),
                     expired,
                 })
@@ -419,6 +638,7 @@ fn resolve_evidence_reference(
                 collected_at: Some(collected_at),
                 expires_at: None,
                 submitted_by: None,
+                attestation: None,
                 content_hash: Some(hash),
                 expired: false,
             })
@@ -437,6 +657,40 @@ pub fn build_audit_report_data(
     let fw_filter = framework.map(str::trim).filter(|s| !s.is_empty());
     let status_filter = status.map(str::trim).filter(|s| !s.is_empty());
     let now = Utc::now();
+
+    // A typo must fail loudly. Silently producing an empty report that
+    // looks like a successful export is how a mistyped framework ends up
+    // in front of an auditor.
+    if let Some(st) = status_filter
+        && !VALID_EXPORT_STATUSES.contains(&st)
+    {
+        return Err(format!(
+            "Unknown export status '{st}'. Valid statuses are: {}.",
+            VALID_EXPORT_STATUSES.join(", ")
+        ));
+    }
+    if let Some(fw) = fw_filter {
+        let mut stmt = conn
+            .prepare("SELECT DISTINCT framework FROM controls ORDER BY framework")
+            .map_err(|e| format!("Failed preparing framework list query: {e}"))?;
+        let known: Vec<String> = stmt
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(|e| format!("Failed listing known frameworks: {e}"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("Known framework decode error: {e}"))?;
+        if !known.iter().any(|k| k == fw) {
+            return Err(if known.is_empty() {
+                format!(
+                    "Unknown export framework '{fw}'. No compliance packs are installed yet, so there is nothing to export."
+                )
+            } else {
+                format!(
+                    "Unknown export framework '{fw}'. Installed frameworks are: {}.",
+                    known.join(", ")
+                )
+            });
+        }
+    }
 
     let org_name: String = conn
         .query_row(
@@ -512,6 +766,9 @@ pub fn build_audit_report_data(
                     details: json!({"unevaluated": true}),
                     owner_user_id: None,
                     triage_note: String::new(),
+                    due_date: None,
+                    remediation_status: "open".to_string(),
+                    remediation_reason: String::new(),
                     first_seen: now,
                     last_seen: now,
                 });
@@ -571,6 +828,15 @@ pub fn build_audit_report_data(
         });
     }
 
+    let manual_passing_controls = rows
+        .iter()
+        .filter(|r| {
+            r.finding.status == "pass"
+                && r.evidence_references
+                    .iter()
+                    .any(|e| e.kind == EvidenceReferenceKind::Manual && !e.expired)
+        })
+        .count();
     Ok(AuditReportData {
         metadata: ReportMetadata {
             organization_name: org_name,
@@ -589,6 +855,7 @@ pub fn build_audit_report_data(
         overall_posture_score,
         total_controls,
         passing_controls,
+        manual_passing_controls,
         rows,
         evidence_appendix,
     })
@@ -640,9 +907,11 @@ fn format_evidence_refs_cell(refs: &[EvidenceReference]) -> String {
                     .expires_at
                     .map(|dt| format!(" expires={}", dt.to_rfc3339()))
                     .unwrap_or_default();
+                let by = r.submitted_by.as_deref().unwrap_or("-");
+                let att = r.attestation.as_deref().unwrap_or("");
                 format!(
-                    "{} (manual:{} ref={} status={}{})",
-                    r.reference_id, title, r.source, r.collection_status, exp
+                    "{} (manual:{} ref={} status={}{} attested_by={} attestation=\"{}\")",
+                    r.reference_id, title, r.source, r.collection_status, exp, by, att
                 )
             }
             EvidenceReferenceKind::Unresolved => {
@@ -651,6 +920,29 @@ fn format_evidence_refs_cell(refs: &[EvidenceReference]) -> String {
         })
         .collect::<Vec<_>>()
         .join("; ")
+}
+
+/// How a row's status was reached, so a manual-attestation pass is
+/// never read as a collected-evidence pass.
+fn pass_basis(row: &AuditReportRow) -> &'static str {
+    if row.finding.status != "pass" {
+        return "not_passing";
+    }
+    if row
+        .evidence_references
+        .iter()
+        .any(|e| e.kind == EvidenceReferenceKind::Manual && !e.expired)
+    {
+        "manual_attestation"
+    } else if row
+        .evidence_references
+        .iter()
+        .any(|e| e.kind == EvidenceReferenceKind::Collected)
+    {
+        "collected_evidence"
+    } else {
+        "other"
+    }
 }
 
 pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
@@ -675,6 +967,11 @@ pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
         "citations",
         "evidence_hashes",
         "evidence_refs",
+        "pass_basis",
+        "is_unevaluated",
+        "due_date",
+        "remediation_status",
+        "remediation_reason",
     ])
     .map_err(|e| format!("CSV header error: {e}"))?;
 
@@ -700,6 +997,11 @@ pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
             neutralize_csv_cell(&format_citations_cell(&row.citations)),
             neutralize_csv_cell(&format_evidence_hashes_cell(&row.evidence_references)),
             neutralize_csv_cell(&format_evidence_refs_cell(&row.evidence_references)),
+            neutralize_csv_cell(pass_basis(row)),
+            neutralize_csv_cell(if row.is_unevaluated { "true" } else { "false" }),
+            neutralize_csv_cell(f.due_date.as_deref().unwrap_or("")),
+            neutralize_csv_cell(&f.remediation_status),
+            neutralize_csv_cell(&f.remediation_reason),
         ])
         .map_err(|e| format!("CSV row write error: {e}"))?;
     }
@@ -710,84 +1012,149 @@ pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|e| format!("CSV UTF-8 error: {e}"))
 }
 
-pub fn generate_export(
-    conn: &Connection,
-    scope: &TenantScope,
-    actor: &str,
-    format: &str,
-    framework: Option<&str>,
-    status: Option<&str>,
-) -> Result<ExportRow, String> {
+fn validate_export_format(format: &str) -> Result<String, String> {
     let fmt = format.trim().to_ascii_lowercase();
     if fmt != "csv" && fmt != "json" && fmt != "pdf" {
         return Err(format!(
             "Unsupported export format '{format}', expected csv, json, or pdf"
         ));
     }
+    Ok(fmt)
+}
 
-    let report = build_audit_report_data(conn, scope, actor, framework, status)?;
-    let now = now_iso();
-    let id = Uuid::new_v4().to_string();
-
-    let (content, checksum, row_count) = if fmt == "csv" {
-        let csv_str = render_csv_report(&report)?;
+/// Render export bytes from already-loaded report data. This is the
+/// expensive part (PDF layout especially) and needs no database
+/// access, so callers must run it without holding a connection.
+fn render_export_content(
+    report: &AuditReportData,
+    fmt: &str,
+    id: &str,
+    scope: &TenantScope,
+    now: &str,
+) -> Result<(String, String, i64), String> {
+    if report.rows.is_empty() {
+        return Err(
+            "No rows match this export scope, so no report was generated. Check the framework and status scope, or evaluate controls first."
+                .to_string(),
+        );
+    }
+    if fmt == "csv" {
+        let csv_str = render_csv_report(report)?;
         let mut hasher = Sha256::new();
         hasher.update(csv_str.as_bytes());
-        (
+        Ok((
             csv_str,
             hex::encode(hasher.finalize()),
             report.rows.len() as i64,
-        )
+        ))
     } else if fmt == "pdf" {
-        let pdf = render_pdf_report(&report, &id)?;
+        let pdf = render_pdf_report(report, id)?;
         let mut hasher = Sha256::new();
         hasher.update(&pdf.bytes);
         let raw_checksum = hex::encode(hasher.finalize());
         let encoded = BASE64_STANDARD.encode(&pdf.bytes);
-        (encoded, raw_checksum, report.rows.len() as i64)
+        Ok((encoded, raw_checksum, report.rows.len() as i64))
     } else {
-        // Preserve backward-compatible JSON export containing evaluated findings only.
-        let findings: Vec<&FindingRow> = report
+        // JSON tells the same story as PDF and CSV: metadata, summaries,
+        // every row including unevaluated controls, citations, resolved
+        // evidence references and the evidence appendix. The flat
+        // `findings` list stays for older consumers, now covering all
+        // rows so its count matches the other formats.
+        let count = report.rows.len() as i64;
+        let rows: Vec<Value> = report
             .rows
             .iter()
-            .filter(|r| !r.is_unevaluated)
-            .map(|r| &r.finding)
+            .map(|r| {
+                json!({
+                    "finding": r.finding,
+                    "is_unevaluated": r.is_unevaluated,
+                    "owner_name": r.owner_name,
+                    "citations": r.citations,
+                    "evidence_references": r.evidence_references,
+                    "pass_basis": pass_basis(r),
+                })
+            })
             .collect();
-        let count = findings.len() as i64;
+        let manual_passes: Vec<Value> = report
+            .rows
+            .iter()
+            .filter(|r| pass_basis(r) == "manual_attestation")
+            .map(|r| {
+                let ev = r
+                    .evidence_references
+                    .iter()
+                    .find(|e| e.kind == EvidenceReferenceKind::Manual);
+                json!({
+                    "control_id": r.finding.control_id,
+                    "framework": r.finding.framework,
+                    "pass_basis": "manual_attestation",
+                    "evidence_title": ev.and_then(|e| e.title.clone()),
+                    "attested_by": ev.and_then(|e| e.submitted_by.clone()),
+                    "attestation": ev.and_then(|e| e.attestation.clone()),
+                    "expires_at": ev.and_then(|e| e.expires_at).map(|d| d.to_rfc3339()),
+                })
+            })
+            .collect();
         let payload = json!({
             "exported_at": now,
             "org_id": scope.org_id,
             "entity_id": scope.entity_id,
             "count": count,
-            "findings": findings,
+            "metadata": report.metadata,
+            "framework_summaries": report.framework_summaries,
+            "overall_posture_score": report.overall_posture_score,
+            "total_controls": report.total_controls,
+            "passing_controls": report.passing_controls,
+            "manual_passing_controls": report.manual_passing_controls,
+            "readiness": report_readiness(report),
+            "manual_evidence_passes": manual_passes,
+            "rows": rows,
+            "evidence_appendix": report.evidence_appendix,
+            "findings": report.rows.iter().map(|r| &r.finding).collect::<Vec<_>>(),
         });
         let json_str = serde_json::to_string_pretty(&payload)
             .map_err(|e| format!("JSON serialize error: {e}"))?;
         let mut hasher = Sha256::new();
         hasher.update(json_str.as_bytes());
-        (json_str, hex::encode(hasher.finalize()), count)
-    };
+        Ok((json_str, hex::encode(hasher.finalize()), count))
+    }
+}
 
+#[allow(clippy::too_many_arguments)]
+fn persist_export(
+    conn: &Connection,
+    scope: &TenantScope,
+    actor: &str,
+    fmt: &str,
+    framework: Option<&str>,
+    status: Option<&str>,
+    id: &str,
+    now: &str,
+    content: String,
+    checksum: String,
+    row_count: i64,
+) -> Result<ExportRow, String> {
     let scope_val = json!({
         "framework": framework,
         "status": status,
     });
     let scope_str = serde_json::to_string(&scope_val).unwrap_or_else(|_| "{}".to_string());
+    purge_expired_exports(conn, scope, Utc::now())?;
 
     conn.execute(
         "INSERT INTO exports (id, org_id, entity_id, scope, format, status, created_by, checksum, row_count, content, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, 'ready', ?6, ?7, ?8, ?9, ?10)",
         params![
-            &id,
+            id,
             &scope.org_id,
             &scope.entity_id,
             &scope_str,
-            &fmt,
+            fmt,
             actor,
             &checksum,
             row_count,
             &content,
-            &now
+            now
         ],
     )
     .map_err(|e| format!("Failed saving export row: {e}"))?;
@@ -798,19 +1165,64 @@ pub fn generate_export(
         Some(&scope.entity_id),
         actor,
         "export.create",
-        &id,
+        id,
         json!({"format": fmt, "row_count": row_count, "checksum": checksum}),
     )?;
 
     Ok(ExportRow {
-        id,
+        id: id.to_string(),
         scope: Value::Object(scope_val.as_object().cloned().unwrap_or_default()),
-        format: fmt,
+        format: fmt.to_string(),
         status: "ready".to_string(),
         created_by: actor.to_string(),
         checksum,
         row_count,
         content,
-        created_at: parse_dt(&now),
+        created_at: parse_dt(now),
     })
+}
+
+pub fn generate_export(
+    conn: &Connection,
+    scope: &TenantScope,
+    actor: &str,
+    format: &str,
+    framework: Option<&str>,
+    status: Option<&str>,
+) -> Result<ExportRow, String> {
+    let fmt = validate_export_format(format)?;
+    let report = build_audit_report_data(conn, scope, actor, framework, status)?;
+    let now = now_iso();
+    let id = Uuid::new_v4().to_string();
+    let (content, checksum, row_count) = render_export_content(&report, &fmt, &id, scope, &now)?;
+    persist_export(
+        conn, scope, actor, &fmt, framework, status, &id, &now, content, checksum, row_count,
+    )
+}
+
+/// Export generation that never holds a database connection while
+/// rendering (issue #130): load the report data on one pooled
+/// connection, release it, render CSV/JSON/PDF with no connection
+/// held, then check a connection out again only to persist the
+/// result. Dashboard reads and writes proceed throughout the render.
+pub fn generate_export_pooled(
+    db: &crate::db::Database,
+    scope: &TenantScope,
+    actor: &str,
+    format: &str,
+    framework: Option<&str>,
+    status: Option<&str>,
+) -> Result<ExportRow, String> {
+    let fmt = validate_export_format(format)?;
+    let report = {
+        let conn = db.lock();
+        build_audit_report_data(&conn, scope, actor, framework, status)?
+    };
+    let now = now_iso();
+    let id = Uuid::new_v4().to_string();
+    let (content, checksum, row_count) = render_export_content(&report, &fmt, &id, scope, &now)?;
+    let conn = db.lock();
+    persist_export(
+        &conn, scope, actor, &fmt, framework, status, &id, &now, content, checksum, row_count,
+    )
 }

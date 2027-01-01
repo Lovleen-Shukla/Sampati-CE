@@ -1,46 +1,66 @@
 "use client";
 
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { HelpCircle, ShieldAlert, ShieldCheck } from "lucide-react";
+import { t } from "@/i18n";
 
 export function PostureRing({
   score,
   label,
   passingControls,
   totalControls,
+  unevaluated = false,
 }: {
   score: number;
   label: string;
   passingControls?: number;
   totalControls?: number;
+  /** Nothing evaluated yet: neutral state, never a red 0% (#128). */
+  unevaluated?: boolean;
 }) {
   const clamped = Math.max(0, Math.min(100, score));
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (clamped / 100) * circumference;
+  const strokeDashoffset = circumference - ((unevaluated ? 0 : clamped) / 100) * circumference;
 
-  const isHealthy = clamped >= 80;
-  const isWarning = clamped >= 50 && clamped < 80;
-  const gradStart = isHealthy ? "#10B981" : isWarning ? "#C8102E" : "#F43F5E";
-  const gradEnd = isHealthy ? "#059669" : isWarning ? "#D97706" : "#E11D48";
-  const badgeStyle = isHealthy
-    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-    : isWarning
-      ? "bg-saffron-50 text-saffron-700 border-saffron-200"
-      : "bg-rose-50 text-rose-700 border-rose-200";
-  const badgeText = isHealthy
-    ? "Strong Posture"
-    : isWarning
-      ? "Moderate Risk"
-      : totalControls === 0
-        ? "Awaiting Controls"
-        : "Attention Required";
+  const isHealthy = !unevaluated && clamped >= 80;
+  const isWarning = !unevaluated && clamped >= 50 && clamped < 80;
+  const gradStart = unevaluated
+    ? "#94A3B8"
+    : isHealthy
+      ? "#10B981"
+      : isWarning
+        ? "#C8102E"
+        : "#F43F5E";
+  const gradEnd = unevaluated
+    ? "#64748B"
+    : isHealthy
+      ? "#059669"
+      : isWarning
+        ? "#D97706"
+        : "#E11D48";
+  const badgeStyle = unevaluated
+    ? "bg-surface-muted text-muted border-line"
+    : isHealthy
+      ? "bg-success-soft text-success-strong border-success-line"
+      : isWarning
+        ? "bg-accent-soft text-accent-strong border-accent-line"
+        : "bg-danger-soft text-danger-strong border-danger-line";
+  const badgeText = unevaluated
+    ? t("postureRing.notYetEvaluated")
+    : isHealthy
+      ? t("postureRing.strong")
+      : isWarning
+        ? t("postureRing.moderate")
+        : totalControls === 0
+          ? t("postureRing.awaitingControls")
+          : t("postureRing.attentionRequired");
 
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
       <div
         className="relative h-32 w-32 shrink-0 self-center sm:self-auto"
         role="img"
-        aria-label={`${label}: ${clamped.toFixed(1)}%`}
+        aria-label={unevaluated ? `${label}: ${t("postureRing.notYetEvaluated")}` : `${label}: ${clamped.toFixed(1)}%`}
       >
         <svg
           viewBox="0 0 128 128"
@@ -58,7 +78,7 @@ export function PostureRing({
             cy="64"
             r={radius}
             fill="none"
-            stroke="#E8EEF6"
+            stroke="var(--surface-strong)"
             strokeWidth="11"
           />
           <circle
@@ -75,22 +95,24 @@ export function PostureRing({
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden="true">
-          <span className="tabular-nums text-2xl font-extrabold tracking-tight text-navy-900">
-            {clamped.toFixed(0)}%
+          <span className="tabular-nums text-2xl font-extrabold tracking-tight text-primary">
+            {unevaluated ? "—" : `${clamped.toFixed(0)}%`}
           </span>
-          <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">
-            pass
+          <span className="text-[10px] font-bold uppercase tracking-widest text-muted">
+            {t("postureRing.pass")}
           </span>
         </div>
       </div>
 
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-bold text-navy-900">{label}</span>
+          <span className="text-sm font-bold text-primary">{label}</span>
           <span
             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${badgeStyle}`}
           >
-            {isHealthy ? (
+            {unevaluated ? (
+              <HelpCircle className="h-3 w-3" aria-hidden="true" />
+            ) : isHealthy ? (
               <ShieldCheck className="h-3 w-3" aria-hidden="true" />
             ) : (
               <ShieldAlert className="h-3 w-3" aria-hidden="true" />
@@ -99,16 +121,18 @@ export function PostureRing({
           </span>
         </div>
 
-        <p className="text-xs leading-relaxed text-slate-600">
-          Computed deterministically as share of controls with all checks passing.
+        <p className="text-xs leading-relaxed text-muted">
+          {unevaluated
+            ? t("postureRing.notYetEvaluatedExplanation")
+            : t("postureRing.explanation")}
         </p>
 
         {typeof passingControls === "number" && typeof totalControls === "number" && (
-          <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-800">
+          <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-surface-muted px-2.5 py-1 text-xs font-semibold text-primary">
             <span className="tabular-nums font-bold">{passingControls}</span>
-            <span className="text-slate-500">of</span>
+            <span className="text-muted">{t("trend.of")}</span>
             <span className="tabular-nums font-bold">{totalControls}</span>
-            <span className="text-slate-600">controls passing</span>
+            <span className="text-muted">{t("trend.controlsPassing")}</span>
           </div>
         )}
       </div>

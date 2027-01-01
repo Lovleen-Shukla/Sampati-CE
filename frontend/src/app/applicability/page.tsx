@@ -18,7 +18,6 @@ import { api } from "@/lib/api-client";
 import {
   EMPTY_ANSWERS,
   countByVerdict,
-  humanize,
   isComplete,
   parseSavedAnswers,
   rankPacks,
@@ -29,23 +28,24 @@ import {
   type Tri,
   type Verdict,
 } from "@/lib/applicability";
-import type { PackApplicability } from "@/lib/openapi.types";
+import type { ApplicabilityAnswersState, PackApplicability } from "@/lib/openapi.types";
+import { useAuth } from "@/lib/auth-context";
 
 const STORAGE_KEY = "sampati.applicability.answers.v1";
 const TRI_OPTIONS: Tri[] = ["yes", "no", "unsure"];
 
 const VERDICT_STYLE: Record<Verdict, { icon: typeof CircleCheck; className: string }> = {
-  recommended: { icon: CircleCheck, className: "border-emerald-200 bg-emerald-50 text-emerald-800" },
-  check: { icon: CircleHelp, className: "border-saffron-200 bg-saffron-50 text-saffron-700" },
-  optional: { icon: CirclePlus, className: "border-navy-200 bg-navy-50 text-navy-800" },
-  unlikely: { icon: CircleMinus, className: "border-slate-200 bg-slate-50 text-slate-600" },
-  unknown: { icon: CircleDashed, className: "border-slate-200 bg-white text-slate-600" },
+  recommended: { icon: CircleCheck, className: "border-success-line bg-success-soft text-success-strong" },
+  check: { icon: CircleHelp, className: "border-accent-line bg-accent-soft text-accent-strong" },
+  optional: { icon: CirclePlus, className: "border-line bg-surface-muted text-primary" },
+  unlikely: { icon: CircleMinus, className: "border-line bg-surface-muted text-muted" },
+  unknown: { icon: CircleDashed, className: "border-line bg-card text-muted" },
 };
 
 function choiceClass(selected: boolean): string {
   return selected
-    ? "rounded-xl border border-navy-700 bg-navy-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm"
-    : "rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-navy-800 shadow-2xs transition hover:border-navy-300";
+    ? "rounded-xl border border-action bg-action px-3.5 py-2 text-sm font-semibold text-action-text shadow-sm"
+    : "rounded-xl border border-line-strong bg-card px-3.5 py-2 text-sm font-medium text-primary shadow-2xs transition hover:border-line-strong";
 }
 
 function ReasonLine({ reason }: { reason: Reason }) {
@@ -53,7 +53,7 @@ function ReasonLine({ reason }: { reason: Reason }) {
     <li className="leading-relaxed">
       {t(`applicability.reason.${reason.code}`)}
       {reason.values.length > 0 && (
-        <span className="font-semibold text-navy-900"> {reason.values.join(", ")}</span>
+        <span className="font-semibold text-primary"> {reason.values.join(", ")}</span>
       )}
     </li>
   );
@@ -71,9 +71,9 @@ function TriQuestion({
   onChange: (next: Tri) => void;
 }) {
   return (
-    <fieldset className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
-      <legend className="float-left w-full text-sm font-bold text-navy-900">{legend}</legend>
-      <p className="clear-both pt-1 text-xs text-slate-500">{hint}</p>
+    <fieldset className="rounded-2xl border border-line bg-card p-5 shadow-card">
+      <legend className="float-left w-full text-sm font-bold text-primary">{legend}</legend>
+      <p className="clear-both pt-1 text-xs text-muted">{hint}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {TRI_OPTIONS.map((option) => (
           <button
@@ -96,11 +96,11 @@ function PackCard({ assessment }: { assessment: Assessment }) {
   const style = VERDICT_STYLE[verdict];
   const Icon = style.icon;
   return (
-    <li className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
+    <li className="rounded-2xl border border-line bg-card p-5 shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-navy-900">{pack.framework || pack.name}</h3>
-          <p className="text-xs text-slate-500">
+          <h3 className="text-base font-bold text-primary">{pack.framework || pack.name}</h3>
+          <p className="text-xs text-muted">
             {pack.name}
             {pack.framework_version ? ` · ${pack.framework_version}` : ""} · {pack.control_count}{" "}
             {t(pack.control_count === 1 ? "applicability.control" : "applicability.controls")}
@@ -114,8 +114,8 @@ function PackCard({ assessment }: { assessment: Assessment }) {
         </span>
       </div>
 
-      <div className="mt-3 text-sm text-slate-700">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
+      <div className="mt-3 text-sm text-primary">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
           {t("applicability.whyHeading")}
         </div>
         <ul className="mt-1.5 list-disc space-y-1 pl-5">
@@ -126,8 +126,8 @@ function PackCard({ assessment }: { assessment: Assessment }) {
       </div>
 
       {notes.length > 0 && (
-        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-600">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
+        <div className="mt-3 rounded-xl border border-line bg-surface-muted p-3 text-xs text-muted">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
             {t("applicability.packSaysHeading")}
           </div>
           <ul className="mt-1.5 list-disc space-y-1 pl-5">
@@ -138,15 +138,11 @@ function PackCard({ assessment }: { assessment: Assessment }) {
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <span>
-          {pack.scope
-            ? `${t("applicability.reviewStatus")} ${pack.review_status ? humanize(pack.review_status) : t("applicability.reviewStatusUnknown")}`
-            : ""}
-        </span>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <span />
         <Link
           href="/controls"
-          className="inline-flex items-center gap-1 font-semibold text-navy-700 underline-offset-2 hover:underline"
+          className="inline-flex items-center gap-1 font-semibold text-primary underline-offset-2 hover:underline"
         >
           {t("applicability.viewControls")}
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -157,7 +153,11 @@ function PackCard({ assessment }: { assessment: Assessment }) {
 }
 
 export default function ApplicabilityPage() {
+  const { hasRole } = useAuth();
   const [packs, setPacks] = useState<PackApplicability[]>([]);
+  const [applied, setApplied] = useState<ApplicabilityAnswersState | null>(null);
+  const [applyBusy, setApplyBusy] = useState(false);
+  const [applyNotice, setApplyNotice] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Answers>(EMPTY_ANSWERS);
   const [restored, setRestored] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -169,9 +169,25 @@ export default function ApplicabilityPage() {
       .then((res) => setPacks(res.packs))
       .catch((err) => setError(err instanceof Error ? err.message : t("applicability.loadFailed")))
       .finally(() => setLoading(false));
+    api
+      .applicabilityAnswers()
+      .then((state) => {
+        setApplied(state);
+        // Answers already applied to posture are the workspace's
+        // answers: show those, not a stale browser copy.
+        if (state.applied && state.answers) {
+          setAnswers({
+            regions: state.answers.regions,
+            personalData: state.answers.personalData,
+            wantsStandard: state.answers.wantsStandard,
+          });
+        }
+      })
+      .catch(() => setApplied(null));
   }, []);
 
-  // Answers stay in this browser only. Nothing about them is sent to the server.
+  // Answers stay in this browser until the user explicitly applies
+  // them to posture; only then are they saved for the workspace.
   useEffect(() => {
     try {
       setAnswers(parseSavedAnswers(window.localStorage.getItem(STORAGE_KEY)));
@@ -195,6 +211,42 @@ export default function ApplicabilityPage() {
   const ranked = useMemo(() => (complete ? rankPacks(packs, answers) : []), [complete, packs, answers]);
   const counts = useMemo(() => countByVerdict(ranked), [ranked]);
 
+  const handleApply = async () => {
+    if (!complete || applyBusy) return;
+    setApplyBusy(true);
+    setError(null);
+    setApplyNotice(null);
+    try {
+      const state = await api.applyApplicabilityAnswers(answers);
+      setApplied(state);
+      setApplyNotice(
+        state.excluded_frameworks.length > 0
+          ? t("applicability.appliedNotice").replace("{frameworks}", () =>
+              state.excluded_frameworks.join(", ")
+            )
+          : t("applicability.appliedNoneExcluded")
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("applicability.applyFailed"));
+    } finally {
+      setApplyBusy(false);
+    }
+  };
+
+  const handleClearApplied = async () => {
+    if (applyBusy) return;
+    setApplyBusy(true);
+    setError(null);
+    try {
+      setApplied(await api.clearApplicabilityAnswers());
+      setApplyNotice(t("applicability.clearedNotice"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("applicability.applyFailed"));
+    } finally {
+      setApplyBusy(false);
+    }
+  };
+
   const toggleRegion = (code: string) =>
     setAnswers((prev) => {
       const current = prev.regions ?? [];
@@ -206,13 +258,17 @@ export default function ApplicabilityPage() {
     <AppShell>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-navy-900">{t("applicability.title")}</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-600">{t("applicability.subtitle")}</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-primary">{t("applicability.title")}</h1>
+          <p className="mt-1 max-w-3xl text-sm text-muted">{t("applicability.subtitle")}</p>
         </div>
         <button
           type="button"
-          onClick={() => setAnswers(EMPTY_ANSWERS)}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy-800 shadow-2xs transition hover:border-navy-300"
+          onClick={() => {
+            setAnswers(EMPTY_ANSWERS);
+            setApplyNotice(null);
+            if (applied?.applied && hasRole("editor")) void handleClearApplied();
+          }}
+          className="inline-flex items-center gap-2 rounded-xl border border-line-strong bg-card px-3.5 py-2 text-xs font-semibold text-primary shadow-2xs transition hover:border-line-strong"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           {t("applicability.reset")}
@@ -221,7 +277,7 @@ export default function ApplicabilityPage() {
 
       <div
         role="note"
-        className="mt-5 flex gap-3 rounded-2xl border border-saffron-200 bg-saffron-50/70 p-4 text-sm text-saffron-700"
+        className="mt-5 flex gap-3 rounded-2xl border border-accent-line bg-accent-soft p-4 text-sm text-accent-strong"
       >
         <Scale className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div>
@@ -231,7 +287,7 @@ export default function ApplicabilityPage() {
       </div>
 
       {error && (
-        <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div role="alert" className="mt-4 rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-strong">
           {error}
         </div>
       )}
@@ -239,24 +295,24 @@ export default function ApplicabilityPage() {
       {loading ? (
         <div className="mt-6 space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-2xl bg-white" />
+            <div key={i} className="h-24 animate-pulse rounded-2xl bg-card" />
           ))}
         </div>
       ) : packs.length === 0 && !error ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm font-medium text-slate-500 shadow-card">
+        <div className="mt-6 rounded-2xl border border-dashed border-line-strong bg-card p-10 text-center text-sm font-medium text-muted shadow-card">
           {t("applicability.noPacks")}{" "}
-          <Link href="/plugins?install=1" className="font-semibold text-navy-700 underline">
+          <Link href="/plugins?install=1" className="font-semibold text-primary underline">
             {t("applicability.installPack")}
           </Link>
         </div>
       ) : (
         <>
           <div className="mt-6 grid gap-4 lg:grid-cols-3">
-            <fieldset className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card">
-              <legend className="float-left w-full text-sm font-bold text-navy-900">
+            <fieldset className="rounded-2xl border border-line bg-card p-5 shadow-card">
+              <legend className="float-left w-full text-sm font-bold text-primary">
                 {t("applicability.q1.legend")}
               </legend>
-              <p className="clear-both pt-1 text-xs text-slate-500">{t("applicability.q1.hint")}</p>
+              <p className="clear-both pt-1 text-xs text-muted">{t("applicability.q1.hint")}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {regions.map((region) => {
                   const selected = answers.regions?.includes(region.code) ?? false;
@@ -297,14 +353,56 @@ export default function ApplicabilityPage() {
           </div>
 
           <section className="mt-8" aria-live="polite">
-            <h2 className="text-base font-bold tracking-tight text-navy-900">{t("applicability.resultsHeading")}</h2>
+            <h2 className="text-base font-bold tracking-tight text-primary">{t("applicability.resultsHeading")}</h2>
             {!complete ? (
-              <p className="mt-2 rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">
+              <p className="mt-2 rounded-2xl border border-dashed border-line-strong bg-card p-6 text-sm text-muted">
                 {t("applicability.answerAll")}
               </p>
             ) : (
               <>
-                <p className="mt-1 text-xs text-slate-600">
+                <div className="mt-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+                  <p className="text-xs leading-relaxed text-muted">
+                    {applied?.applied
+                      ? applied.excluded_frameworks.length > 0
+                        ? t("applicability.appliedNotice").replace(
+                            "{frameworks}",
+                            () => applied.excluded_frameworks.join(", ")
+                          )
+                        : t("applicability.appliedNoneExcluded")
+                      : t("applicability.notApplied")}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    {t("applicability.applyHint")}
+                  </p>
+                  {applyNotice && (
+                    <p role="status" className="mt-2 text-xs font-semibold text-success-strong">
+                      {applyNotice}
+                    </p>
+                  )}
+                  {hasRole("editor") && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={applyBusy}
+                        onClick={() => void handleApply()}
+                        className="rounded-xl bg-action px-4 py-2 text-xs font-semibold text-action-text shadow-sm transition hover:bg-action-hover disabled:opacity-60"
+                      >
+                        {t("applicability.applyToPosture")}
+                      </button>
+                      {applied?.applied && (
+                        <button
+                          type="button"
+                          disabled={applyBusy}
+                          onClick={() => void handleClearApplied()}
+                          className="rounded-xl border border-line-strong bg-card px-4 py-2 text-xs font-semibold text-primary transition hover:bg-surface-muted disabled:opacity-60"
+                        >
+                          {t("applicability.clearApplied")}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <p className="mt-3 text-xs text-muted">
                   {(["recommended", "check", "optional", "unlikely", "unknown"] as const)
                     .filter((v) => counts[v] > 0)
                     .map((v) => `${counts[v]} ${t(`applicability.verdict.${v}`).toLowerCase()}`)
@@ -315,7 +413,7 @@ export default function ApplicabilityPage() {
                     <PackCard key={assessment.pack.plugin_id} assessment={assessment} />
                   ))}
                 </ul>
-                <p className="mt-4 text-xs leading-relaxed text-slate-500">{t("applicability.footnote")}</p>
+                <p className="mt-4 text-xs leading-relaxed text-muted">{t("applicability.footnote")}</p>
               </>
             )}
           </section>

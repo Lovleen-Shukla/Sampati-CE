@@ -96,6 +96,12 @@ controls:
     - field: requirements_register_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: GV.OC-03
@@ -236,6 +242,12 @@ controls:
     - field: risk_appetite_defined
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: GV.RM-02
@@ -373,6 +385,12 @@ controls:
     - field: risk_method_documented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: GV.RM-06
@@ -465,7 +483,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: govern-roles
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -477,6 +495,12 @@ controls:
     - field: roles_defined
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: GV.RR-02
@@ -569,7 +593,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: govern-policy
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -581,6 +605,12 @@ controls:
     - field: policy_approved_and_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: GV.PO-01
@@ -604,7 +634,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: govern-policy
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - security_policy
@@ -616,6 +646,12 @@ controls:
     - field: policy_review_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: GV.PO-02
@@ -638,7 +674,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: govern-oversight
-  severity: medium
+  severity: low
   owner_role_hint: compliance_officer
   requires:
   - audit_record
@@ -673,7 +709,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: govern-oversight
-  severity: medium
+  severity: low
   owner_role_hint: compliance_officer
   requires:
   - audit_record
@@ -755,6 +791,12 @@ controls:
     - field: supplier_risk_process_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: GV.SC-01
@@ -864,6 +906,12 @@ controls:
     - field: supplier_prioritisation_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: GV.SC-04
@@ -968,6 +1016,12 @@ controls:
     - field: supplier_reviews_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: GV.SC-07
@@ -1097,7 +1151,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: identify-asset-management
-  severity: medium
+  severity: low
   owner_role_hint: it_admin
   requires:
   - asset_inventory
@@ -1109,6 +1163,12 @@ controls:
     - field: hardware_inventory_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: ID.AM-01
@@ -1130,7 +1190,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: identify-asset-management
-  severity: medium
+  severity: low
   owner_role_hint: it_admin
   requires:
   - asset_inventory
@@ -1142,6 +1202,12 @@ controls:
     - field: software_inventory_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: ID.AM-02
@@ -1175,6 +1241,12 @@ controls:
     - field: data_flow_map_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: ID.AM-03
@@ -1208,6 +1280,12 @@ controls:
     - field: supplier_services_inventory_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: ID.AM-04
@@ -1266,7 +1344,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: identify-asset-management
-  severity: medium
+  severity: low
   owner_role_hint: data_owner
   requires:
   - data_inventory
@@ -1278,6 +1356,12 @@ controls:
     - field: data_inventory_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: ID.AM-07
@@ -1345,6 +1429,12 @@ controls:
     - field: vulnerability_management_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: ID.RA-01
@@ -1378,6 +1468,12 @@ controls:
     - field: threat_intelligence_process_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: ID.RA-02
@@ -1513,6 +1609,12 @@ controls:
     - field: risk_responses_tracked
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: ID.RA-06
@@ -1546,6 +1648,12 @@ controls:
     - field: change_management_enforced
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: ID.RA-07
@@ -1579,6 +1687,12 @@ controls:
     - field: disclosure_process_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: ID.RA-08
@@ -1781,6 +1895,12 @@ controls:
     - field: incident_plan_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: ID.IM-04
@@ -1815,6 +1935,13 @@ controls:
     - field: identity_lifecycle_managed
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.AA-01
@@ -1944,7 +2071,7 @@ controls:
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: protect-access-control
-  severity: critical
+  severity: high
   owner_role_hint: it_admin
   requires:
   - access_control_config
@@ -1956,6 +2083,13 @@ controls:
     - field: least_privilege_enforced
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.AA-05
@@ -1990,6 +2124,13 @@ controls:
     - field: entry_controls_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.AA-06
@@ -2023,6 +2164,12 @@ controls:
     - field: training_completion_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.AT-01
@@ -2095,6 +2242,13 @@ controls:
     - field: encryption_at_rest
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.DS-01
@@ -2128,6 +2282,13 @@ controls:
     - field: encryption_in_transit
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.DS-02
@@ -2197,6 +2358,13 @@ controls:
     - field: backups_tested_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.DS-11
@@ -2230,6 +2398,13 @@ controls:
     - field: secure_baselines_applied
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.PS-01
@@ -2319,7 +2494,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: protect-platform-security
-  severity: medium
+  severity: low
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -2367,6 +2542,13 @@ controls:
     - field: software_installation_controlled
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.PS-05
@@ -2400,6 +2582,13 @@ controls:
     - field: secure_sdlc_applied
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.PS-06
@@ -2505,6 +2694,12 @@ controls:
     - field: redundancy_in_place
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.IR-03
@@ -2538,6 +2733,12 @@ controls:
     - field: capacity_monitoring_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: PR.IR-04
@@ -2559,7 +2760,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: detect-monitoring
-  severity: critical
+  severity: high
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -2571,6 +2772,13 @@ controls:
     - field: network_monitoring_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: DE.CM-01
@@ -2604,6 +2812,13 @@ controls:
     - field: physical_monitoring_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: DE.CM-02
@@ -2710,6 +2925,13 @@ controls:
     - field: endpoint_monitoring_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: DE.CM-09
@@ -2778,6 +3000,12 @@ controls:
     - field: log_correlation_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: DE.AE-03
@@ -2799,7 +3027,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not
     verified assurance (see ../ASSURANCE_LABELING.md).'
   category: detect-event-analysis
-  severity: high
+  severity: medium
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -2913,6 +3141,12 @@ controls:
     - field: incident_criteria_defined
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: DE.AE-08
@@ -2934,7 +3168,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: respond-management
-  severity: high
+  severity: medium
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -3366,7 +3600,7 @@ controls:
     a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values, unless
     stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: recover-execution
-  severity: high
+  severity: medium
   owner_role_hint: it_admin
   requires:
   - backup_config
@@ -3447,6 +3681,12 @@ controls:
     - field: backup_integrity_verified
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: NIST CSF 2.0 (CSWP 29)
     clause: RC.RP-03

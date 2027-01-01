@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Liveness probe */
+        /** Liveness probe with version, schema version and startup migration status (including the automatic pre-migration backup file name when an upgrade ran) */
         get: {
             parameters: {
                 query?: never;
@@ -79,7 +79,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Database readiness probe */
+        /** Database readiness probe with version, schema version and startup migration status */
         get: {
             parameters: {
                 query?: never;
@@ -391,6 +391,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/applicability/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Applicability answers applied to the posture denominator, if any */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Applied applicability answers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Apply applicability answers to posture: frameworks judged unlikely to apply leave the overall denominator (editor) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Applied answers with per-framework verdicts and excluded frameworks */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Stop applying applicability answers to posture (editor) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cleared applicability answers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/applicability/packs": {
         parameters: {
             query?: never;
@@ -434,7 +504,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List immutable audit trail events */
+        /** List immutable, hash-chained audit trail events (sign-in failures, downloads and assistant queries included) */
         get: {
             parameters: {
                 query?: never;
@@ -463,6 +533,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/audit-events/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recompute the audit hash chain for your organisation (admin). Reports event count, erasure-redacted count and head hash; a broken chain is an error naming the first broken link. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Chain valid */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Admin role required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Chain broken: history was edited, deleted or reordered */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/bootstrap": {
         parameters: {
             query?: never;
@@ -480,7 +598,22 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        admin_email: string;
+                        admin_name: string;
+                        admin_password: string;
+                        /** @description Two-letter country code such as IN, AE or US; defaults to IN for older clients and is editable later in Settings */
+                        country?: string;
+                        entity_name: string;
+                        focus_framework?: string | null;
+                        /** @description Shown on reports; editable later in Settings */
+                        industry?: string;
+                        org_name: string;
+                    };
+                };
+            };
             responses: {
                 /** @description Bootstrapped */
                 201: {
@@ -515,7 +648,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rotate current user password and revoke prior session token */
+        /** Rotate current user password and revoke every other session */
         post: {
             parameters: {
                 query?: never;
@@ -551,7 +684,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Authenticate user with email and password */
+        /** Authenticate user with email and password. The session token is returned only in the HttpOnly session cookie, never in the response body */
         post: {
             parameters: {
                 query?: never;
@@ -633,7 +766,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Fetch authenticated user profile */
+        /** Fetch authenticated user profile, including session_expires_at so the dashboard can warn before the session ends */
         get: {
             parameters: {
                 query?: never;
@@ -657,6 +790,119 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List this user's live sign-in sessions, marking the current one */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sessions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sessions/revoke-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign out everywhere: revoke every session for this user, including the current one */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description All sessions revoked and session cookie cleared */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke one of this user's sessions by id */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Session revoked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Session not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -698,18 +944,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/controls": {
+    "/v1/common-controls": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List compliance controls */
+        /** List common controls with status, coverage and posture */
         get: {
             parameters: {
                 query?: {
+                    category?: string;
+                    status?: "pass" | "fail" | "partial" | "unknown";
                     framework?: string;
+                    /** @description Search id and title */
+                    q?: string;
                 };
                 header?: never;
                 path?: never;
@@ -717,13 +967,204 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Controls */
+                /** @description Common controls */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
+                        "application/json": components["schemas"]["CommonControlList"];
+                    };
+                };
+                /** @description Invalid status filter */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/common-controls/posture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overall common-control posture plus per-framework coverage and posture */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Common control posture */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CommonControlPostureResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/common-controls/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one common control with its mapped framework requirements */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Common control detail */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CommonControlDetail"];
+                    };
+                };
+                /** @description Common control not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List compliance controls (one page; filters and search apply across the whole catalogue before paging) */
+        get: {
+            parameters: {
+                query?: {
+                    framework?: string;
+                    severity?: string;
+                    category?: string;
+                    /** @description Evidence requirement; empty selects controls with none */
+                    requirement?: string;
+                    search?: string;
+                    /** @description Page size, default 50, clamped to 1..100 */
+                    limit?: number;
+                    /** @description Alias for limit */
+                    per_page?: number;
+                    /** @description Rows to skip */
+                    offset?: number;
+                    /** @description 1-based page number (alternative to offset) */
+                    page?: number;
+                    sort?: string;
+                    order?: "asc" | "desc";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of controls; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache). */
+                200: {
+                    headers: {
+                        /** @description Page size used */
+                        "X-Limit"?: number;
+                        /** @description Rows skipped */
+                        "X-Offset"?: number;
+                        /** @description Rows matching the filters across the whole dataset */
+                        "X-Total-Count"?: number;
+                        /** @description Pages at this page size */
+                        "X-Total-Pages"?: number;
+                        [name: string]: unknown;
+                    };
+                    content: {
                         "application/json": components["schemas"]["Control"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/controls/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Controls aggregates (totals, framework counts, evidence-requirement coverage) for the same filters as GET /v1/controls */
+        get: {
+            parameters: {
+                query?: {
+                    framework?: string;
+                    severity?: string;
+                    category?: string;
+                    requirement?: string;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Controls summary */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ControlsSummary"];
                     };
                 };
             };
@@ -774,6 +1215,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/controls/{control_id}/evidence-guidance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which evidence is missing for a control and what provides it (unevaluated is unknown, not failing) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    control_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Evidence guidance */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ControlEvidenceGuidance"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/demo": {
         parameters: {
             query?: never;
@@ -783,7 +1262,7 @@ export interface paths {
         };
         /**
          * Whether a demo workspace exists and what it was seeded with
-         * @description The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with a demo session token to call any other endpoint against it.
+         * @description The demo workspace is a separate workspace with its own database, filled with fictional sample data. Send `X-Sampati-Workspace: demo` together with the demo session cookie to call any other endpoint against it.
          */
         get: {
             parameters: {
@@ -1001,19 +1480,42 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List immutable evidence records */
+        /** List immutable evidence records (one page; filtering happens before the limit, older evidence is reachable via offset/page) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    evidence_type?: string;
+                    resource_id?: string;
+                    collection_status?: string;
+                    search?: string;
+                    /** @description Page size, default 50, clamped to 1..500 */
+                    limit?: number;
+                    /** @description Alias for limit */
+                    per_page?: number;
+                    /** @description Rows to skip */
+                    offset?: number;
+                    /** @description 1-based page number (alternative to offset) */
+                    page?: number;
+                    sort?: string;
+                    order?: "asc" | "desc";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Evidence */
+                /** @description One page of evidence; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache). */
                 200: {
                     headers: {
+                        /** @description Page size used */
+                        "X-Limit"?: number;
+                        /** @description Rows skipped */
+                        "X-Offset"?: number;
+                        /** @description Rows matching the filters across the whole dataset */
+                        "X-Total-Count"?: number;
+                        /** @description Pages at this page size */
+                        "X-Total-Pages"?: number;
                         [name: string]: unknown;
                     };
                     content: {
@@ -1037,19 +1539,41 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List manual evidence attestations and uploads */
+        /** List manual evidence attestations and uploads (one page) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    control_id?: string;
+                    common_control_id?: string;
+                    search?: string;
+                    /** @description Page size, default 50, clamped to 1..500 */
+                    limit?: number;
+                    /** @description Alias for limit */
+                    per_page?: number;
+                    /** @description Rows to skip */
+                    offset?: number;
+                    /** @description 1-based page number (alternative to offset) */
+                    page?: number;
+                    sort?: string;
+                    order?: "asc" | "desc";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Manual evidence */
+                /** @description One page of manual evidence; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache). */
                 200: {
                     headers: {
+                        /** @description Page size used */
+                        "X-Limit"?: number;
+                        /** @description Rows skipped */
+                        "X-Offset"?: number;
+                        /** @description Rows matching the filters across the whole dataset */
+                        "X-Total-Count"?: number;
+                        /** @description Pages at this page size */
+                        "X-Total-Pages"?: number;
                         [name: string]: unknown;
                     };
                     content: {
@@ -1059,7 +1583,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create manual attestation record (editor) */
+        /** Create manual attestation record (editor). Attestation and a future expiry (max one year, or the control review interval) are required; the control must exist in the stated framework and accept manual evidence */
         post: {
             parameters: {
                 query?: never;
@@ -1095,7 +1619,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload manual evidence file with SHA-256 verification (editor) */
+        /** Upload manual evidence file with SHA-256 verification (editor). Form fields attestation and expires_at are required, as for the JSON create */
         post: {
             parameters: {
                 query?: never;
@@ -1142,6 +1666,40 @@ export interface paths {
             requestBody?: never;
             responses: {
                 /** @description File download */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/evidence/upload-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manual evidence upload limits (maximum size and accepted extensions) for client-side validation */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Upload limits */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1252,6 +1810,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/exports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview what an export scope would contain without generating it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Export preview with row counts, readiness and sample rows */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown framework or status */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a stored export before it expires */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Export deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exports/{id}/download": {
         parameters: {
             query?: never;
@@ -1295,24 +1930,57 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List filtered compliance findings */
+        /** List filtered compliance findings (one page; filters, search and sort apply across the whole dataset before paging) */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    status?: string;
+                    severity?: string;
+                    framework?: string;
+                    control_id?: string;
+                    remediation_status?: "open" | "in_progress" | "accepted_risk" | "false_positive" | "remediated";
+                    owner_user_id?: string;
+                    search?: string;
+                    /** @description Page size, default 50, clamped to 1..100 */
+                    limit?: number;
+                    /** @description Alias for limit */
+                    per_page?: number;
+                    /** @description Rows to skip */
+                    offset?: number;
+                    /** @description 1-based page number (alternative to offset) */
+                    page?: number;
+                    sort?: string;
+                    order?: "asc" | "desc";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Findings */
+                /** @description One page of findings; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache). */
                 200: {
                     headers: {
+                        /** @description Page size used */
+                        "X-Limit"?: number;
+                        /** @description Rows skipped */
+                        "X-Offset"?: number;
+                        /** @description Rows matching the filters across the whole dataset */
+                        "X-Total-Count"?: number;
+                        /** @description Pages at this page size */
+                        "X-Total-Pages"?: number;
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": components["schemas"]["Finding"][];
                     };
+                };
+                /** @description Invalid sort, order or page */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -1393,7 +2061,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update finding owner or triage note (editor) */
+        /** Update finding owner, triage note, due date or remediation status with reason (editor); note and decision changes are recorded in history */
         patch: {
             parameters: {
                 query?: never;
@@ -1535,7 +2203,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Fetch Sampati Plugin Marketplace index (verified & commit-pinned unverified listings) */
+        /** Fetch Sampati Plugin Marketplace index (signature-authenticated registry, verified & commit-pinned unverified listings) */
         get: {
             parameters: {
                 query?: never;
@@ -1571,7 +2239,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify SHA-256 + pinned commit SHA and install a Marketplace plugin persistently (admin) */
+        /** Verify registry signature, archive source binding and approved version/commit/SHA-256 pin, then atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes */
         post: {
             parameters: {
                 query?: never;
@@ -1590,6 +2258,80 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fetch organisation details shown on reports */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Organisation profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrganizationProfile"];
+                    };
+                };
+            };
+        };
+        /** Correct organisation name, entity name, industry and country after setup (admin only) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrganizationProfile"];
+                };
+            };
+            responses: {
+                /** @description Updated organisation profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrganizationProfile"];
+                    };
+                };
+                /** @description Empty name or industry, or country is not a two-letter code */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Admin role required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1625,6 +2367,65 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/overview/focus-framework": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose or clear the focus framework whose posture headlines the dashboard (admin only) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Framework name, or null to clear */
+                        framework?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Focus framework saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            focus_framework?: string | null;
+                        };
+                    };
+                };
+                /** @description Unknown or unassigned framework */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Admin role required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -1853,7 +2654,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create platform plugin instance (admin) */
+        /** Create platform plugin instance after strict config validation and a successful credential health check; a failed test saves nothing (admin) */
         post: {
             parameters: {
                 query?: never;
@@ -1913,7 +2714,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update plugin instance (admin) */
+        /** Update plugin instance; configuration changes are re-validated and credentials re-tested before saving (admin) */
         patch: {
             parameters: {
                 query?: never;
@@ -1985,7 +2786,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rotate encrypted secret field on plugin instance (admin) */
+        /** Rotate encrypted secret field after testing the new secret; a failed test keeps the previous secret (admin) */
         post: {
             parameters: {
                 query?: never;
@@ -2059,7 +2860,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Discover plugins from directory and reconcile controls and law chunks (admin) */
+        /** Discover plugins, re-verify installed files against recorded hashes, and reconcile controls and law chunks (admin) */
         post: {
             parameters: {
                 query?: never;
@@ -2556,6 +3357,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/setup/first-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Guided first-evidence setup checklist for a framework: bundled local collector, manual uploads, then the specific connector per evidence type */
+        get: {
+            parameters: {
+                query?: {
+                    framework?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description First-evidence checklist */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirstEvidenceChecklist"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/setup/local-collector/collect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the bundled local-system reference collector (single-host detected facts), persist evidence and re-evaluate */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Collected records and evaluation counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users": {
         parameters: {
             query?: never;
@@ -2648,6 +3521,63 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/v1/users/{id}/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Erase one user's personal data (admin, never yourself or the last active admin). Account anonymised, audit personal data redacted with the hash chain intact, evidence contents retained as the compliance record. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Erasure summary with redaction counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Self-erasure, last active admin, or already erased */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Admin role required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description User not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/webhook-deliveries/{id}/attempts": {
@@ -2858,6 +3788,8 @@ export interface components {
             target: string;
         };
         AuthStatus: {
+            /** @description Installed framework names, for the setup focus-framework picker */
+            available_frameworks?: string[];
             bootstrapped: boolean;
             capabilities?: {
                 [key: string]: unknown;
@@ -2867,11 +3799,90 @@ export interface components {
             /** @enum {string} */
             workspace?: "primary" | "demo";
         };
+        CommonControlCoverage: {
+            common_controls: number;
+            coverage_percent: number;
+            mapped_controls: number;
+            mappings: number;
+            mappings_by_type: {
+                [key: string]: number;
+            };
+            total_controls: number;
+            unmapped_controls: number;
+        };
+        CommonControlDetail: {
+            common_control: components["schemas"]["CommonControlSummary"];
+            coverage: components["schemas"]["CommonControlCoverage"];
+            mapped_controls: components["schemas"]["MappedControl"][];
+        };
+        CommonControlList: {
+            common_controls: components["schemas"]["CommonControlSummary"][];
+            coverage: components["schemas"]["CommonControlCoverage"];
+            posture: components["schemas"]["CommonControlPosture"];
+        };
+        CommonControlOverview: {
+            coverage_percent: number;
+            fail_count: number;
+            mapped_controls: number;
+            partial_count: number;
+            pass_count: number;
+            posture_score: number;
+            total: number;
+            total_controls: number;
+            unknown_count: number;
+        };
+        CommonControlPosture: {
+            fail_count: number;
+            partial_count: number;
+            pass_count: number;
+            posture_score: number;
+            total: number;
+            unknown_count: number;
+        };
+        CommonControlPostureResponse: {
+            coverage: components["schemas"]["CommonControlCoverage"];
+            frameworks: components["schemas"]["FrameworkCoverage"][];
+            overall: components["schemas"]["CommonControlPosture"];
+        };
+        CommonControlSummary: {
+            category: string;
+            covers_count: number;
+            /** @enum {string} */
+            definition_status: "active" | "deprecated";
+            description: string;
+            evidence_freshness: {
+                [key: string]: unknown;
+            } | null;
+            evidence_ids: string[];
+            evidence_types: string[];
+            framework_count: number;
+            frameworks: string[];
+            id: string;
+            last_seen: string | null;
+            manual_evidence: {
+                [key: string]: unknown;
+            } | null;
+            mapped_control_count: number;
+            mapped_controls: components["schemas"]["MappedControl"][];
+            mapping_type_counts: {
+                [key: string]: number;
+            };
+            owner_role_hint: string;
+            reason: string;
+            review_interval_days: number;
+            /** @enum {string} */
+            status: "pass" | "fail" | "partial" | "unknown";
+            title: string;
+            version: number;
+        };
         Control: {
             category: string;
             citations: Record<string, never>[];
             control_id: string;
             description: string;
+            evidence_count?: number;
+            evidence_guidance?: components["schemas"]["ControlEvidenceGuidance"] | null;
+            findings_count?: number;
             framework: string;
             framework_version: string;
             id: string;
@@ -2884,7 +3895,27 @@ export interface components {
             rule: Record<string, never>;
             /** @enum {string} */
             severity: "critical" | "high" | "medium" | "low";
+            /** @enum {string} */
+            status?: "pass" | "fail" | "partial" | "unknown" | "accepted_risk" | "false_positive";
             title: string;
+        };
+        ControlEvidenceGuidance: {
+            control_id: string;
+            framework: string;
+            missing: components["schemas"]["MissingEvidence"][];
+            /** @enum {string} */
+            mode: "manual" | "automated";
+            summary: string;
+        };
+        ControlsSummary: {
+            controls_on_shared_requirements: number;
+            distinct_frameworks: number;
+            distinct_requirements: number;
+            frameworks: components["schemas"]["FrameworkCount"][];
+            requirement_coverage: components["schemas"]["RequirementCoverage"][];
+            requirements: components["schemas"]["RequirementCoverage"][];
+            shared_requirements: number;
+            total: number;
         };
         CreatedApiKey: components["schemas"]["ApiKeyMetadata"] & {
             key: string;
@@ -2903,10 +3934,9 @@ export interface components {
             packs: number;
             seeded_at: string;
         };
+        /** @description The demo session token travels only in its HttpOnly cookie (Set-Cookie), never in this body. */
         DemoSession: {
-            access_token: string;
             summary: components["schemas"]["DemoSeedSummary"];
-            token_type: string;
             user: components["schemas"]["User"];
         };
         DemoStatus: {
@@ -2947,6 +3977,7 @@ export interface components {
             checksum: string;
             created_at: string;
             created_by: string;
+            expires_at: string;
             /** @enum {string} */
             format: "csv" | "json" | "pdf";
             id: string;
@@ -2958,6 +3989,8 @@ export interface components {
             control_id: string;
             control_title: string;
             details: Record<string, never>;
+            /** Format: date */
+            due_date: string | null;
             entity_id: string;
             evidence_ids: string[];
             first_seen: string;
@@ -2969,6 +4002,9 @@ export interface components {
             owner_user_id?: string | null;
             reason: string;
             remediation: string;
+            remediation_reason: string;
+            /** @enum {string} */
+            remediation_status: "open" | "in_progress" | "accepted_risk" | "false_positive" | "remediated";
             resource_id: string;
             /** @enum {string} */
             severity: "critical" | "high" | "medium" | "low";
@@ -2981,8 +4017,48 @@ export interface components {
             evidence: components["schemas"]["EvidenceRecord"][];
             history: Record<string, never>[];
         };
+        FirstEvidenceChecklist: {
+            automated_controls: number;
+            enterprise_note: string;
+            framework: string | null;
+            manual_controls: number;
+            steps: {
+                action: string;
+                controls_affected: number;
+                done: boolean;
+                evidence_types: string[];
+                id: string;
+                /** @enum {string} */
+                route: "bundled_local_collector" | "connector" | "manual_upload" | "connector_or_manual";
+                title: string;
+            }[];
+            total_controls: number;
+        };
+        FrameworkCount: {
+            count: number;
+            framework: string;
+        };
+        FrameworkCoverage: {
+            coverage_percent: number;
+            fail_count: number;
+            framework: string;
+            framework_version: string;
+            mapped_controls: number;
+            partial_count: number;
+            pass_count: number;
+            posture_score: number;
+            total_controls: number;
+            unknown_count: number;
+            unmapped_controls: number;
+        };
         FrameworkSummary: {
+            /** @description False when applied applicability answers exclude this framework from overall posture */
+            applicable: boolean;
+            catalog_control_count: number;
+            /** @description Controls counted in the posture denominator */
             control_count: number;
+            /** @description Controls kept out of the denominator by accepted-risk or false-positive decisions */
+            excluded_control_count: number;
             fail_count: number;
             framework: string;
             framework_version: string;
@@ -3004,12 +4080,18 @@ export interface components {
             status: string;
             target_id?: string | null;
         };
+        /** @description The session token travels only in the HttpOnly session cookie (Set-Cookie), never in this body. */
         LoginResponse: {
-            access_token: string;
-            token_type: string;
+            /**
+             * Format: date-time
+             * @description When the issued session ends, so the dashboard can warn before expiry
+             */
+            session_expires_at?: string;
             user: components["schemas"]["User"];
         };
         ManualEvidence: {
+            attestation: string;
+            common_control_id: string | null;
             content_hash: string;
             control_id: string;
             created_at: string;
@@ -3025,6 +4107,26 @@ export interface components {
             summary: string;
             title: string;
         };
+        MappedControl: {
+            /** @enum {string} */
+            confidence: "high" | "medium" | "low";
+            control_id: string;
+            delta: {
+                [key: string]: unknown;
+            } | null;
+            /** @enum {string|null} */
+            finding_status: "pass" | "fail" | "partial" | "unknown" | null;
+            framework: string;
+            framework_version: string;
+            /** @enum {string} */
+            mapping_type: "equivalent" | "subset" | "superset" | "related";
+            pack: string;
+            severity: string | null;
+            source: string;
+            /** @enum {string|null} */
+            status: "pass" | "fail" | "partial" | "unknown" | null;
+            title: string | null;
+        };
         MappingSuggestionResponse: {
             assistive_only: boolean;
             mode: string;
@@ -3037,6 +4139,15 @@ export interface components {
             retrieved_clauses: Record<string, never>[];
             suggestions: Record<string, never>[];
         };
+        MissingEvidence: {
+            action: string;
+            evidence_type: string;
+            present: boolean;
+            provider: string;
+            required_fields: string[];
+            /** @enum {string} */
+            route: "bundled_local_collector" | "connector" | "manual_upload" | "connector_or_manual";
+        };
         NewApiKey: {
             expires_at?: string | null;
             name: string;
@@ -3047,6 +4158,21 @@ export interface components {
             destination_url: string;
             events: ("finding.created" | "evidence.collected" | "posture.changed")[];
         };
+        NextAction: {
+            control_id: string;
+            days_until_expiry: number | null;
+            detail: string;
+            expires_at: string | null;
+            kind: string;
+            title: string;
+        };
+        OrganizationProfile: {
+            /** @description Two-letter country code such as IN, AE or US */
+            country: string;
+            entity_name: string;
+            industry: string;
+            org_name: string;
+        };
         OverallPosturePoint: {
             control_count: number;
             /** Format: date */
@@ -3055,9 +4181,20 @@ export interface components {
             posture_score: number;
         };
         Overview: {
+            common_control_posture: components["schemas"]["CommonControlOverview"];
             edition: string;
             entity_name: string;
+            focus_framework: string | null;
             frameworks: components["schemas"]["FrameworkSummary"][];
+            has_evidence: boolean;
+            headline_evaluated_controls: number;
+            headline_framework: string | null;
+            headline_pass_count: number;
+            headline_posture_score: number;
+            /** @enum {string} */
+            headline_state: "not_evaluated" | "evaluated";
+            headline_total_controls: number;
+            next_actions: components["schemas"]["NextAction"][];
             organization_name: string;
             overall_posture_score: number;
             plugin_counts: {
@@ -3079,7 +4216,6 @@ export interface components {
             framework_version: string;
             name: string;
             plugin_id: string;
-            review_status: string;
             scope: components["schemas"]["PackScope"] | null;
         };
         PackApplicabilityList: {
@@ -3193,17 +4329,48 @@ export interface components {
             pass_count: number;
             total_controls: number;
         };
+        RequirementCoverage: {
+            control_count: number;
+            frameworks: components["schemas"]["FrameworkCount"][];
+            requirement: string;
+        };
+        SessionInfo: {
+            client_ip?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            current: boolean;
+            /** Format: date-time */
+            expires_at: string;
+            id: string;
+            /** Format: date-time */
+            last_seen_at: string;
+            user_agent?: string | null;
+        };
+        SessionList: {
+            sessions: components["schemas"]["SessionInfo"][];
+        };
         User: {
             created_at: string;
             default_entity_id: string;
+            /** @description Present on GET /v1/auth/me only */
+            edition?: string;
             email: string;
+            /** @description Light identity for the app shell; present on GET /v1/auth/me only */
+            entity_name?: string;
             full_name: string;
             id: string;
             is_active: boolean;
             last_login_at?: string | null;
             org_id: string;
+            /** @description Light identity for the app shell; present on GET /v1/auth/me only */
+            organization_name?: string;
             /** @enum {string} */
             role: "admin" | "editor" | "viewer";
+            /**
+             * Format: date-time
+             * @description When the current session ends; present on GET /v1/auth/me only
+             */
+            session_expires_at?: string;
         };
         WebhookAttempt: {
             attempted_at: string;

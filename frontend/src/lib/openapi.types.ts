@@ -4,11 +4,25 @@
  */
 
 export type EvaluationStatus = "pass" | "fail" | "partial" | "unknown";
+/** User decision on a finding, separate from its evaluation status. */
+export type RemediationStatus =
+  | "open"
+  | "in_progress"
+  | "accepted_risk"
+  | "false_positive"
+  | "remediated";
+/** A control's merged state: evaluation status, or the decision that
+ * covers every finding it has. */
+export type ControlStatus = EvaluationStatus | "accepted_risk" | "false_positive";
 export type Severity = "critical" | "high" | "medium" | "low";
 export type Role = "admin" | "editor" | "viewer";
 
 export type PublicScope = "controls:read" | "findings:read" | "evidence:read" | "posture:read";
-export type WebhookEventType = "finding.created" | "evidence.collected" | "posture.changed";
+export type WebhookEventType =
+  | "finding.created"
+  | "evidence.collected"
+  | "posture.changed"
+  | "collection.failed";
 
 export interface ApiKeyMetadata {
   id: string;
@@ -54,6 +68,22 @@ export interface User {
   is_active: boolean;
   last_login_at: string | null;
   created_at: string;
+  /** Present on GET /v1/auth/me: when the current session ends. */
+  session_expires_at?: string;
+  /** Present on GET /v1/auth/me: light identity for the app shell, so
+   * it never has to load the full overview just to name the workspace. */
+  organization_name?: string;
+  entity_name?: string;
+  edition?: string;
+}
+
+/** Organisation details shown on reports; editable in Settings. */
+export interface OrganizationProfile {
+  org_name: string;
+  entity_name: string;
+  industry: string;
+  /** Two-letter country code such as IN, AE or US. */
+  country: string;
 }
 
 export interface AuthStatus {
@@ -62,6 +92,7 @@ export interface AuthStatus {
   capabilities?: Record<string, unknown>;
   workspace?: "primary" | "demo";
   demo_available?: boolean;
+  available_frameworks?: string[];
 }
 
 export interface DemoSeedSummary {
@@ -83,16 +114,25 @@ export interface DemoStatus {
 }
 
 export interface DemoSession {
-  access_token: string;
-  token_type: string;
   user: User;
   summary: DemoSeedSummary;
 }
 
 export interface LoginResponse {
-  access_token: string;
-  token_type: string;
+  /** When the issued session ends, so the UI can warn before expiry. */
+  session_expires_at?: string;
   user: User;
+}
+
+/** One live sign-in session, from GET /v1/auth/sessions. */
+export interface SessionInfo {
+  id: string;
+  current: boolean;
+  client_ip?: string | null;
+  user_agent?: string | null;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
 }
 
 export interface AuditEvent {
@@ -109,12 +149,36 @@ export interface AuditEvent {
 export interface FrameworkSummary {
   framework: string;
   framework_version: string;
+  /** Controls counted in the posture denominator. */
   control_count: number;
+  catalog_control_count?: number;
   pass_count: number;
   fail_count: number;
   partial_count: number;
   unknown_count: number;
+  excluded_control_count?: number;
+  /** False when applied applicability answers exclude this framework
+   * from the overall posture denominator. */
+  applicable?: boolean;
   posture_score: number;
+}
+
+export interface ApplicabilityAnswersState {
+  applied: boolean;
+  answers: {
+    regions: string[] | null;
+    personalData: "yes" | "no" | "unsure" | null;
+    wantsStandard: "yes" | "no" | "unsure" | null;
+  } | null;
+  verdicts: Record<string, string>;
+  excluded_frameworks: string[];
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface UploadLimits {
+  max_upload_bytes: number;
+  allowed_extensions: string[];
 }
 
 export interface PostureHistoryPoint {
@@ -162,7 +226,6 @@ export interface PackApplicability {
   framework: string;
   framework_version: string;
   control_count: number;
-  review_status: string;
   scope: PackScope | null;
 }
 
@@ -171,6 +234,14 @@ export interface Overview {
   entity_name: string;
   edition: string;
   overall_posture_score: number;
+  focus_framework?: string | null;
+  headline_framework?: string | null;
+  headline_posture_score?: number;
+  headline_pass_count?: number;
+  headline_total_controls?: number;
+  headline_evaluated_controls?: number;
+  headline_state?: "not_evaluated" | "evaluated";
+  has_evidence?: boolean;
   total_controls: number;
   total_findings: number;
   status_counts: Record<string, number>;
@@ -178,6 +249,16 @@ export interface Overview {
   plugin_counts: Record<string, number>;
   frameworks: FrameworkSummary[];
   recent_audit_events: AuditEvent[];
+  next_actions?: NextAction[];
+}
+
+export interface NextAction {
+  kind: string;
+  title: string;
+  detail: string;
+  control_id: string;
+  expires_at: string | null;
+  days_until_expiry: number | null;
 }
 
 export interface ConfigField {
@@ -213,6 +294,8 @@ export interface PluginManifest {
   license: string;
   is_reference_fixture: boolean;
   permissions: PermissionDecl[];
+  /** Enforced by the sandbox egress proxy; absent/empty means no network access. */
+  allowed_hosts?: string[];
   provides_evidence_types: string[];
   requires_evidence_types: string[];
   framework: string | null;
@@ -239,6 +322,73 @@ export interface PluginInstance {
   updated_at: string;
 }
 
+export interface Paged<T> {
+  items: T[];
+  /** Rows matching the filters across the whole dataset (X-Total-Count). */
+  total: number;
+  limit: number;
+  offset: number;
+  totalPages: number;
+}
+
+export interface FrameworkCount {
+  framework: string;
+  count: number;
+}
+
+export interface RequirementCoverage {
+  requirement: string;
+  control_count: number;
+  frameworks: FrameworkCount[];
+}
+
+export interface ControlsSummary {
+  total: number;
+  frameworks: FrameworkCount[];
+  requirements: RequirementCoverage[];
+  requirement_coverage: RequirementCoverage[];
+  distinct_frameworks: number;
+  distinct_requirements: number;
+  shared_requirements: number;
+  controls_on_shared_requirements: number;
+}
+
+export interface MissingEvidence {
+  evidence_type: string;
+  present: boolean;
+  route: "bundled_local_collector" | "connector" | "manual_upload" | "connector_or_manual";
+  provider: string;
+  action: string;
+  required_fields: string[];
+}
+
+export interface ControlEvidenceGuidance {
+  control_id: string;
+  framework: string;
+  mode: string;
+  missing: MissingEvidence[];
+  summary: string;
+}
+
+export interface FirstEvidenceStep {
+  id: string;
+  title: string;
+  action: string;
+  route: MissingEvidence["route"];
+  evidence_types: string[];
+  controls_affected: number;
+  done: boolean;
+}
+
+export interface FirstEvidenceChecklist {
+  framework: string | null;
+  total_controls: number;
+  manual_controls: number;
+  automated_controls: number;
+  steps: FirstEvidenceStep[];
+  enterprise_note: string;
+}
+
 export interface Control {
   id: string;
   plugin_id: string;
@@ -256,6 +406,10 @@ export interface Control {
   citations: Array<{ source: string; clause: string; excerpt?: string; reviewed_by?: string; reviewed_at?: string }>;
   remediation: string;
   owner_role_hint: string;
+  evidence_guidance?: ControlEvidenceGuidance | null;
+  status?: ControlStatus;
+  findings_count?: number;
+  evidence_count?: number;
 }
 
 export interface EvidenceRecord {
@@ -284,6 +438,7 @@ export interface ManualEvidence {
   document_ref: string;
   file_type: string;
   summary: string;
+  attestation?: string;
   content_hash: string;
   submitted_by: string;
   expires_at: string | null;
@@ -292,6 +447,7 @@ export interface ManualEvidence {
   mime_type: string | null;
   size_bytes: number | null;
   created_at: string;
+  common_control_id?: string | null;
 }
 
 export interface FindingHistory {
@@ -301,6 +457,9 @@ export interface FindingHistory {
   reason: string;
   evidence_ids: string[];
   actor_id: string | null;
+  note?: string;
+  remediation_status?: RemediationStatus | null;
+  due_date?: string | null;
   created_at: string;
 }
 
@@ -321,6 +480,9 @@ export interface Finding {
   details: Record<string, unknown>;
   owner_user_id: string | null;
   triage_note: string;
+  due_date?: string | null;
+  remediation_status?: RemediationStatus;
+  remediation_reason?: string;
   first_seen: string;
   last_seen: string;
 }
@@ -342,6 +504,41 @@ export interface ExportRecord {
   checksum: string;
   row_count: number;
   created_at: string;
+  expires_at: string;
+}
+
+export interface ExportPreviewRow {
+  framework: string;
+  control_id: string;
+  control_title: string;
+  severity: string;
+  status: string;
+  is_unevaluated: boolean;
+}
+
+export interface ExportPreview {
+  framework: string | null;
+  status: string | null;
+  row_count: number;
+  total_controls: number;
+  pass_count: number;
+  fail_count: number;
+  partial_count: number;
+  unknown_count: number;
+  unevaluated_count: number;
+  evidence_reference_count: number;
+  citation_count: number;
+  readiness: {
+    audit_ready: boolean;
+    label: string;
+    note: string;
+    evaluated_controls: number;
+    unknown_controls: number;
+    unknown_share_percent: number;
+  };
+  warning: string | null;
+  recommended_framework: string | null;
+  sample_rows: ExportPreviewRow[];
 }
 
 export interface JobRun {
@@ -411,10 +608,26 @@ export interface InstalledPluginRecord {
   updated_at: string;
   control_count: number;
   removable: boolean;
+  /** verified | baselined | mismatch (files changed since install; disabled) */
+  integrity_status?: string;
+  warnings?: string[];
+  update_changes?: {
+    permissions_added?: string[];
+    permissions_removed?: string[];
+    permissions_escalated?: string[];
+    config_fields_added?: string[];
+    config_fields_removed?: string[];
+    config_fields_changed?: string[];
+    allowed_hosts_added?: string[];
+    allowed_hosts_removed?: string[];
+    evidence_types_added?: string[];
+    evidence_types_removed?: string[];
+  } | null;
   repository_url?: string | null;
   commit_sha?: string | null;
   artifact_sha256?: string | null;
   manifest_sha256?: string | null;
+  tree_sha256?: string | null;
   verified_by?: string | null;
   verified_at?: string | null;
 }
@@ -457,6 +670,7 @@ export interface MarketplaceListing {
   author: MarketplaceAuthor;
   latest_verified_version: string | null;
   permissions: PermissionDecl[];
+  allowed_hosts?: string[];
   provides_evidence_types: string[];
   requires_evidence_types: string[];
   framework?: string | null;
@@ -478,4 +692,25 @@ export interface MarketplaceFetchResponse {
   security_policy: MarketplaceSecurityPolicy | null;
   plugins: MarketplaceListing[];
   fetch_error: string | null;
+  /** True when listings come from the offline cache of the last good fetch. */
+  cached?: boolean;
+  cached_at?: string | null;
+  /**
+   * "verified" when the registry's detached Ed25519 signature checked out
+   * against a trusted key, "unsigned" when it could not be verified. A
+   * registry whose signature fails is never listed.
+   */
+  signature_status?: string;
+  /** Fingerprint of the trusted key that signed the registry, if verified. */
+  signing_key_id?: string | null;
+  /** SHA-256 of the exact registry bytes that were authenticated. */
+  registry_sha256?: string | null;
+  /** Plain-language trust explanation for the install UI. */
+  signature_detail?: string | null;
+}
+
+export interface PluginSandboxStatus {
+  mode: string;
+  os_enforced: boolean;
+  detail: string;
 }

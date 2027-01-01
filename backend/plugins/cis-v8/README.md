@@ -1,6 +1,6 @@
 # CIS Controls v8.1 Control Pack (IG1+IG2+IG3) (Sampati)
 
-**Draft for legal/expert (lawyer/CA/auditor) review. Not legal advice, not certification/assessment advice, and not a substitute for the official framework text.**
+**Not legal advice, not certification/assessment advice, and not a substitute for the official framework text.**
 
 - Files: `manifest.yaml` (v0.3.0) + `controls/controls.yaml`
 - **Count: 153 controls (116 yaml-rule, 37 manual-evidence). Before this audit: 153.**
@@ -30,3 +30,7 @@ access_control_config, asset_inventory, backup_config, data_inventory, encryptio
 - **Assurance:** yaml-boolean = attested, manual upload = evidence submitted pending review; neither is verified assurance (../ASSURANCE_LABELING.md). Evidence synonyms: ../EVIDENCE_REGISTRY.md.
 - **Gaps:** see ../GAPS_AND_NEXT_STEPS.md (this pack) - licensed/restricted text, legal/CA/CS review, applicability enforcement and evidence-plugin field mapping remain.
 <!-- REVIEW-LESSONS:END -->
+
+## Severity and rule-depth counts
+
+153 controls: 6 critical, 43 high, 74 medium, 30 low. Rule types: 37 manual-evidence, 111 YAML rules with two or more clauses, 5 single-clause YAML rules (measured count/percentage/retention checks). Severity is a Sampati triage default, not a framework value; the rating rationale, companion-clause fields (`coverage_percent`, `unapproved_exception_count`) and evaluator contract are documented in [docs/control-quality.md](../../../docs/control-quality.md).

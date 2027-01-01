@@ -75,9 +75,12 @@ impl KeyRing {
                 continue;
             }
             let (version, key_bytes) = parse_versioned_key(trimmed, idx);
-            if keys.insert(version.clone(), key_bytes).is_none() {
-                order.push(version);
+            if keys.insert(version.clone(), key_bytes).is_some() {
+                return Err(format!(
+                    "Duplicate encryption key version '{version}' in SAMPATI_ENCRYPTION_KEYS; each version must appear once"
+                ));
             }
+            order.push(version);
         }
         let primary_version = order
             .first()
@@ -250,4 +253,37 @@ pub fn rotate_all_secrets(conn: &Connection, keyring: &KeyRing) -> Result<usize,
         rotated += 1;
     }
     Ok(rotated)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn duplicate_key_versions_are_rejected() {
+        let entries = vec![
+            "v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_string(),
+            "v1:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_string(),
+        ];
+        let err = KeyRing::from_entries(&entries).unwrap_err();
+        assert!(
+            err.contains("Duplicate encryption key version 'v1'"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn distinct_key_versions_still_work() {
+        let entries = vec![
+            "v2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_string(),
+            "v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_string(),
+        ];
+        let ring = KeyRing::from_entries(&entries).unwrap();
+        assert_eq!(ring.primary_version(), "v2");
+        let (version, ciphertext) = ring.encrypt("hello").unwrap();
+        assert_eq!(version, "v2");
+        assert_eq!(ring.decrypt(&version, &ciphertext).unwrap(), "hello");
+        let rendered = format!("{ring:?}");
+        assert!(!rendered.contains("aaaaaaaa"), "{rendered}");
+    }
 }
