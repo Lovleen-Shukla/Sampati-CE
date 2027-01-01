@@ -59,7 +59,7 @@ Upgrades are meant to be boring (issue #151):
 
 1. Back up first anyway (below) — belt and braces.
 2. Re-run the installer. It announces the pinned release (currently
-   `v0.1.3-beta`; override with `--version <tag>` / `-Version <tag>`), updates
+   `v0.1.4-beta`; override with `--version <tag>` / `-Version <tag>`), updates
    `SAMPATI_VERSION` in the existing `.env` without touching secrets, pulls
    that image tag in Docker mode, and in native/Docker-build mode moves the
    installer-managed source checkout to that release tag and verifies it

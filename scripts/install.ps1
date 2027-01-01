@@ -11,7 +11,7 @@ param(
 
     [string]$Dir = $(if ($env:SAMPATI_INSTALL_DIR) { $env:SAMPATI_INSTALL_DIR } else { "" }),
 
-    [string]$Version = $(if ($env:SAMPATI_VERSION) { $env:SAMPATI_VERSION } else { "v0.1.3-beta" }),
+    [string]$Version = $(if ($env:SAMPATI_VERSION) { $env:SAMPATI_VERSION } else { "v0.1.4-beta" }),
 
     [string]$Branch = $(if ($env:SAMPATI_GIT_BRANCH) { $env:SAMPATI_GIT_BRANCH } else { "main" }),
 
@@ -43,7 +43,7 @@ Options:
   -Mode <docker|native>     Installation method (interactive prompt if omitted)
   -Source <pull|build>      Docker image source: pull GHCR or build locally
   -Dir <path>               Installation directory
-  -Version <tag>            Release to install (default: v0.1.3-beta, pinned; pass "latest" explicitly for the moving tag). Docker pull uses this image tag, native and Docker build check out this release tag, and re-running updates SAMPATI_VERSION in .env.
+  -Version <tag>            Release to install (default: v0.1.4-beta, pinned; pass "latest" explicitly for the moving tag). Docker pull uses this image tag, native and Docker build check out this release tag, and re-running updates SAMPATI_VERSION in .env.
   -Branch <name>            Build from this branch instead of the release tag (explicit override)
   -NoStart                  Generate config and build/pull without starting services
   -Yes                      Accept defaults non-interactively (auto-generates secrets)
@@ -878,7 +878,7 @@ Write-Host "  Sampati Community Edition - Windows Setup" -ForegroundColor Cyan
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host ""
 if ([string]::IsNullOrWhiteSpace($Version)) {
-    Stop-Fail "Empty -Version/SAMPATI_VERSION refused. Pass a released tag (default: v0.1.3-beta)."
+    Stop-Fail "Empty -Version/SAMPATI_VERSION refused. Pass a released tag (default: v0.1.4-beta)."
 }
 Write-Info "Installing Sampati CE version: $Version"
 

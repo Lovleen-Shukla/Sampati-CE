@@ -25,7 +25,7 @@ printf 'ok: bash -n clean\n'
 
 # 2. Help documents the pinned default version, not a floating latest.
 help_out="$("$repo_root/scripts/install.sh" --help)"
-grep -q 'v0.1.3-beta' <<<"$help_out" || fail "help must show pinned default version"
+grep -q 'v0.1.4-beta' <<<"$help_out" || fail "help must show pinned default version"
 printf 'ok: help shows pinned default\n'
 
 # 3. Empty version is refused.
@@ -58,9 +58,9 @@ PATH="$stub_bin:$PATH" "$repo_root/scripts/install.sh" \
   --mode docker --source pull --yes --no-start --dir "$install_dir" \
   >"$tmp/run.log" 2>&1 || { cat "$tmp/run.log" >&2; fail "dry run failed"; }
 
-grep -q 'Installing Sampati CE version: v0.1.3-beta' "$tmp/run.log" \
+grep -q 'Installing Sampati CE version: v0.1.4-beta' "$tmp/run.log" \
   || fail "dry run must print the exact pinned version"
-grep -q '^SAMPATI_VERSION=v0.1.3-beta$' "$install_dir/.env" \
+grep -q '^SAMPATI_VERSION=v0.1.4-beta$' "$install_dir/.env" \
   || fail ".env must record the pinned version"
 token_line="$(grep '^SAMPATI_BOOTSTRAP_TOKEN=' "$install_dir/.env" || true)"
 [ "${#token_line}" -gt 40 ] || fail "bootstrap token must be generated non-empty"
@@ -287,7 +287,7 @@ fi
 if [ "${1:-}" = "-C" ]; then
   case "${3:-}" in
     status) exit 0 ;;
-    describe) printf '%s\n' "${STUB_DESCRIBE:-v0.1.3-beta}"; exit 0 ;;
+    describe) printf '%s\n' "${STUB_DESCRIBE:-v0.1.4-beta}"; exit 0 ;;
     *) exit 0 ;;
   esac
 fi

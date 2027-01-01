@@ -18,7 +18,7 @@ INSTALL_DIR=""
 # Pinned released version by default: self-hosted installs must not float
 # silently on "latest". Override with --version <tag> / SAMPATI_VERSION
 # (including an explicit "latest" if you really want the moving tag).
-VERSION="${SAMPATI_VERSION:-v0.1.3-beta}"
+VERSION="${SAMPATI_VERSION:-v0.1.4-beta}"
 NON_INTERACTIVE="false"
 SKIP_START="false"
 
@@ -33,7 +33,7 @@ Options:
   --mode <docker|native>     Installation method (interactive prompt if omitted)
   --source <pull|build>      Docker image source: pull GHCR or build locally
   --dir <path>               Installation directory
-  --version <tag>            Release to install (default: v0.1.3-beta, pinned;
+  --version <tag>            Release to install (default: v0.1.4-beta, pinned;
                              pass "latest" explicitly for the moving tag).
                              Docker pull uses this image tag, native and
                              Docker build check out this release tag, and
@@ -1297,7 +1297,7 @@ EOF
 
 main() {
   if [ -z "$VERSION" ]; then
-    fail "Empty --version/SAMPATI_VERSION refused. Pass a released tag (default: v0.1.3-beta)."
+    fail "Empty --version/SAMPATI_VERSION refused. Pass a released tag (default: v0.1.4-beta)."
   fi
   printf "\n\033[1;36m============================================\033[0m\n"
   printf "\033[1;36m  Sampati Community Edition — Quick Setup\033[0m\n"
