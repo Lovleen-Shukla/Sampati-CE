@@ -20,7 +20,13 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     SAMPATI_INTERNAL_API_URL=http://core:8000
 
-RUN addgroup -S -g 1001 sampati && adduser -S -u 1001 -G sampati sampati
+# The standalone server needs Node.js itself, not npm or corepack.
+# Removing the bundled package managers drops their dependency tree
+# (including node-tar) from the published image.
+RUN rm -rf /usr/local/lib/node_modules/npm \
+      /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+    && addgroup -S -g 1001 sampati && adduser -S -u 1001 -G sampati sampati
 
 COPY --from=builder --chown=sampati:sampati /app/.next/standalone ./
 COPY --from=builder --chown=sampati:sampati /app/.next/static ./.next/static
