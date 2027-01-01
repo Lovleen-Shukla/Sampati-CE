@@ -23,7 +23,11 @@ ENV NODE_ENV=production \
 # The standalone server needs Node.js itself, not npm or corepack.
 # Removing the bundled package managers drops their dependency tree
 # (including node-tar) from the published image.
-RUN rm -rf /usr/local/lib/node_modules/npm \
+# The pinned Node Alpine base still ships busybox 1.38.0-r9, which has a
+# fixable HIGH finding; upgrade the busybox packages to the fixed Alpine
+# release until the base image digest catches up.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
+    && rm -rf /usr/local/lib/node_modules/npm \
       /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
     && addgroup -S -g 1001 sampati && adduser -S -u 1001 -G sampati sampati
