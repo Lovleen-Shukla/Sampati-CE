@@ -270,6 +270,25 @@ export function SchemaConfigForm({
         </div>
       )}
 
+      <div className="rounded-xl border border-line/80 bg-surface-muted/70 p-3.5">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
+          {t("schemaConfig.allowedHostsHeading")}
+        </div>
+        {(manifest.allowed_hosts || []).length > 0 ? (
+          <ul className="mt-2 space-y-1.5 text-xs text-primary">
+            {(manifest.allowed_hosts || []).map((host) => (
+              <li key={host}>
+                <code className="rounded-md border border-line/70 bg-card px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                  {host}
+                </code>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-xs text-muted">{t("schemaConfig.noAllowedHosts")}</p>
+        )}
+      </div>
+
       {error && (
         <div
           id="schema-config-form-error"

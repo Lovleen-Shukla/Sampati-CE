@@ -206,6 +206,13 @@ pub struct PluginManifest {
     pub is_reference_fixture: bool,
     #[serde(default)]
     pub permissions: Vec<PermissionDecl>,
+    /// Outbound hostnames this plugin may contact over HTTPS. The
+    /// sandbox egress proxy enforces this list; a plugin that
+    /// declares no hosts gets no network access at all. Entries are
+    /// bare hostnames, optionally with one leading `*.` single-label
+    /// wildcard.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_hosts: Vec<String>,
     #[serde(default)]
     pub provides_evidence_types: Vec<String>,
     #[serde(default)]
@@ -967,6 +974,7 @@ pub fn validate_manifest(val: &Value) -> Result<PluginManifest, String> {
             );
         }
     }
+    validate_permissions_and_hosts(&manifest)?;
     let mut declared_ids = std::collections::HashSet::new();
     for control in &manifest.provides_controls {
         if control.id.trim().is_empty() || control.title.trim().is_empty() {
@@ -1020,6 +1028,243 @@ pub fn validate_manifest(val: &Value) -> Result<PluginManifest, String> {
         }
     }
     Ok(manifest)
+}
+
+/// Normalises a hostname or `allowed_hosts` entry for comparison:
+/// lowercase, no trailing dot.
+fn normalize_host(host: &str) -> String {
+    host.trim().trim_end_matches('.').to_ascii_lowercase()
+}
+
+/// True when `host` is covered by an `allowed_hosts` declaration:
+/// exact match, or a `*.example.com` entry matching exactly one
+/// additional label (`api.example.com`, not `a.b.example.com` and
+/// not `example.com` itself).
+pub fn host_matches_allowed(host: &str, allowed_hosts: &[String]) -> bool {
+    let host = normalize_host(host);
+    if host.is_empty() || host.parse::<std::net::IpAddr>().is_ok() {
+        return false;
+    }
+    allowed_hosts.iter().any(|entry| {
+        let entry = normalize_host(entry);
+        if let Some(suffix) = entry.strip_prefix("*.") {
+            host.len() > suffix.len() + 1
+                && host.ends_with(suffix)
+                && host[..host.len() - suffix.len()].ends_with('.')
+                && !host[..host.len() - suffix.len() - 1].contains('.')
+        } else {
+            host == entry
+        }
+    })
+}
+
+/// Hostnames that must never be declared: loopback, private or
+/// otherwise internal names, and wildcards over a public suffix.
+fn validate_allowed_host(entry: &str) -> Result<String, String> {
+    let normalized = normalize_host(entry);
+    let host = normalized.strip_prefix("*.").unwrap_or(&normalized);
+    if normalized.is_empty() || normalized == "*" {
+        return Err(format!(
+            "allowed_hosts entry '{entry}' must declare a specific hostname; '*' is not allowed"
+        ));
+    }
+    if host.contains('*')
+        || host.contains('/')
+        || host.contains(':')
+        || host.contains('@')
+        || host.contains('_')
+        || host.parse::<std::net::IpAddr>().is_ok()
+    {
+        return Err(format!(
+            "allowed_hosts entry '{entry}' must be a hostname only (no scheme, port, path, userinfo or IP literal)"
+        ));
+    }
+    let labels: Vec<&str> = host.split('.').collect();
+    if labels.len() < 2
+        || labels.iter().any(|label| {
+            label.is_empty()
+                || label.len() > 63
+                || label.starts_with('-')
+                || label.ends_with('-')
+                || !label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+        || labels
+            .last()
+            .is_none_or(|tld| tld.len() < 2 || !tld.bytes().all(|b| b.is_ascii_alphabetic()))
+    {
+        return Err(format!(
+            "allowed_hosts entry '{entry}' is not a valid public hostname"
+        ));
+    }
+    const INTERNAL_SUFFIXES: &[&str] = &[
+        ".local",
+        ".internal",
+        ".intranet",
+        ".home",
+        ".corp",
+        ".lan",
+        ".localhost",
+        ".invalid",
+        ".test",
+    ];
+    if host == "localhost"
+        || INTERNAL_SUFFIXES
+            .iter()
+            .any(|suffix| host.ends_with(suffix))
+    {
+        return Err(format!(
+            "allowed_hosts entry '{entry}' is a private, loopback or internal host"
+        ));
+    }
+    // A wildcard must sit over a registrable domain, not a public
+    // suffix: "*.com" and "*.co.in" would allow the whole internet
+    // segment. This is a conservative suffix list, not a full
+    // public-suffix database; exact hostnames are always preferred.
+    if normalized.starts_with("*.") {
+        const PUBLIC_SUFFIXES: &[&str] = &[
+            "co.in",
+            "com.in",
+            "net.in",
+            "org.in",
+            "gov.in",
+            "ac.in",
+            "co.uk",
+            "org.uk",
+            "com.au",
+            "net.au",
+            "co.nz",
+            "com.br",
+            "com.cn",
+            "com.tw",
+            "co.jp",
+            "co.kr",
+            "com.mx",
+            "com.sg",
+            "com.hk",
+            "co.za",
+            "com.ar",
+            "com.co",
+            "com.pl",
+            "com.tr",
+            "github.io",
+            "gitlab.io",
+            "herokuapp.com",
+            "appspot.com",
+            "azurewebsites.net",
+            "cloudfront.net",
+            "s3.amazonaws.com",
+        ];
+        if labels.len() < 2 || PUBLIC_SUFFIXES.contains(&host) {
+            return Err(format!(
+                "allowed_hosts entry '{entry}' wildcards a public suffix; declare a registrable domain such as '*.example.com'"
+            ));
+        }
+    }
+    Ok(normalized)
+}
+
+/// Splits a permission scope into lowercase word tokens on
+/// non-alphanumeric boundaries and camelCase transitions, so
+/// `iam:ListUsers`, `users:read` and `Calendars.ReadWrite` can be
+/// checked for write/admin verbs.
+fn scope_tokens(scope: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut previous_lower = false;
+    for ch in scope.chars() {
+        if !ch.is_ascii_alphanumeric() {
+            if !current.is_empty() {
+                tokens.push(std::mem::take(&mut current));
+            }
+            previous_lower = false;
+            continue;
+        }
+        if ch.is_ascii_uppercase() && previous_lower && !current.is_empty() {
+            tokens.push(std::mem::take(&mut current));
+        }
+        previous_lower = ch.is_ascii_lowercase() || ch.is_ascii_digit();
+        current.push(ch.to_ascii_lowercase());
+    }
+    if !current.is_empty() {
+        tokens.push(current);
+    }
+    tokens
+}
+
+/// Declared permissions and allowed hosts are enforced, not just
+/// displayed: permissions must be read-only with no write/admin
+/// verb, network permissions need declared hosts, and every
+/// declared host must be a specific public hostname. A plugin with
+/// no `allowed_hosts` gets no network access from the sandbox.
+fn validate_permissions_and_hosts(manifest: &PluginManifest) -> Result<(), String> {
+    const WRITE_VERBS: &[&str] = &[
+        "write",
+        "create",
+        "update",
+        "delete",
+        "remove",
+        "admin",
+        "administrator",
+        "manage",
+        "put",
+        "post",
+        "patch",
+        "insert",
+        "modify",
+        "edit",
+        "send",
+        "full",
+        "owner",
+        "contributor",
+        "execute",
+        "invoke",
+        "upload",
+        "publish",
+        "grant",
+        "revoke",
+    ];
+    let mut seen_scopes = std::collections::HashSet::new();
+    let mut needs_network = false;
+    for permission in &manifest.permissions {
+        if !permission.read_only {
+            return Err(format!(
+                "Permission '{}' declares read_only: false; Sampati plugins are read-only",
+                permission.scope
+            ));
+        }
+        if !seen_scopes.insert(permission.scope.as_str()) {
+            return Err(format!(
+                "Permission '{}' is declared more than once",
+                permission.scope
+            ));
+        }
+        let tokens = scope_tokens(&permission.scope);
+        if let Some(verb) = tokens.iter().find(|t| WRITE_VERBS.contains(&t.as_str())) {
+            return Err(format!(
+                "Permission '{}' contains the write/admin verb '{verb}'; Sampati plugins may only declare read-only permissions",
+                permission.scope
+            ));
+        }
+        if tokens.iter().any(|t| t == "network" || t == "egress") {
+            needs_network = true;
+        }
+    }
+    let mut seen_hosts = std::collections::HashSet::new();
+    for entry in &manifest.allowed_hosts {
+        let normalized = validate_allowed_host(entry)?;
+        if !seen_hosts.insert(normalized) {
+            return Err(format!("allowed_hosts declares '{entry}' more than once"));
+        }
+    }
+    if needs_network && manifest.allowed_hosts.is_empty() {
+        return Err(
+            "A network/egress permission requires allowed_hosts with the specific hostnames this plugin contacts; undeclared network access is blocked by the sandbox"
+                .to_string(),
+        );
+    }
+    Ok(())
 }
 
 pub fn validate_control(val: &Value) -> Result<ControlDefinition, String> {

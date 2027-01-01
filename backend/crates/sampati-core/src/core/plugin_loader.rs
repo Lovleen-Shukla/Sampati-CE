@@ -19,6 +19,9 @@ use crate::contracts::{
     ProtocolRequest, ProtocolResponse, RuleEngine, RuntimeKind, redact_string, validate_control,
     validate_manifest,
 };
+use crate::core::plugin_sandbox::{
+    PluginResourceLimits, kill_process_group, prepare_plugin_sandbox, process_group_rss_bytes,
+};
 use crate::core::posture::record_posture_snapshot;
 use crate::db::{TenantScope, now_iso};
 
@@ -119,19 +122,28 @@ pub trait PluginExecutor: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct SubprocessPluginExecutor {
     pub timeout: Duration,
+    pub limits: PluginResourceLimits,
 }
 
 impl Default for SubprocessPluginExecutor {
     fn default() -> Self {
         Self {
             timeout: Duration::from_secs(30),
+            limits: PluginResourceLimits::default(),
         }
     }
 }
 
 impl SubprocessPluginExecutor {
     pub fn new(timeout: Duration) -> Self {
-        Self { timeout }
+        Self {
+            timeout,
+            limits: PluginResourceLimits::default(),
+        }
+    }
+
+    pub fn with_limits(timeout: Duration, limits: PluginResourceLimits) -> Self {
+        Self { timeout, limits }
     }
 
     async fn invoke(
@@ -140,16 +152,24 @@ impl SubprocessPluginExecutor {
         command: &[String],
         request: &ProtocolRequest,
         known_secrets: &[String],
+        allowed_hosts: &[String],
     ) -> Result<Value, String> {
         let secret_refs: Vec<&str> = known_secrets.iter().map(String::as_str).collect();
         let (program, args) = command
             .split_first()
             .ok_or_else(|| "Plugin command vector is empty".to_string())?;
+        let program_path = resolve_program(program);
 
         let stdin_payload = serde_json::to_vec(request)
             .map_err(|e| format!("Failed encoding protocol request: {e}"))?;
 
-        let mut cmd = Command::new(program);
+        // OS isolation (Landlock + seccomp on Linux, fail closed),
+        // egress proxy confined to the manifest's allowed_hosts,
+        // and a private scratch directory. See plugin_sandbox.
+        let sandbox =
+            prepare_plugin_sandbox(plugin_dir, &program_path, allowed_hosts, self.limits).await?;
+
+        let mut cmd = Command::new(&program_path);
         cmd.args(args)
             .current_dir(plugin_dir)
             .env_clear()
@@ -157,13 +177,13 @@ impl SubprocessPluginExecutor {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-
         if let Ok(path_env) = std::env::var("PATH") {
             cmd.env("PATH", path_env);
         }
         if let Ok(node_path) = std::env::var("NODE_PATH") {
             cmd.env("NODE_PATH", node_path);
         }
+        sandbox.apply(&mut cmd, self.timeout.as_secs() + 2);
 
         let mut child = cmd.spawn().map_err(|e| {
             format!(
@@ -172,73 +192,124 @@ impl SubprocessPluginExecutor {
                 redact_string(&e.to_string(), &secret_refs)
             )
         })?;
+        let pid = child.id().unwrap_or_default();
 
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin
-                .write_all(&stdin_payload)
-                .await
-                .map_err(|e| format!("Failed writing plugin stdin: {e}"))?;
-            drop(stdin);
+        // stdin, stdout and stderr move concurrently: a plugin that
+        // fills its output pipe while still reading the request must
+        // not deadlock the host, and output is capped as it arrives.
+        let stdin_task = child.stdin.take().map(|mut stdin| {
+            tokio::spawn(async move {
+                let _ = stdin.write_all(&stdin_payload).await;
+                let _ = stdin.shutdown().await;
+            })
+        });
+        let stdout_exceeded = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stderr_exceeded = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let mut stdout_task = child.stdout.take().map(|pipe| {
+            let exceeded = stdout_exceeded.clone();
+            let cap = self.limits.max_stdout_bytes;
+            tokio::spawn(async move { read_capped(pipe, cap, exceeded).await })
+        });
+        let mut stderr_task = child.stderr.take().map(|pipe| {
+            let exceeded = stderr_exceeded.clone();
+            let cap = self.limits.max_stderr_bytes;
+            tokio::spawn(async move { read_capped(pipe, cap, exceeded).await })
+        });
+
+        let deadline = std::time::Instant::now() + self.timeout;
+        let mut status = None;
+        let mut stop_reason: Option<String> = None;
+        let mut polls: u32 = 0;
+        loop {
+            match child.try_wait() {
+                Ok(Some(exited)) => {
+                    status = Some(exited);
+                    break;
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    stop_reason = Some(format!(
+                        "Plugin subprocess wait error: {}",
+                        redact_string(&e.to_string(), &secret_refs)
+                    ));
+                    break;
+                }
+            }
+            if stdout_exceeded.load(std::sync::atomic::Ordering::SeqCst) {
+                stop_reason = Some(format!(
+                    "Plugin produced more than {} MB of output and was stopped",
+                    self.limits.max_stdout_bytes / (1024 * 1024)
+                ));
+                break;
+            }
+            if stderr_exceeded.load(std::sync::atomic::Ordering::SeqCst) {
+                stop_reason = Some(format!(
+                    "Plugin produced more than {} KB of error output and was stopped",
+                    self.limits.max_stderr_bytes / 1024
+                ));
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                stop_reason = Some(format!(
+                    "Plugin subprocess timed out after {}s and was stopped",
+                    self.timeout.as_secs()
+                ));
+                break;
+            }
+            polls += 1;
+            if polls.is_multiple_of(2)
+                && let Some(rss) = process_group_rss_bytes(pid)
+                && rss > self.limits.max_memory_bytes
+            {
+                stop_reason = Some(format!(
+                    "Plugin exceeded its {} MB memory limit and was stopped",
+                    self.limits.max_memory_bytes / (1024 * 1024)
+                ));
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
         }
 
-        // Bounded output: a plugin must not exhaust host memory by
-        // printing without limit. Reads stop at the cap and the process
-        // is killed by kill_on_drop when the future is dropped.
-        const MAX_PLUGIN_STDOUT_BYTES: u64 = 16 * 1024 * 1024;
-        const MAX_PLUGIN_STDERR_BYTES: u64 = 256 * 1024;
-        let mut stdout_pipe = child.stdout.take();
-        let mut stderr_pipe = child.stderr.take();
-        let read_capped = async move {
-            let read_stdout = async {
-                let mut buf = Vec::new();
-                if let Some(pipe) = stdout_pipe.as_mut() {
-                    let _ = pipe
-                        .take(MAX_PLUGIN_STDOUT_BYTES + 1)
-                        .read_to_end(&mut buf)
-                        .await;
-                }
-                buf
-            };
-            let read_stderr = async {
-                let mut buf = Vec::new();
-                if let Some(pipe) = stderr_pipe.as_mut() {
-                    let _ = pipe
-                        .take(MAX_PLUGIN_STDERR_BYTES + 1)
-                        .read_to_end(&mut buf)
-                        .await;
-                }
-                buf
-            };
-            tokio::join!(read_stdout, read_stderr)
-        };
-        let (status, stdout_bytes, stderr_bytes) = tokio::time::timeout(self.timeout, async {
-            let (out, err) = read_capped.await;
-            let status = child.wait().await;
-            (status, out, err)
-        })
-        .await
-        .map_err(|_| {
-            format!(
-                "Plugin subprocess timed out after {}s",
-                self.timeout.as_secs()
-            )
-        })?;
-        let status = status.map_err(|e| {
-            format!(
-                "Plugin subprocess wait error: {}",
-                redact_string(&e.to_string(), &secret_refs)
-            )
-        })?;
-        if stdout_bytes.len() as u64 > MAX_PLUGIN_STDOUT_BYTES {
+        // Always clean up the whole process group: children the
+        // plugin spawned must not outlive the invocation, whether
+        // it finished, timed out or breached a limit. Plugins
+        // cannot leave the group (setsid/setpgid are blocked).
+        kill_process_group(pid);
+        if status.is_none() {
+            let _ = child.start_kill();
+            status = tokio::time::timeout(Duration::from_secs(5), child.wait())
+                .await
+                .ok()
+                .and_then(|result| result.ok());
+        }
+        if let Some(task) = stdin_task {
+            task.abort();
+        }
+        let stdout_bytes = collect_reader(&mut stdout_task).await;
+        let stderr_bytes = collect_reader(&mut stderr_task).await;
+        drop(sandbox);
+
+        let stderr_str = redact_string(String::from_utf8_lossy(&stderr_bytes).trim(), &secret_refs);
+        if let Some(reason) = stop_reason {
+            return Err(if stderr_str.is_empty() {
+                reason
+            } else {
+                let tail: String = stderr_str
+                    .chars()
+                    .skip(stderr_str.chars().count().saturating_sub(500))
+                    .collect();
+                format!("{reason} (stderr: {tail})")
+            });
+        }
+        let status = status.ok_or_else(|| "Plugin subprocess wait error".to_string())?;
+        if stdout_bytes.len() as u64 > self.limits.max_stdout_bytes {
             return Err(format!(
                 "Plugin produced more than {} MB of output and was stopped",
-                MAX_PLUGIN_STDOUT_BYTES / (1024 * 1024)
+                self.limits.max_stdout_bytes / (1024 * 1024)
             ));
         }
 
         let stdout_str = String::from_utf8_lossy(&stdout_bytes).trim().to_string();
-        let stderr_str = redact_string(String::from_utf8_lossy(&stderr_bytes).trim(), &secret_refs);
-
         if !status.success() && stdout_str.is_empty() {
             return Err(format!(
                 "Plugin exited with status {}{}",
@@ -286,6 +357,65 @@ impl SubprocessPluginExecutor {
     }
 }
 
+/// Reads a plugin pipe up to `cap` bytes, flagging overflow as soon
+/// as it happens so the host can stop the process group instead of
+/// waiting for the timeout with a full pipe.
+async fn read_capped(
+    mut pipe: impl tokio::io::AsyncRead + Unpin,
+    cap: u64,
+    exceeded: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Vec<u8> {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 8192];
+    loop {
+        match pipe.read(&mut chunk).await {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+                let room = (cap + 1).saturating_sub(buf.len() as u64) as usize;
+                buf.extend_from_slice(&chunk[..n.min(room)]);
+                if buf.len() as u64 > cap {
+                    exceeded.store(true, std::sync::atomic::Ordering::SeqCst);
+                    break;
+                }
+            }
+        }
+    }
+    buf
+}
+
+async fn collect_reader(task: &mut Option<tokio::task::JoinHandle<Vec<u8>>>) -> Vec<u8> {
+    let Some(handle) = task.as_mut() else {
+        return Vec::new();
+    };
+    match tokio::time::timeout(Duration::from_secs(2), &mut *handle).await {
+        Ok(Ok(bytes)) => bytes,
+        _ => {
+            handle.abort();
+            Vec::new()
+        }
+    }
+}
+
+/// Resolves the plugin command's program to an absolute path before
+/// spawning, so the sandbox can grant execute access to exactly
+/// that binary and `PATH` lookup never happens inside the sandbox.
+/// Bare names are searched in `PATH` only, never the plugin dir.
+fn resolve_program(program: &str) -> PathBuf {
+    let candidate = Path::new(program);
+    if candidate.components().count() > 1 || program.contains('/') {
+        return std::fs::canonicalize(candidate).unwrap_or_else(|_| candidate.to_path_buf());
+    }
+    if let Ok(path_env) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path_env) {
+            let path = dir.join(program);
+            if path.is_file() {
+                return std::fs::canonicalize(&path).unwrap_or(path);
+            }
+        }
+    }
+    candidate.to_path_buf()
+}
+
 impl PluginExecutor for SubprocessPluginExecutor {
     fn health_check<'a>(
         &'a self,
@@ -301,7 +431,13 @@ impl PluginExecutor for SubprocessPluginExecutor {
                 check_request: None,
             };
             let val = self
-                .invoke(&plugin.plugin_dir, &plugin.command, &req, &known)
+                .invoke(
+                    &plugin.plugin_dir,
+                    &plugin.command,
+                    &req,
+                    &known,
+                    &plugin.manifest.allowed_hosts,
+                )
                 .await?;
             serde_json::from_value(val)
                 .map_err(|e| format!("Invalid HealthCheckResult from plugin: {e}"))
@@ -322,7 +458,13 @@ impl PluginExecutor for SubprocessPluginExecutor {
                 check_request: None,
             };
             let val = self
-                .invoke(&plugin.plugin_dir, &plugin.command, &req, &known)
+                .invoke(
+                    &plugin.plugin_dir,
+                    &plugin.command,
+                    &req,
+                    &known,
+                    &plugin.manifest.allowed_hosts,
+                )
                 .await?;
             serde_json::from_value(val)
                 .map_err(|e| format!("Invalid EvidenceBatch from plugin: {e}"))
@@ -347,7 +489,15 @@ impl PluginExecutor for SubprocessPluginExecutor {
                 context: None,
                 check_request: Some(context.clone()),
             };
-            let val = self.invoke(&plugin.plugin_dir, cmd, &req, &[]).await?;
+            let val = self
+                .invoke(
+                    &plugin.plugin_dir,
+                    cmd,
+                    &req,
+                    &[],
+                    &plugin.manifest.allowed_hosts,
+                )
+                .await?;
             serde_json::from_value(val)
                 .map_err(|e| format!("Invalid Vec<CheckResult> from compliance plugin: {e}"))
         })

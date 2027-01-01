@@ -300,6 +300,10 @@ pub struct MarketplaceListing {
     pub latest_verified_version: Option<String>,
     #[serde(default)]
     pub permissions: Vec<PermissionDecl>,
+    /// Hostnames the plugin declares it contacts; the sandbox
+    /// egress proxy enforces the manifest copy of this list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_hosts: Vec<String>,
     #[serde(default)]
     pub provides_evidence_types: Vec<String>,
     #[serde(default)]
@@ -1336,6 +1340,7 @@ pub async fn install_from_marketplace(
         Some(&listing.plugin_id),
         Some(&version_entry.version),
         Some(&version_entry.manifest_sha256),
+        Some(&listing.allowed_hosts),
         acknowledge_changes,
         confirm_overwrite_local_edits,
     )
@@ -1367,6 +1372,7 @@ mod tests {
             },
             latest_verified_version: latest.map(str::to_string),
             permissions: Vec::new(),
+            allowed_hosts: Vec::new(),
             provides_evidence_types: Vec::new(),
             requires_evidence_types: Vec::new(),
             framework: None,

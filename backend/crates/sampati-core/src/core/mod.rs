@@ -19,6 +19,7 @@ pub mod pipeline;
 pub mod plugin_installer;
 pub mod plugin_lifecycle;
 pub mod plugin_loader;
+pub mod plugin_sandbox;
 pub mod policies;
 pub mod posture;
 pub mod rate_limit;
