@@ -11,8 +11,8 @@ Sampati plugins live outside the core repository and are authored with the MIT-l
 1. Place built plugin directories inside `SAMPATI_PLUGINS_DIR` (`./plugins` locally, `/app/plugins` in Docker).
 2. Each plugin directory contains `manifest.yaml`, optional `controls/*.yaml` & `laws/*.md` (compliance plugins), and its built JS/binary entrypoint (e.g., `dist/plugin.js`).
 3. `sampati-ce` validates every manifest and control file against the frozen v1 JSON schemas.
-4. When invoking `health_check`, `collect`, or `evaluate_check`, `SubprocessPluginExecutor` spawns the plugin command in `plugin_dir` using `env_clear()` (only `PATH` and `NODE_PATH` retained), sends one JSON `ProtocolRequest` on `stdin`, enforces a 30-second timeout (`kill_on_drop`), and parses one JSON `ProtocolResponse` from `stdout`.
-5. Decrypted secrets are passed only for the target `TenantScope` in ephemeral stdin JSON; **current boundary:** plugins run under the same OS user privileges as the server (no OS-level UID/filesystem/network sandbox yet) — install only plugins you trust as code.
+4. When invoking `health_check`, `collect`, or `evaluate_check`, `SubprocessPluginExecutor` spawns the plugin command in `plugin_dir` using `env_clear()` (only `PATH` and `NODE_PATH` retained, plus proxy/scratch variables), sends one JSON `ProtocolRequest` on `stdin`, enforces a 30-second timeout with process-group cleanup, and parses one JSON `ProtocolResponse` from `stdout`.
+5. Decrypted secrets are passed only for the target `TenantScope` in ephemeral stdin JSON. On Linux (Landlock ABI 4+, kernel 6.7+) the plugin is OS-confined: it can read only its own directory and system runtime files, write only to a private scratch directory, and reach the network only through an egress proxy to its manifest-declared `allowed_hosts` on port 443, under CPU/memory/output limits; without Landlock network rules execution is refused. Declared permissions must be read-only. On macOS/Windows native installs there is no OS sandbox yet. Full boundary and `allowed_hosts` migration note: [`../plugin-isolation.md`](../plugin-isolation.md).
 
 ## Persistent UI Installation & Community Marketplace
 
@@ -37,8 +37,9 @@ Plugins can be installed directly from the **Plugins** dashboard UI cleanly with
 - **No silent downgrades:** installing an older version than the one
   installed is refused. Uninstall first if an older version is really
   needed.
-- **Change acknowledgement:** when an update adds permissions, changes
-  configuration fields or changes declared evidence types, the API
+- **Change acknowledgement:** when an update adds permissions or
+  network hosts (`allowed_hosts`), changes configuration fields or
+  changes declared evidence types, the API
   returns `UPDATE_CHANGES_REQUIRE_ACK` with a summary; the dashboard
   shows it and retries with `acknowledge_changes: true` only after the
   admin confirms.

@@ -36,6 +36,7 @@ use crate::core::plugin_installer::{
 };
 use crate::core::plugin_lifecycle::{is_secret_field, validate_instance_config};
 use crate::core::plugin_loader::{discover_plugins, reconcile_compliance_plugins};
+use crate::core::plugin_sandbox::sandbox_status;
 use crate::core::security::Role;
 use crate::db::{PluginInstanceRow, now_iso};
 use crate::worker::enqueue_collect_job;
@@ -298,6 +299,7 @@ pub async fn catalog(
         "plugins": plugins,
         "load_errors": load_errors,
         "installed": installed,
+        "plugin_sandbox": sandbox_status(),
     })))
 }
 

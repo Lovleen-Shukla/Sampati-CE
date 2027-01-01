@@ -13,7 +13,7 @@ use crate::db::{Database, now_iso};
 
 const MAX_ATTEMPTS: i64 = 5;
 
-fn allowed_ip(ip: IpAddr, private_ok: bool, local_http: bool) -> bool {
+pub(crate) fn allowed_ip(ip: IpAddr, private_ok: bool, local_http: bool) -> bool {
     match ip {
         IpAddr::V4(v4) => {
             if v4.is_loopback() {

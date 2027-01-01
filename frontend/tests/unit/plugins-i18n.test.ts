@@ -149,15 +149,17 @@ test("installation instructions preserve code, emphasis, trust acknowledgement a
   assert.match(html, /<strong>Platform<\/strong>/);
   assert.match(html, /<strong>Compliance<\/strong>/);
   assert.match(html, /<code[^>]*>dist\/plugin\.js<\/code>/);
-  assert.match(html, /<strong>same OS user privileges as the Sampati backend<\/strong>/);
-  assert.match(html, /\(no OS-level sandbox\) and should only be installed from trusted, reviewed sources\./);
+  assert.match(html, /<strong>plugin isolation and resource limits for this host<\/strong>/);
+  assert.match(html, /cannot read the database, other plugins&#x27; data or host secrets/);
+  assert.match(html, /reach only their declared allowed_hosts over HTTPS/);
   const archiveElements = elements(archive);
   assert.equal(archiveElements.find((element) => element.props.type === "file")?.props.accept, ".tar.gz,.tgz,.zip");
   assert.equal(archiveElements.find((element) => element.props.type === "submit")?.props.disabled, true);
   const yaml = sections.YamlInstallSection({ manifestYaml: "schema_version: 1", controlsYaml: "controls: []", yamlTrustAck: true, busy: false, onManifestChange: () => {}, onControlsChange: () => {}, onTrustAckChange: () => {}, onCancel: () => {}, onSubmit: () => {} });
   const yamlHtml = renderToStaticMarkup(yaml);
   assert.match(yamlHtml, /<code[^>]*>manifest\.yaml<\/code>/);
-  assert.match(yamlHtml, /<strong>same OS user privileges as the Sampati backend<\/strong>/);
+  assert.match(yamlHtml, /<strong>plugin isolation and resource limits for this host<\/strong>/);
+  assert.match(yamlHtml, /network access is limited to declared allowed_hosts/);
   assert.equal(elements(yaml).find((element) => element.props.type === "submit")?.props.disabled, false);
 });
 

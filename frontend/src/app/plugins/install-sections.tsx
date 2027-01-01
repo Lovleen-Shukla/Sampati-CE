@@ -90,7 +90,7 @@ export function ArchiveInstallSection({
 
       <TrustAcknowledgement checked={archiveTrustAck} onChange={onTrustAckChange}>
         {t("pluginInstall.archiveTrustPrefix")}{" "}
-        <strong>{t("pluginInstall.osPrivilegesEmphasis")}</strong> {t("pluginInstall.archiveTrustSuffix")}
+        <strong>{t("pluginInstall.sandboxEmphasis")}</strong> {t("pluginInstall.archiveTrustSuffix")}
       </TrustAcknowledgement>
 
       <TrustAcknowledgement
@@ -218,7 +218,7 @@ export function YamlInstallSection({
       </div>
 
       <TrustAcknowledgement checked={yamlTrustAck} onChange={onTrustAckChange}>
-        {t("pluginInstall.yamlTrustPrefix")} <strong>{t("pluginInstall.osPrivilegesEmphasis")}</strong> {t("pluginInstall.yamlTrustSuffix")}
+        {t("pluginInstall.yamlTrustPrefix")} <strong>{t("pluginInstall.sandboxEmphasis")}</strong> {t("pluginInstall.yamlTrustSuffix")}
       </TrustAcknowledgement>
 
       <TrustAcknowledgement

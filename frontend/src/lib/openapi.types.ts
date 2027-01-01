@@ -294,6 +294,8 @@ export interface PluginManifest {
   license: string;
   is_reference_fixture: boolean;
   permissions: PermissionDecl[];
+  /** Enforced by the sandbox egress proxy; absent/empty means no network access. */
+  allowed_hosts?: string[];
   provides_evidence_types: string[];
   requires_evidence_types: string[];
   framework: string | null;
@@ -616,6 +618,8 @@ export interface InstalledPluginRecord {
     config_fields_added?: string[];
     config_fields_removed?: string[];
     config_fields_changed?: string[];
+    allowed_hosts_added?: string[];
+    allowed_hosts_removed?: string[];
     evidence_types_added?: string[];
     evidence_types_removed?: string[];
   } | null;
@@ -666,6 +670,7 @@ export interface MarketplaceListing {
   author: MarketplaceAuthor;
   latest_verified_version: string | null;
   permissions: PermissionDecl[];
+  allowed_hosts?: string[];
   provides_evidence_types: string[];
   requires_evidence_types: string[];
   framework?: string | null;
@@ -702,4 +707,10 @@ export interface MarketplaceFetchResponse {
   registry_sha256?: string | null;
   /** Plain-language trust explanation for the install UI. */
   signature_detail?: string | null;
+}
+
+export interface PluginSandboxStatus {
+  mode: string;
+  os_enforced: boolean;
+  detail: string;
 }

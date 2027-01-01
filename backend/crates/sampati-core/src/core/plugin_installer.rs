@@ -529,6 +529,10 @@ struct StageInstallConstraints<'a> {
     expected_plugin_id: Option<&'a str>,
     expected_version: Option<&'a str>,
     expected_manifest_sha256: Option<&'a str>,
+    /// Marketplace installs: the hosts the install warning showed.
+    /// The archive manifest must declare exactly these, so what the
+    /// admin approved is what the sandbox will allow.
+    expected_allowed_hosts: Option<&'a [String]>,
     acknowledge_changes: bool,
     confirm_overwrite_local_edits: bool,
 }
@@ -624,6 +628,23 @@ fn commit_staged_plugin(
         return Err(format!(
             "Archive manifest version '{version}' does not match pinned version '{expected_ver}'"
         ));
+    }
+
+    if let Some(expected_hosts) = constraints.expected_allowed_hosts {
+        let normalize = |hosts: &[String]| {
+            let mut normalized: Vec<String> = hosts
+                .iter()
+                .map(|h| h.trim().trim_end_matches('.').to_ascii_lowercase())
+                .collect();
+            normalized.sort();
+            normalized
+        };
+        if normalize(expected_hosts) != normalize(&manifest.allowed_hosts) {
+            return Err(format!(
+                "Archive manifest allowed_hosts {:?} do not match the Marketplace listing {:?} shown in the install warning; installation aborted",
+                manifest.allowed_hosts, expected_hosts
+            ));
+        }
     }
 
     // SDK/schema compatibility is checked before anything on disk moves.
@@ -941,6 +962,7 @@ pub fn install_plugin_archive_from_source(
     expected_plugin_id: Option<&str>,
     expected_version: Option<&str>,
     expected_manifest_sha256: Option<&str>,
+    expected_allowed_hosts: Option<&[String]>,
     acknowledge_changes: bool,
     confirm_overwrite_local_edits: bool,
 ) -> Result<(PluginRegistry, InstalledPluginRecord), String> {
@@ -986,6 +1008,7 @@ pub fn install_plugin_archive_from_source(
             expected_plugin_id,
             expected_version,
             expected_manifest_sha256,
+            expected_allowed_hosts,
             acknowledge_changes,
             confirm_overwrite_local_edits,
         },
@@ -1014,6 +1037,7 @@ pub fn install_plugin_archive(
         entity_id,
         "ui_archive",
         &PluginProvenance::default(),
+        None,
         None,
         None,
         None,

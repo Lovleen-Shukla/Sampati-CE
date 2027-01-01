@@ -29,6 +29,7 @@ import type {
   PackApplicability,
   PluginInstance,
   PluginManifest,
+  PluginSandboxStatus,
   PostureHistory,
   RemediationStatus,
   Role,
@@ -405,6 +406,7 @@ export const api = {
       plugins: PluginManifest[];
       load_errors: Array<Record<string, string>>;
       installed?: InstalledPluginRecord[];
+      plugin_sandbox?: PluginSandboxStatus;
     }>("/v1/plugins/catalog"),
   installPluginArchive: (
     file: File,

@@ -62,6 +62,7 @@ import type {
   MarketplaceVersionEntry,
   PluginInstance,
   PluginManifest,
+  PluginSandboxStatus,
 } from "@/lib/openapi.types";
 
 function PluginsPageInner() {
@@ -70,6 +71,7 @@ function PluginsPageInner() {
   const [catalog, setCatalog] = useState<PluginManifest[]>([]);
   const [installedMeta, setInstalledMeta] = useState<Record<string, InstalledPluginRecord>>({});
   const [loadErrors, setLoadErrors] = useState<Array<Record<string, string>>>([]);
+  const [sandboxStatus, setSandboxStatus] = useState<PluginSandboxStatus | null>(null);
   const [instances, setInstances] = useState<PluginInstance[]>([]);
   const [jobs, setJobs] = useState<JobRun[]>([]);
   const [activeTab, setActiveTab] = useState<"platform" | "compliance">(
@@ -183,6 +185,7 @@ function PluginsPageInner() {
       }
       setInstalledMeta(map);
       setLoadErrors(cat.load_errors || []);
+      setSandboxStatus(cat.plugin_sandbox || null);
       setInstances(inst);
       setJobs(jobRows);
     } catch (err) {
@@ -1468,6 +1471,20 @@ function PluginsPageInner() {
                   </ul>
                 </div>
               )}
+              <div className="rounded-xl border border-line bg-surface-muted p-3 text-xs">
+                <div className="font-bold text-primary">{t("plugins.allowedHostsHeading")}</div>
+                {(detailTarget.listing.allowed_hosts || []).length > 0 ? (
+                  <ul className="mt-1.5 space-y-1 text-muted">
+                    {(detailTarget.listing.allowed_hosts || []).map((host) => (
+                      <li key={host}>
+                        <code className="font-mono font-semibold text-primary">{host}</code>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1.5 text-muted">{t("plugins.noAllowedHosts")}</p>
+                )}
+              </div>
               {dInstalling && (
                 <div
                   role="status"
@@ -1650,6 +1667,32 @@ function PluginsPageInner() {
               </div>
             )}
 
+            <div className="rounded-xl border border-line bg-surface-muted p-3 text-xs">
+              <div className="font-bold text-primary">{t("plugins.allowedHostsHeading")}</div>
+              {(unverifiedTarget.listing.allowed_hosts || []).length > 0 ? (
+                <ul className="mt-1.5 space-y-1 text-muted">
+                  {(unverifiedTarget.listing.allowed_hosts || []).map((host) => (
+                    <li key={host}>
+                      <code className="font-mono font-semibold text-primary">{host}</code>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1.5 text-muted">{t("plugins.noAllowedHosts")}</p>
+              )}
+            </div>
+
+            {sandboxStatus && (
+              <div className="rounded-xl border border-line bg-surface-muted p-3 text-xs">
+                <div className="font-bold text-primary">{t("plugins.sandboxHeading")}</div>
+                <p className="mt-1.5 leading-relaxed text-muted">{sandboxStatus.detail}</p>
+                <p className="mt-1.5 leading-relaxed text-muted">
+                  It receives only the secrets configured for its own connection. It cannot
+                  reach hosts it did not declare, even if it tries to connect directly.
+                </p>
+              </div>
+            )}
+
             <label className="flex items-start gap-2.5 text-xs leading-relaxed text-primary">
               <input
                 type="checkbox"
@@ -1660,11 +1703,11 @@ function PluginsPageInner() {
               <span>
                 {wReviewed ? (
                   <>
-                    {t("plugins.unsignedTrustPrefix")} <strong>{t("plugins.unsignedTrustEmphasis")}</strong> {t("plugins.unsignedTrustBody")} <strong>{t("plugins.osPrivilegesWarning")}</strong>.
+                    {t("plugins.unsignedTrustPrefix")} <strong>{t("plugins.unsignedTrustEmphasis")}</strong> {t("plugins.unsignedTrustBody")} <strong>{t("plugins.sandboxWarning")}</strong>.
                   </>
                 ) : (
                   <>
-                    {t("plugins.unreviewedTrustPrefix")} <strong>{t("plugins.asIsEmphasis")}</strong> {t("plugins.unreviewedTrustBody")} <strong>{t("plugins.osPrivilegesWarning")}</strong>{t("plugins.unreviewedTrustSuffix")}
+                    {t("plugins.unreviewedTrustPrefix")} <strong>{t("plugins.asIsEmphasis")}</strong> {t("plugins.unreviewedTrustBody")} <strong>{t("plugins.sandboxWarning")}</strong>{t("plugins.unreviewedTrustSuffix")}
                   </>
                 )}
               </span>

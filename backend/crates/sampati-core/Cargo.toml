@@ -43,3 +43,6 @@ zip = { version = "9.10", default-features = false, features = ["deflate-flate2"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

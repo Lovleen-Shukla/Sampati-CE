@@ -220,6 +220,13 @@ pub struct PluginUpdateChanges {
     /// `name: old -> new` for type/required/secret changes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub config_fields_changed: Vec<String>,
+    /// Network hosts the update newly asks to contact. The sandbox
+    /// proxy enforces this list, so additions need acknowledgement
+    /// exactly like new permissions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_hosts_added: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_hosts_removed: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub evidence_types_added: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -234,6 +241,8 @@ impl PluginUpdateChanges {
             && self.config_fields_added.is_empty()
             && self.config_fields_removed.is_empty()
             && self.config_fields_changed.is_empty()
+            && self.allowed_hosts_added.is_empty()
+            && self.allowed_hosts_removed.is_empty()
             && self.evidence_types_added.is_empty()
             && self.evidence_types_removed.is_empty()
     }
@@ -258,6 +267,12 @@ impl PluginUpdateChanges {
         }
         for field in &self.config_fields_removed {
             lines.push(format!("Configuration field removed: {field}"));
+        }
+        for host in &self.allowed_hosts_added {
+            lines.push(format!("New network host requested: {host}"));
+        }
+        for host in &self.allowed_hosts_removed {
+            lines.push(format!("Network host no longer requested: {host}"));
         }
         for kind in &self.evidence_types_added {
             lines.push(format!("New evidence type provided: {kind}"));
@@ -336,6 +351,19 @@ pub fn diff_manifests(old: &PluginManifest, new: &PluginManifest) -> PluginUpdat
         }
     }
 
+    let old_hosts: HashSet<&str> = old.allowed_hosts.iter().map(String::as_str).collect();
+    let new_hosts: HashSet<&str> = new.allowed_hosts.iter().map(String::as_str).collect();
+    for host in &new_hosts {
+        if !old_hosts.contains(host) {
+            changes.allowed_hosts_added.push(host.to_string());
+        }
+    }
+    for host in &old_hosts {
+        if !new_hosts.contains(host) {
+            changes.allowed_hosts_removed.push(host.to_string());
+        }
+    }
+
     let old_evidence: HashSet<&str> = old
         .provides_evidence_types
         .iter()
@@ -364,6 +392,8 @@ pub fn diff_manifests(old: &PluginManifest, new: &PluginManifest) -> PluginUpdat
         &mut changes.config_fields_added,
         &mut changes.config_fields_removed,
         &mut changes.config_fields_changed,
+        &mut changes.allowed_hosts_added,
+        &mut changes.allowed_hosts_removed,
         &mut changes.evidence_types_added,
         &mut changes.evidence_types_removed,
     ] {
@@ -860,11 +890,19 @@ mod tests {
                 read_only: true,
             },
         ];
+        new.allowed_hosts = vec!["api.example.com".into()];
         new.provides_evidence_types = vec!["sample.users".into(), "sample.billing".into()];
         new.config_schema.retain(|f| f.name != "port");
         let changes = diff_manifests(&old, &new);
         assert_eq!(changes.permissions_added, vec!["billing:read"]);
         assert_eq!(changes.permissions_escalated, vec!["users:read"]);
+        assert_eq!(changes.allowed_hosts_added, vec!["api.example.com"]);
+        assert!(
+            changes
+                .summary_lines()
+                .iter()
+                .any(|line| line.contains("api.example.com"))
+        );
         assert_eq!(changes.evidence_types_added, vec!["sample.billing"]);
         assert_eq!(changes.config_fields_removed, vec!["port"]);
         assert!(!changes.is_empty());
