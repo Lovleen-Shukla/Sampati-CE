@@ -537,3 +537,62 @@ pub fn load_posture_history(
         overall,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    fn at(secs: i64) -> DateTime<Utc> {
+        Utc.timestamp_opt(secs, 0).unwrap()
+    }
+
+    #[test]
+    fn evidence_expiring_exactly_now_degrades_pass_to_unknown() {
+        let now = at(1_800_000_000);
+        assert!(is_evidence_expired("pass", Some(now), now));
+        assert_eq!(effective_finding_status("pass", Some(now), now), "unknown");
+    }
+
+    #[test]
+    fn evidence_expiring_one_second_from_now_keeps_pass() {
+        let now = at(1_800_000_000);
+        let expiry = at(1_800_000_001);
+        assert!(!is_evidence_expired("pass", Some(expiry), now));
+        assert_eq!(effective_finding_status("pass", Some(expiry), now), "pass");
+    }
+
+    #[test]
+    fn expiry_never_rewrites_non_pass_or_missing_expiry() {
+        let now = at(1_800_000_000);
+        let past = at(1_799_999_999);
+        for status in ["fail", "partial", "unknown"] {
+            assert!(!is_evidence_expired(status, Some(past), now));
+            assert_eq!(effective_finding_status(status, Some(past), now), status);
+        }
+        assert!(!is_evidence_expired("pass", None, now));
+        assert_eq!(effective_finding_status("pass", None, now), "pass");
+    }
+
+    #[test]
+    fn risk_decision_is_active_through_its_review_date_only() {
+        let today = NaiveDate::from_ymd_opt(2027, 1, 15).unwrap();
+        assert!(is_risk_decision_active(
+            "accepted_risk",
+            Some("2027-01-15"),
+            today
+        ));
+        assert!(!is_risk_decision_active(
+            "accepted_risk",
+            Some("2027-01-14"),
+            today
+        ));
+        assert!(!is_risk_decision_active("false_positive", None, today));
+        assert!(!is_risk_decision_active(
+            "false_positive",
+            Some("not-a-date"),
+            today
+        ));
+        assert!(!is_risk_decision_active("open", Some("2027-02-01"), today));
+    }
+}
