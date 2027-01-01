@@ -1567,7 +1567,25 @@ fn draw_executive_summary(
         7.5,
         SLATE_800,
     );
-    canvas.y = bar_y - 8.0;
+    canvas.y = bar_y - 6.0;
+
+    // Explicit accepted-risk, false-positive and denominator-exclusion counts (#216)
+    let risk_line = format!(
+        "Active Risk Decisions:  Accepted Risk: {}   |   False Positive: {}   |   Excluded Controls (Out of Denominator): {}",
+        report.accepted_risk_count, report.false_positive_count, report.excluded_control_count
+    );
+    let risk_y = canvas.y - bar_h;
+    canvas.fill_rect(MARGIN_L, risk_y, CONTENT_W, bar_h, ROW_ALT);
+    canvas.stroke_rect(MARGIN_L, risk_y, CONTENT_W, bar_h, BORDER, 0.5);
+    canvas.draw_text(
+        MARGIN_L + 8.0,
+        risk_y + 6.5,
+        &risk_line,
+        Font::Bold,
+        7.5,
+        SLATE_800,
+    );
+    canvas.y = risk_y - 8.0;
 
     if normalized_chars > 0 {
         let notice = format!(
@@ -1970,8 +1988,11 @@ mod tests {
             owner_user_id: None,
             triage_note: String::new(),
             due_date: None,
+            decision_review_date: None,
             remediation_status: "open".to_string(),
             remediation_reason: String::new(),
+            evidence_expires_at: None,
+            stale_at: None,
             first_seen: now,
             last_seen: now,
         }
@@ -2000,6 +2021,9 @@ mod tests {
             total_controls: rows.len(),
             passing_controls: 0,
             manual_passing_controls: 0,
+            accepted_risk_count: 0,
+            false_positive_count: 0,
+            excluded_control_count: 0,
             rows,
             evidence_appendix: appendix,
         }

@@ -1001,6 +1001,7 @@ fn test_enriched_csv_columns_and_formula_neutralization_on_new_fields() {
             "due_date",
             "remediation_status",
             "remediation_reason",
+            "decision_review_date",
         ]
     );
 

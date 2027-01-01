@@ -221,6 +221,10 @@ async fn finding_workflow_applicability_denominator_and_orphan_cleanup() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
+    let review_date = (chrono::Utc::now() + chrono::Duration::days(90))
+        .date_naive()
+        .format("%Y-%m-%d")
+        .to_string();
     let (status, updated) = call(
         &app,
         "PATCH",
@@ -229,6 +233,7 @@ async fn finding_workflow_applicability_denominator_and_orphan_cleanup() {
         Some(json!({
             "triage_note": "Reviewed with the DPO",
             "due_date": "2027-03-31",
+            "decision_review_date": review_date,
             "remediation_status": "accepted_risk",
             "remediation_reason": "Compensating control in place until Q2"
         })),
@@ -236,6 +241,7 @@ async fn finding_workflow_applicability_denominator_and_orphan_cleanup() {
     .await;
     assert_eq!(status, StatusCode::OK, "{updated}");
     assert_eq!(updated["due_date"], "2027-03-31");
+    assert_eq!(updated["decision_review_date"], review_date);
     assert_eq!(updated["remediation_status"], "accepted_risk");
     assert_eq!(
         updated["remediation_reason"],

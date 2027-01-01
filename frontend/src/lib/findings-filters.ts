@@ -84,3 +84,50 @@ export function frameworkOptions(
   if (selected) options.add(selected);
   return Array.from(options).sort();
 }
+
+export const MAX_DECISION_REVIEW_DAYS = 366;
+
+export type DecisionReviewDateError = "required" | "past" | "too_far" | null;
+
+function formatUtcDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/** Valid [min, max] YYYY-MM-DD bounds (UTC) for an accepted-risk or
+ * false-positive review date: strictly in the future, at most 366 days out. */
+export function decisionReviewDateBounds(now: Date = new Date()): {
+  min: string;
+  max: string;
+} {
+  const todayUtcMs = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate()
+  );
+  const dayMs = 24 * 60 * 60 * 1000;
+  return {
+    min: formatUtcDate(new Date(todayUtcMs + dayMs)),
+    max: formatUtcDate(new Date(todayUtcMs + MAX_DECISION_REVIEW_DAYS * dayMs)),
+  };
+}
+
+/** Validate `decision_review_date` for finding triage decisions (issue #216). */
+export function validateDecisionReviewDate(
+  remediationStatus: string,
+  reviewDate: string,
+  now: Date = new Date()
+): DecisionReviewDateError {
+  if (
+    remediationStatus !== "accepted_risk" &&
+    remediationStatus !== "false_positive"
+  ) {
+    return null;
+  }
+  const trimmed = reviewDate.trim();
+  if (!trimmed) return "required";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return "required";
+  const { min, max } = decisionReviewDateBounds(now);
+  if (trimmed < min) return "past";
+  if (trimmed > max) return "too_far";
+  return null;
+}

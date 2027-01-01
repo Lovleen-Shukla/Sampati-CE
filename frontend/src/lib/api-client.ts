@@ -555,6 +555,7 @@ export const api = {
       owner_user_id?: string | null;
       triage_note?: string;
       due_date?: string | null;
+      decision_review_date?: string | null;
       remediation_status?: RemediationStatus;
       remediation_reason?: string;
     }

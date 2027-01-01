@@ -7,7 +7,11 @@ import { CheckCircle2, RefreshCw, Sparkles, X } from "lucide-react";
 import { t } from "@/i18n";
 import { api } from "@/lib/api-client";
 import type { ExplainFindingResponse, FindingDetail, RemediationStatus, User } from "@/lib/openapi.types";
-import { REMEDIATION_STATUSES } from "@/lib/findings-filters";
+import {
+  REMEDIATION_STATUSES,
+  decisionReviewDateBounds,
+  validateDecisionReviewDate,
+} from "@/lib/findings-filters";
 import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { CopyChip } from "./CopyChip";
 import { SeverityBadge } from "./SeverityBadge";
@@ -32,6 +36,7 @@ export function FindingDrawer({
   const [ownerId, setOwnerId] = useState<string>("");
   const [note, setNote] = useState<string>("");
   const [dueDate, setDueDate] = useState<string>("");
+  const [decisionReviewDate, setDecisionReviewDate] = useState<string>("");
   const [remediationStatus, setRemediationStatus] = useState<RemediationStatus>("open");
   const [remediationReason, setRemediationReason] = useState<string>("");
   const [aiResult, setAiResult] = useState<ExplainFindingResponse | null>(null);
@@ -46,6 +51,7 @@ export function FindingDrawer({
       setOwnerId(data.owner_user_id || "");
       setNote(data.triage_note || "");
       setDueDate(data.due_date || "");
+      setDecisionReviewDate(data.decision_review_date || "");
       setRemediationStatus(data.remediation_status || "open");
       setRemediationReason(data.remediation_reason || "");
     } catch (err) {
@@ -61,22 +67,37 @@ export function FindingDrawer({
 
   const drawerRef = useDialogFocus(true, onClose);
 
+  const requiresReviewDate =
+    remediationStatus === "accepted_risk" || remediationStatus === "false_positive";
+  const reviewBounds = decisionReviewDateBounds();
+
   const handleSaveTriage = async () => {
-    setBusyAction("save");
     setError(null);
     setNotice(null);
-    if (
-      (remediationStatus === "accepted_risk" || remediationStatus === "false_positive") &&
-      !remediationReason.trim()
-    ) {
+    if (requiresReviewDate && !remediationReason.trim()) {
       setError(t("findings.remediationReasonRequired"));
       return;
     }
+    const reviewErr = validateDecisionReviewDate(remediationStatus, decisionReviewDate);
+    if (reviewErr === "required") {
+      setError(t("findings.decisionReviewDateRequired"));
+      return;
+    }
+    if (reviewErr === "past") {
+      setError(t("findings.decisionReviewDatePast"));
+      return;
+    }
+    if (reviewErr === "too_far") {
+      setError(t("findings.decisionReviewDateTooFar"));
+      return;
+    }
+    setBusyAction("save");
     try {
       await api.updateFinding(findingId, {
         owner_user_id: ownerId || null,
         triage_note: note,
         due_date: dueDate || null,
+        decision_review_date: requiresReviewDate ? decisionReviewDate.trim() || null : null,
         remediation_status: remediationStatus,
         remediation_reason: remediationReason.trim(),
       });
@@ -180,6 +201,9 @@ export function FindingDrawer({
                     {t(`findings.remediation.${detail.remediation_status}`)}
                     {detail.due_date
                       ? ` · ${t("findings.dueOn").replace("{date}", () => String(detail.due_date))}`
+                      : ""}
+                    {detail.decision_review_date
+                      ? ` · ${t("findings.reviewBy").replace("{date}", () => String(detail.decision_review_date))}`
                       : ""}
                   </span>
                 )}
@@ -358,6 +382,33 @@ export function FindingDrawer({
                         </p>
                       </div>
                     </div>
+                    {requiresReviewDate && (
+                      <div>
+                        <label
+                          htmlFor="finding-decision-review-date"
+                          className="block text-xs font-semibold text-primary"
+                        >
+                          {t("findings.decisionReviewDate")}
+                        </label>
+                        <input
+                          id="finding-decision-review-date"
+                          type="date"
+                          required
+                          min={reviewBounds.min}
+                          max={reviewBounds.max}
+                          value={decisionReviewDate}
+                          onChange={(e) => setDecisionReviewDate(e.target.value)}
+                          aria-describedby="finding-decision-review-date-hint"
+                          className="mt-1 w-full rounded-xl border border-line-strong bg-card px-3 py-2 text-sm text-primary"
+                        />
+                        <p
+                          id="finding-decision-review-date-hint"
+                          className="mt-1 text-[11px] text-muted"
+                        >
+                          {t("findings.decisionReviewDateHint")}
+                        </p>
+                      </div>
+                    )}
                     <div>
                       <label htmlFor="finding-remediation-reason" className="block text-xs font-semibold text-primary">
                         {t("findings.remediationReason")}
@@ -461,6 +512,9 @@ export function FindingDrawer({
                           {t(`findings.remediation.${h.remediation_status}`)}
                           {h.due_date
                             ? ` · ${t("findings.dueOn").replace("{date}", () => String(h.due_date))}`
+                            : ""}
+                          {h.decision_review_date
+                            ? ` · ${t("findings.reviewBy").replace("{date}", () => String(h.decision_review_date))}`
                             : ""}
                           {h.actor_id ? ` · ${h.actor_id}` : ""}
                         </p>

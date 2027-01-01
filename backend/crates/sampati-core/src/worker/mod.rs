@@ -26,6 +26,7 @@ use std::time::Duration;
 use chrono::{DateTime, Timelike, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use tokio::sync::Notify;
 use tracing::{error, info, warn};
 use uuid::Uuid;
@@ -33,7 +34,7 @@ use uuid::Uuid;
 use crate::core::audit::append_audit_event;
 use crate::core::crypto::KeyRing;
 use crate::core::extensions::AppExtensionHooks;
-use crate::core::pipeline::collect_for_instance;
+use crate::core::pipeline::{collect_for_instance, evaluate_controls_for_tenant};
 use crate::core::plugin_loader::{PluginExecutor, PluginRegistry};
 use crate::core::retention::{RetentionPolicy, prune_retention};
 use crate::db::{Database, JobRunRow, TenantScope, now_iso, parse_dt, parse_opt_dt};
@@ -116,6 +117,62 @@ pub fn enqueue_collect_job(
             id,
             job_type: "collect_instance".to_string(),
             target_id: Some(instance_id.to_string()),
+            idempotency_key: idempotency_key.to_string(),
+            status: "queued".to_string(),
+            attempts: 0,
+            result_summary: json!({}),
+            error_message: None,
+            started_at: None,
+            finished_at: None,
+            created_at: parse_dt(&now),
+        },
+        true,
+    ))
+}
+
+/// Enqueue a tenant-wide stale-evidence / expired-decision re-evaluation job
+/// using the existing `job_runs` queue and idempotency key deduplication
+/// (issue #216).
+pub fn enqueue_reevaluate_job(
+    conn: &Connection,
+    scope: &TenantScope,
+    idempotency_key: &str,
+) -> Result<(JobRunRow, bool), String> {
+    let existing: Option<JobRunRow> = conn
+        .query_row(
+            "SELECT id, job_type, target_id, idempotency_key, status, attempts, result_summary, error_message, started_at, finished_at, created_at
+             FROM job_runs WHERE idempotency_key = ?1",
+            params![idempotency_key],
+            decode_job_row,
+        )
+        .optional()
+        .map_err(|e| format!("Failed checking existing re-evaluation job: {e}"))?;
+
+    if let Some(row) = existing {
+        return Ok((row, false));
+    }
+
+    let id = Uuid::new_v4().to_string();
+    let now = now_iso();
+    conn.execute(
+        "INSERT INTO job_runs (id, org_id, entity_id, job_type, target_id, idempotency_key, status, attempts, result_summary, error_message, started_at, finished_at, created_at, updated_at, next_attempt_at, heartbeat_at)
+         VALUES (?1, ?2, ?3, 'reevaluate_stale', ?4, ?5, 'queued', 0, '{}', NULL, NULL, NULL, ?6, ?6, ?6, NULL)",
+        params![
+            &id,
+            &scope.org_id,
+            &scope.entity_id,
+            &scope.entity_id,
+            idempotency_key,
+            &now
+        ],
+    )
+    .map_err(|e| format!("Failed enqueuing re-evaluation job: {e}"))?;
+
+    Ok((
+        JobRunRow {
+            id,
+            job_type: "reevaluate_stale".to_string(),
+            target_id: Some(scope.entity_id.clone()),
             idempotency_key: idempotency_key.to_string(),
             status: "queued".to_string(),
             attempts: 0,
@@ -233,6 +290,7 @@ fn alert_collection_failed(
 
 struct ClaimedJob {
     job_id: String,
+    job_type: String,
     scope: TenantScope,
     target_id: String,
     attempts: i64,
@@ -241,9 +299,10 @@ struct ClaimedJob {
 fn claim_next_due_job(ctx: &WorkerContext) -> Option<ClaimedJob> {
     let conn = ctx.db.lock();
     let now = now_iso();
-    let next: Option<(String, String, String, String, i64)> = conn
+    type RawJob = (String, String, String, String, String, i64);
+    let next: Option<RawJob> = conn
         .query_row(
-            "SELECT id, org_id, entity_id, target_id, attempts FROM job_runs
+            "SELECT id, job_type, org_id, entity_id, target_id, attempts FROM job_runs
              WHERE status = 'queued' AND target_id IS NOT NULL
                AND (next_attempt_at IS NULL OR next_attempt_at <= ?1)
              ORDER BY COALESCE(next_attempt_at, created_at) ASC, created_at ASC
@@ -255,14 +314,15 @@ fn claim_next_due_job(ctx: &WorkerContext) -> Option<ClaimedJob> {
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
                     r.get::<_, String>(3)?,
-                    r.get::<_, i64>(4)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, i64>(5)?,
                 ))
             },
         )
         .optional()
         .ok()
         .flatten();
-    let (job_id, org_id, entity_id, target_id, attempts) = next?;
+    let (job_id, job_type, org_id, entity_id, target_id, attempts) = next?;
     let updated = conn
         .execute(
             "UPDATE job_runs SET status = 'running', attempts = attempts + 1,
@@ -276,19 +336,20 @@ fn claim_next_due_job(ctx: &WorkerContext) -> Option<ClaimedJob> {
     }
     Some(ClaimedJob {
         job_id,
+        job_type,
         scope: TenantScope { org_id, entity_id },
         target_id,
         attempts: attempts + 1,
     })
 }
 
-async fn process_next_queued_job(ctx: &WorkerContext) -> bool {
+pub async fn process_next_queued_job(ctx: &WorkerContext) -> bool {
     let Some(job) = claim_next_due_job(ctx) else {
         return false;
     };
 
-    // Heartbeat while the collection runs, so recovery can tell a
-    // slow job from a crashed one.
+    // Heartbeat while the job runs, so recovery can tell a slow job
+    // from a crashed one.
     let heartbeat_db = ctx.db.clone();
     let heartbeat_job = job.job_id.clone();
     let heartbeat = tokio::spawn(async move {
@@ -305,36 +366,50 @@ async fn process_next_queued_job(ctx: &WorkerContext) -> bool {
     });
 
     let registry_snapshot = crate::sync_util::read_recovering(&ctx.registry).clone();
-    let outcome = collect_for_instance(
-        &ctx.db,
-        &job.scope,
-        &ctx.keyring,
-        &registry_snapshot,
-        ctx.executor.as_ref(),
-        ctx.extensions.as_ref(),
-        &job.target_id,
-        "system:worker",
-        true,
-    )
-    .await;
-    heartbeat.abort();
-
-    // A collection that returns an error status is a failure even
-    // though the call itself succeeded; marking it succeeded hid
-    // broken connectors behind a green job list.
-    let outcome = match outcome {
-        Ok(res) if res.status == "error" => Err(if res.errors.is_empty() {
-            "Collection returned an error status".to_string()
-        } else {
-            res.errors.join("; ")
-        }),
-        other => other,
+    let outcome: Result<String, String> = if job.job_type == "reevaluate_stale" {
+        evaluate_controls_for_tenant(
+            &ctx.db,
+            &job.scope,
+            &registry_snapshot,
+            ctx.executor.as_ref(),
+            ctx.extensions.as_ref(),
+            "system:worker",
+            None,
+            None,
+        )
+        .await
+        .map(|summary| serde_json::to_string(&summary).unwrap_or_else(|_| "{}".to_string()))
+    } else {
+        let res = collect_for_instance(
+            &ctx.db,
+            &job.scope,
+            &ctx.keyring,
+            &registry_snapshot,
+            ctx.executor.as_ref(),
+            ctx.extensions.as_ref(),
+            &job.target_id,
+            "system:worker",
+            true,
+        )
+        .await;
+        // A collection that returns an error status is a failure even
+        // though the call itself succeeded; marking it succeeded hid
+        // broken connectors behind a green job list.
+        match res {
+            Ok(r) if r.status == "error" => Err(if r.errors.is_empty() {
+                "Collection returned an error status".to_string()
+            } else {
+                r.errors.join("; ")
+            }),
+            Ok(r) => Ok(serde_json::to_string(&r).unwrap_or_else(|_| "{}".to_string())),
+            Err(err) => Err(err),
+        }
     };
+    heartbeat.abort();
 
     let now = now_iso();
     match outcome {
-        Ok(res) => {
-            let summary = serde_json::to_string(&res).unwrap_or_else(|_| "{}".to_string());
+        Ok(summary) => {
             let conn = ctx.db.lock();
             let _ = conn.execute(
                 "UPDATE job_runs SET status = 'succeeded', result_summary = ?1, error_message = NULL,
@@ -345,7 +420,7 @@ async fn process_next_queued_job(ctx: &WorkerContext) -> bool {
             drop(conn);
             ctx.metrics
                 .inc("sampati_jobs_total", &[("result", "succeeded")]);
-            info!(job_id = %job.job_id, target_id = %job.target_id, attempts = job.attempts, "Background collection job succeeded");
+            info!(job_id = %job.job_id, job_type = %job.job_type, target_id = %job.target_id, attempts = job.attempts, "Background worker job succeeded");
         }
         Err(err) => {
             let permanent = is_permanent_failure(&err);
@@ -546,6 +621,140 @@ fn enqueue_scheduled_jobs(ctx: &WorkerContext) {
     }
 }
 
+/// Enqueue automatic re-evaluations for tenants that have:
+/// 1. Active `pass` findings whose `evidence_expires_at <= now` (collected or manual),
+/// 2. Active `pass` common-control findings whose `evidence_expires_at <= now`, or
+/// 3. Active `accepted_risk` / `false_positive` findings whose `decision_review_date < today_utc`.
+///
+/// Deduplicated via `job_runs.idempotency_key` and active-job guards so idle
+/// tenants incur zero evaluations and repeated sweeps never re-run unnecessarily
+/// (issue #216). Returns the number of newly enqueued re-evaluation jobs.
+pub fn enqueue_stale_reevaluations(ctx: &WorkerContext, now: DateTime<Utc>) -> usize {
+    let now_str = now.to_rfc3339();
+    let today_utc = now.date_naive().format("%Y-%m-%d").to_string();
+    let conn = ctx.db.lock();
+
+    // Collect (org_id, entity_id) -> sorted set of expired item tokens so the
+    // idempotency key fingerprints the exact set of expired findings, common
+    // controls, and risk decisions. If an earlier job fails permanently and a
+    // different finding or decision subsequently expires (even with an earlier
+    // or identical timestamp), the fingerprint changes and a new job is
+    // enqueued; if nothing changes, the existing key prevents retry loops.
+    let mut triggers: std::collections::BTreeMap<(String, String), Vec<String>> =
+        std::collections::BTreeMap::new();
+
+    if let Ok(mut stmt) = conn.prepare(
+        "SELECT org_id, entity_id, id, evidence_expires_at
+         FROM findings
+         WHERE stale_at IS NULL AND status = 'pass'
+           AND evidence_expires_at IS NOT NULL AND evidence_expires_at <= ?1
+         ORDER BY org_id, entity_id, id",
+    ) && let Ok(rows) = stmt.query_map(params![&now_str], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, String>(3)?,
+        ))
+    }) {
+        for (org_id, entity_id, finding_id, exp) in rows.flatten() {
+            triggers
+                .entry((org_id, entity_id))
+                .or_default()
+                .push(format!("f:{finding_id}:{exp}"));
+        }
+    }
+
+    if let Ok(mut stmt) = conn.prepare(
+        "SELECT org_id, entity_id, id, evidence_expires_at
+         FROM common_control_findings
+         WHERE stale_at IS NULL AND status = 'pass'
+           AND evidence_expires_at IS NOT NULL AND evidence_expires_at <= ?1
+         ORDER BY org_id, entity_id, id",
+    ) && let Ok(rows) = stmt.query_map(params![&now_str], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, String>(3)?,
+        ))
+    }) {
+        for (org_id, entity_id, ccf_id, exp) in rows.flatten() {
+            triggers
+                .entry((org_id, entity_id))
+                .or_default()
+                .push(format!("cc:{ccf_id}:{exp}"));
+        }
+    }
+
+    if let Ok(mut stmt) = conn.prepare(
+        "SELECT org_id, entity_id, id, decision_review_date
+         FROM findings
+         WHERE stale_at IS NULL
+           AND remediation_status IN ('accepted_risk', 'false_positive')
+           AND decision_review_date IS NOT NULL
+           AND decision_review_date < ?1
+         ORDER BY org_id, entity_id, id",
+    ) && let Ok(rows) = stmt.query_map(params![&today_utc], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, String>(3)?,
+        ))
+    }) {
+        for (org_id, entity_id, finding_id, review_date) in rows.flatten() {
+            triggers
+                .entry((org_id, entity_id))
+                .or_default()
+                .push(format!("risk:{finding_id}:{review_date}"));
+        }
+    }
+
+    let mut enqueued = 0usize;
+    for ((org_id, entity_id), mut parts) in triggers {
+        let already_active: bool = conn
+            .query_row(
+                "SELECT EXISTS(
+                     SELECT 1 FROM job_runs
+                     WHERE org_id = ?1 AND entity_id = ?2
+                       AND job_type = 'reevaluate_stale'
+                       AND status IN ('queued', 'running')
+                 )",
+                params![&org_id, &entity_id],
+                |r| r.get::<_, i64>(0),
+            )
+            .map(|v| v != 0)
+            .unwrap_or(false);
+        if already_active {
+            continue;
+        }
+        parts.sort();
+        parts.dedup();
+        let mut hasher = Sha256::new();
+        for token in &parts {
+            hasher.update(token.as_bytes());
+            hasher.update(b"\n");
+        }
+        let digest = hex::encode(hasher.finalize());
+        let key = format!("reeval:{org_id}:{entity_id}:{}", &digest[..24]);
+        let scope = TenantScope {
+            org_id,
+            entity_id: entity_id.clone(),
+        };
+        if let Ok((_, created)) = enqueue_reevaluate_job(&conn, &scope, &key)
+            && created
+        {
+            enqueued += 1;
+            info!(entity_id = %entity_id, trigger = %key, "Scheduled stale-evidence re-evaluation enqueued");
+        }
+    }
+    if enqueued > 0 {
+        ctx.notify.notify_one();
+    }
+    enqueued
+}
+
 /// Publish queue gauges for `/metrics` and clear expired session
 /// records (issue #146).
 fn publish_queue_gauges(ctx: &WorkerContext) {
@@ -639,6 +848,7 @@ pub fn spawn_background_worker(ctx: WorkerContext) -> tokio::task::JoinHandle<()
         recover_stuck_jobs(&ctx, Utc::now());
         if ctx.scheduler_enabled {
             enqueue_scheduled_jobs(&ctx);
+            enqueue_stale_reevaluations(&ctx, Utc::now());
         }
         publish_queue_gauges(&ctx);
         let mut last_retention: Option<std::time::Instant> = None;
@@ -648,9 +858,11 @@ pub fn spawn_background_worker(ctx: WorkerContext) -> tokio::task::JoinHandle<()
             tokio::select! {
                 _ = ctx.notify.notified() => {},
                 _ = sched_interval.tick() => {
-                    recover_stuck_jobs(&ctx, Utc::now());
+                    let now = Utc::now();
+                    recover_stuck_jobs(&ctx, now);
                     if ctx.scheduler_enabled {
                         enqueue_scheduled_jobs(&ctx);
+                        enqueue_stale_reevaluations(&ctx, now);
                     }
                     publish_queue_gauges(&ctx);
                     let due = last_retention

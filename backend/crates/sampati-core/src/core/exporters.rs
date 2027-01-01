@@ -11,7 +11,10 @@ use uuid::Uuid;
 
 use crate::core::audit::append_audit_event;
 use crate::core::pdf_report::render_pdf_report;
-use crate::core::posture::{FrameworkSummary, compute_frameworks_summary, posture_score};
+use crate::core::posture::{
+    FrameworkSummary, apply_read_path_expiry, compute_frameworks_summary, is_risk_decision_active,
+    posture_score,
+};
 use crate::db::{ExportRow, FindingRow, TenantScope, now_iso, parse_dt, parse_opt_dt};
 
 #[derive(Debug, Clone, Serialize)]
@@ -83,6 +86,13 @@ pub struct AuditReportData {
     /// counted separately so reports never blend them with collected
     /// evidence passes.
     pub manual_passing_controls: usize,
+    /// Active accepted-risk findings (valid unexpired `decision_review_date`).
+    pub accepted_risk_count: usize,
+    /// Active false-positive findings (valid unexpired `decision_review_date`).
+    pub false_positive_count: usize,
+    /// Controls excluded from the posture denominator by active accepted-risk
+    /// or false-positive decisions.
+    pub excluded_control_count: usize,
     pub rows: Vec<AuditReportRow>,
     pub evidence_appendix: Vec<EvidenceReference>,
 }
@@ -196,6 +206,9 @@ pub struct ExportPreview {
     pub partial_count: usize,
     pub unknown_count: usize,
     pub unevaluated_count: usize,
+    pub accepted_risk_count: usize,
+    pub false_positive_count: usize,
+    pub excluded_control_count: usize,
     pub evidence_reference_count: usize,
     pub citation_count: usize,
     pub readiness: ReportReadiness,
@@ -264,6 +277,9 @@ pub fn preview_export(
         partial_count: count_status("partial"),
         unknown_count: count_status("unknown"),
         unevaluated_count: report.rows.iter().filter(|r| r.is_unevaluated).count(),
+        accepted_risk_count: report.accepted_risk_count,
+        false_positive_count: report.false_positive_count,
+        excluded_control_count: report.excluded_control_count,
         evidence_reference_count: report.evidence_appendix.len(),
         citation_count: report.rows.iter().map(|r| r.citations.len()).sum(),
         readiness,
@@ -292,6 +308,7 @@ struct ControlSnapshot {
     title: String,
     severity: String,
     remediation: String,
+    max_evidence_age_hours: u32,
     citations: Vec<ReportCitation>,
 }
 
@@ -313,11 +330,12 @@ pub fn query_findings(
     owner_user_id: Option<&str>,
     search: Option<&str>,
 ) -> Result<Vec<FindingRow>, String> {
+    let now = Utc::now();
     let mut stmt = conn
         .prepare(
-            "SELECT id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, due_date, remediation_status, remediation_reason
+            "SELECT id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, due_date, remediation_status, remediation_reason, decision_review_date, evidence_expires_at, stale_at
              FROM findings
-             WHERE org_id = ?1 AND entity_id = ?2
+             WHERE org_id = ?1 AND entity_id = ?2 AND stale_at IS NULL
              ORDER BY
                CASE severity WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END,
                control_id, resource_id",
@@ -346,8 +364,11 @@ pub fn query_findings(
                 owner_user_id: r.get(14)?,
                 triage_note: r.get(15)?,
                 due_date: r.get(18)?,
+                decision_review_date: r.get(21)?,
                 remediation_status: r.get(19)?,
                 remediation_reason: r.get(20)?,
+                evidence_expires_at: parse_opt_dt(r.get(22)?),
+                stale_at: parse_opt_dt(r.get(23)?),
                 first_seen: parse_dt(&r.get::<_, String>(16)?),
                 last_seen: parse_dt(&r.get::<_, String>(17)?),
             })
@@ -357,7 +378,8 @@ pub fn query_findings(
     let search_lower = search.map(|s| s.trim().to_ascii_lowercase());
     let mut filtered = Vec::new();
     for item in rows {
-        let f = item.map_err(|e| format!("Finding row error: {e}"))?;
+        let mut f = item.map_err(|e| format!("Finding row error: {e}"))?;
+        apply_read_path_expiry(&mut f, now);
         if let Some(st) = status
             && !st.trim().is_empty()
             && f.status != st
@@ -428,7 +450,7 @@ fn load_controls_for_report(
 ) -> Result<Vec<ControlSnapshot>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT framework, framework_version, control_id, title, severity, remediation, citations
+            "SELECT framework, framework_version, control_id, title, severity, remediation, citations, max_evidence_age_hours
              FROM controls
              ORDER BY
                CASE severity WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END,
@@ -439,6 +461,7 @@ fn load_controls_for_report(
     let rows = stmt
         .query_map([], |r| {
             let cite_raw: String = r.get(6)?;
+            let max_age: i64 = r.get(7)?;
             Ok(ControlSnapshot {
                 framework: r.get(0)?,
                 framework_version: r.get(1)?,
@@ -446,6 +469,7 @@ fn load_controls_for_report(
                 title: r.get(3)?,
                 severity: r.get(4)?,
                 remediation: r.get(5)?,
+                max_evidence_age_hours: u32::try_from(max_age.max(1)).unwrap_or(168),
                 citations: parse_citations(&cite_raw),
             })
         })
@@ -470,7 +494,7 @@ fn load_evaluated_control_keys(
 ) -> Result<HashSet<(String, String)>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT DISTINCT framework, control_id FROM findings WHERE org_id = ?1 AND entity_id = ?2",
+            "SELECT DISTINCT framework, control_id FROM findings WHERE org_id = ?1 AND entity_id = ?2 AND stale_at IS NULL",
         )
         .map_err(|e| format!("Failed preparing evaluated controls query: {e}"))?;
 
@@ -541,6 +565,7 @@ fn resolve_evidence_reference(
     conn: &Connection,
     scope: &TenantScope,
     reference_id: &str,
+    max_age_hours: Option<u32>,
     now: DateTime<Utc>,
 ) -> Result<EvidenceReference, String> {
     if let Some(manual_id) = reference_id.strip_prefix("manual:") {
@@ -626,6 +651,8 @@ fn resolve_evidence_reference(
 
     match row {
         Some((source_plugin, ev_type, res_id, res_name, col_status, hash, collected_at)) => {
+            let expires_at = max_age_hours.map(|h| collected_at + Duration::hours(i64::from(h)));
+            let expired = expires_at.is_some_and(|exp| exp <= now);
             Ok(EvidenceReference {
                 reference_id: reference_id.to_string(),
                 kind: EvidenceReferenceKind::Collected,
@@ -634,13 +661,17 @@ fn resolve_evidence_reference(
                 title: None,
                 resource_id: Some(res_id),
                 resource_name: Some(res_name),
-                collection_status: col_status,
+                collection_status: if expired {
+                    "stale".to_string()
+                } else {
+                    col_status
+                },
                 collected_at: Some(collected_at),
-                expires_at: None,
+                expires_at,
                 submitted_by: None,
                 attestation: None,
                 content_hash: Some(hash),
-                expired: false,
+                expired,
             })
         }
         None => Ok(unresolved_evidence_ref(reference_id)),
@@ -728,14 +759,19 @@ pub fn build_audit_report_data(
     let controls = load_controls_for_report(conn, fw_filter)?;
     let mut citations_by_control: HashMap<(String, String, String), Vec<ReportCitation>> =
         HashMap::new();
+    let mut max_age_by_control: HashMap<(String, String, String), u32> = HashMap::new();
     for c in &controls {
+        let key = (
+            c.framework.clone(),
+            c.framework_version.clone(),
+            c.control_id.clone(),
+        );
         citations_by_control
-            .entry((
-                c.framework.clone(),
-                c.framework_version.clone(),
-                c.control_id.clone(),
-            ))
+            .entry(key.clone())
             .or_insert_with(|| c.citations.clone());
+        max_age_by_control
+            .entry(key)
+            .or_insert(c.max_evidence_age_hours);
     }
 
     let evaluated_keys = load_evaluated_control_keys(conn, scope)?;
@@ -767,8 +803,11 @@ pub fn build_audit_report_data(
                     owner_user_id: None,
                     triage_note: String::new(),
                     due_date: None,
+                    decision_review_date: None,
                     remediation_status: "open".to_string(),
                     remediation_reason: String::new(),
+                    evidence_expires_at: None,
+                    stale_at: None,
                     first_seen: now,
                     last_seen: now,
                 });
@@ -784,7 +823,7 @@ pub fn build_audit_report_data(
     });
 
     let user_names = load_user_display_names(conn, &scope.org_id)?;
-    let mut evidence_cache: HashMap<String, EvidenceReference> = HashMap::new();
+    let mut evidence_cache: HashMap<(String, Option<u32>), EvidenceReference> = HashMap::new();
     let mut appendix_seen: HashSet<String> = HashSet::new();
     let mut evidence_appendix: Vec<EvidenceReference> = Vec::new();
     let mut rows = Vec::with_capacity(findings.len());
@@ -795,22 +834,25 @@ pub fn build_audit_report_data(
             .owner_user_id
             .as_deref()
             .and_then(|uid| user_names.get(uid).cloned());
+        let ctrl_key = (
+            f.framework.clone(),
+            f.framework_version.clone(),
+            f.control_id.clone(),
+        );
         let citations = citations_by_control
-            .get(&(
-                f.framework.clone(),
-                f.framework_version.clone(),
-                f.control_id.clone(),
-            ))
+            .get(&ctrl_key)
             .cloned()
             .unwrap_or_default();
+        let max_age_hours = max_age_by_control.get(&ctrl_key).copied();
 
         let mut ev_refs = Vec::with_capacity(f.evidence_ids.len());
         for ev_id in &f.evidence_ids {
-            let resolved = if let Some(cached) = evidence_cache.get(ev_id) {
+            let cache_key = (ev_id.clone(), max_age_hours);
+            let resolved = if let Some(cached) = evidence_cache.get(&cache_key) {
                 cached.clone()
             } else {
-                let item = resolve_evidence_reference(conn, scope, ev_id, now)?;
-                evidence_cache.insert(ev_id.clone(), item.clone());
+                let item = resolve_evidence_reference(conn, scope, ev_id, max_age_hours, now)?;
+                evidence_cache.insert(cache_key, item.clone());
                 item
             };
             if appendix_seen.insert(resolved.reference_id.clone()) {
@@ -837,6 +879,33 @@ pub fn build_audit_report_data(
                     .any(|e| e.kind == EvidenceReferenceKind::Manual && !e.expired)
         })
         .count();
+    let today_utc = now.date_naive();
+    let accepted_risk_count = rows
+        .iter()
+        .filter(|r| {
+            r.finding.remediation_status == "accepted_risk"
+                && is_risk_decision_active(
+                    &r.finding.remediation_status,
+                    r.finding.decision_review_date.as_deref(),
+                    today_utc,
+                )
+        })
+        .count();
+    let false_positive_count = rows
+        .iter()
+        .filter(|r| {
+            r.finding.remediation_status == "false_positive"
+                && is_risk_decision_active(
+                    &r.finding.remediation_status,
+                    r.finding.decision_review_date.as_deref(),
+                    today_utc,
+                )
+        })
+        .count();
+    let excluded_control_count: usize = framework_summaries
+        .iter()
+        .map(|s| s.excluded_control_count)
+        .sum();
     Ok(AuditReportData {
         metadata: ReportMetadata {
             organization_name: org_name,
@@ -856,6 +925,9 @@ pub fn build_audit_report_data(
         total_controls,
         passing_controls,
         manual_passing_controls,
+        accepted_risk_count,
+        false_positive_count,
+        excluded_control_count,
         rows,
         evidence_appendix,
     })
@@ -972,6 +1044,7 @@ pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
         "due_date",
         "remediation_status",
         "remediation_reason",
+        "decision_review_date",
     ])
     .map_err(|e| format!("CSV header error: {e}"))?;
 
@@ -1002,6 +1075,7 @@ pub fn render_csv_report(report: &AuditReportData) -> Result<String, String> {
             neutralize_csv_cell(f.due_date.as_deref().unwrap_or("")),
             neutralize_csv_cell(&f.remediation_status),
             neutralize_csv_cell(&f.remediation_reason),
+            neutralize_csv_cell(f.decision_review_date.as_deref().unwrap_or("")),
         ])
         .map_err(|e| format!("CSV row write error: {e}"))?;
     }
@@ -1106,6 +1180,9 @@ fn render_export_content(
             "total_controls": report.total_controls,
             "passing_controls": report.passing_controls,
             "manual_passing_controls": report.manual_passing_controls,
+            "accepted_risk_count": report.accepted_risk_count,
+            "false_positive_count": report.false_positive_count,
+            "excluded_control_count": report.excluded_control_count,
             "readiness": report_readiness(report),
             "manual_evidence_passes": manual_passes,
             "rows": rows,

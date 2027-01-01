@@ -348,6 +348,99 @@ pub(crate) fn persist_evidence_record(
     Ok(id)
 }
 
+/// Update `collected_resource_inventory` for a single `(org_id, entity_id,
+/// plugin_instance_id)` after a **Complete** collection with zero dropped
+/// records (issue #216). Never called on `Partial` or `Error` runs, and never
+/// mutates the immutable `evidence` table.
+///
+/// Resources present in `records` are marked `active = 1` (reactivating any
+/// previously disappeared resource). Previously active resources for the
+/// plugin's `evidence_types` absent from `records` are marked `active = 0`.
+pub fn reconcile_collected_inventory(
+    conn: &Connection,
+    scope: &TenantScope,
+    plugin_instance_id: &str,
+    declared_evidence_types: &[String],
+    records: &[EvidenceRecord],
+    now: &str,
+) -> Result<usize, String> {
+    let mut seen_by_type: HashMap<String, HashSet<String>> = HashMap::new();
+    for ev_type in declared_evidence_types {
+        if !ev_type.trim().is_empty() {
+            seen_by_type.entry(ev_type.clone()).or_default();
+        }
+    }
+    for rec in records {
+        seen_by_type
+            .entry(rec.evidence_type.clone())
+            .or_default()
+            .insert(rec.resource_id.clone());
+    }
+
+    let mut deactivated = 0usize;
+    for (ev_type, seen_resources) in &seen_by_type {
+        for resource_id in seen_resources {
+            conn.execute(
+                "INSERT INTO collected_resource_inventory (org_id, entity_id, plugin_instance_id, evidence_type, resource_id, last_seen_at, active)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)
+                 ON CONFLICT(org_id, entity_id, plugin_instance_id, evidence_type, resource_id) DO UPDATE SET
+                   last_seen_at = excluded.last_seen_at,
+                   active = 1",
+                params![
+                    &scope.org_id,
+                    &scope.entity_id,
+                    plugin_instance_id,
+                    ev_type,
+                    resource_id,
+                    now
+                ],
+            )
+            .map_err(|e| format!("Failed upserting resource inventory: {e}"))?;
+        }
+
+        // Load currently active resources for this exact (tenant, instance, evidence_type)
+        // and deactivate only those missing from this Complete batch.
+        let mut stmt = conn
+            .prepare(
+                "SELECT resource_id FROM collected_resource_inventory
+                 WHERE org_id = ?1 AND entity_id = ?2
+                   AND plugin_instance_id = ?3 AND evidence_type = ?4 AND active = 1",
+            )
+            .map_err(|e| format!("Failed querying active resource inventory: {e}"))?;
+        let active_ids: Vec<String> = stmt
+            .query_map(
+                params![&scope.org_id, &scope.entity_id, plugin_instance_id, ev_type],
+                |r| r.get(0),
+            )
+            .map_err(|e| format!("Failed reading active resource inventory: {e}"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("Failed collecting active resource inventory: {e}"))?;
+        drop(stmt);
+
+        for resource_id in active_ids {
+            if !seen_resources.contains(&resource_id) {
+                let updated = conn
+                    .execute(
+                        "UPDATE collected_resource_inventory SET active = 0
+                         WHERE org_id = ?1 AND entity_id = ?2
+                           AND plugin_instance_id = ?3 AND evidence_type = ?4
+                           AND resource_id = ?5 AND active = 1",
+                        params![
+                            &scope.org_id,
+                            &scope.entity_id,
+                            plugin_instance_id,
+                            ev_type,
+                            &resource_id
+                        ],
+                    )
+                    .map_err(|e| format!("Failed marking resource inactive: {e}"))?;
+                deactivated += updated;
+            }
+        }
+    }
+    Ok(deactivated)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn collect_for_instance(
     db: &Database,
@@ -431,6 +524,8 @@ pub async fn collect_for_instance(
                     CollectionStatus::Error => "error",
                 }
             };
+            let is_complete_clean =
+                matches!(batch_status, CollectionStatus::Complete) && validated.dropped == 0;
             let batch = crate::contracts::EvidenceBatch {
                 status: batch_status,
                 records: validated.records,
@@ -440,11 +535,23 @@ pub async fn collect_for_instance(
                 .map_err(|e| e.to_string())?;
             let result = (|| -> Result<usize, String> {
                 let mut stored = 0usize;
+                let mut normalized_records = Vec::with_capacity(batch.records.len());
                 for rec in batch.records {
                     let normalized =
                         normalize_evidence_record(rec, &instance.plugin_id, &known_secret_refs);
                     persist_evidence_record(&conn, scope, &instance.id, &normalized)?;
+                    normalized_records.push(normalized);
                     stored += 1;
+                }
+                if is_complete_clean {
+                    reconcile_collected_inventory(
+                        &conn,
+                        scope,
+                        &instance.id,
+                        &plugin.manifest.provides_evidence_types,
+                        &normalized_records,
+                        &now,
+                    )?;
                 }
                 let err_msg = if batch.errors.is_empty() {
                     None
@@ -634,11 +741,29 @@ fn load_latest_evidence_by_type(
              FROM evidence AS e
              WHERE e.org_id = ?1 AND e.entity_id = ?2
                AND NOT EXISTS (
+                   SELECT 1 FROM collected_resource_inventory AS inv
+                   WHERE inv.org_id = e.org_id
+                     AND inv.entity_id = e.entity_id
+                     AND inv.plugin_instance_id = e.plugin_instance_id
+                     AND inv.evidence_type = e.evidence_type
+                     AND inv.resource_id = e.resource_id
+                     AND inv.active = 0
+               )
+               AND NOT EXISTS (
                    SELECT 1 FROM evidence AS newer
                    WHERE newer.org_id = e.org_id
                      AND newer.entity_id = e.entity_id
                      AND newer.evidence_type = e.evidence_type
                      AND newer.resource_id = e.resource_id
+                     AND NOT EXISTS (
+                         SELECT 1 FROM collected_resource_inventory AS inv2
+                         WHERE inv2.org_id = newer.org_id
+                           AND inv2.entity_id = newer.entity_id
+                           AND inv2.plugin_instance_id = newer.plugin_instance_id
+                           AND inv2.evidence_type = newer.evidence_type
+                           AND inv2.resource_id = newer.resource_id
+                           AND inv2.active = 0
+                     )
                      AND (newer.collected_at > e.collected_at
                           OR (newer.collected_at = e.collected_at
                               AND newer.created_at > e.created_at)
@@ -757,9 +882,10 @@ fn upsert_finding_and_history(
     let details_json = serde_json::to_string(&res.details).unwrap_or_else(|_| "{}".to_string());
     let status_str = res.status.as_str().to_string();
 
-    // Triage fields (owner, note, due date, remediation status and its
-    // reason) belong to the user, not the evaluator: re-evaluation
-    // reads them back unchanged instead of resetting an accepted risk.
+    // Triage fields (owner, note, due date, decision review date,
+    // remediation status and its reason) belong to the user, not the
+    // evaluator: re-evaluation reads them back unchanged instead of
+    // resetting an accepted risk.
     type ExistingFinding = (
         String,
         String,
@@ -767,12 +893,14 @@ fn upsert_finding_and_history(
         String,
         String,
         Option<String>,
+        Option<String>,
         String,
         String,
+        Option<String>,
     );
     let existing: Option<ExistingFinding> = conn
         .query_row(
-            "SELECT id, status, owner_user_id, triage_note, first_seen, due_date, remediation_status, remediation_reason FROM findings
+            "SELECT id, status, owner_user_id, triage_note, first_seen, due_date, decision_review_date, remediation_status, remediation_reason, stale_at FROM findings
              WHERE org_id = ?1 AND entity_id = ?2 AND framework = ?3 AND control_id = ?4 AND resource_id = ?5",
             params![
                 &scope.org_id,
@@ -791,23 +919,45 @@ fn upsert_finding_and_history(
                     r.get(5)?,
                     r.get(6)?,
                     r.get(7)?,
+                    r.get(8)?,
+                    r.get(9)?,
                 ))
             },
         )
         .optional()
         .map_err(|e| format!("Failed querying existing finding: {e}"))?;
 
+    let evidence_expires_at = if res.status == EvaluationStatus::Pass {
+        res.evidence_expires_at
+    } else {
+        None
+    };
+    let evidence_expires_iso = evidence_expires_at.map(|dt| dt.to_rfc3339());
+
     let (
         finding_id,
         previous_status,
+        was_stale,
         owner_user_id,
         triage_note,
         first_seen,
         due_date,
+        decision_review_date,
         remediation_status,
         remediation_reason,
     ) = match existing {
-        Some((id, prev_status, owner, note, first, due, rem_status, rem_reason)) => {
+        Some((
+            id,
+            prev_status,
+            owner,
+            note,
+            first,
+            due,
+            review_date,
+            rem_status,
+            rem_reason,
+            prev_stale_at,
+        )) => {
             conn.execute(
                 "UPDATE findings SET
                     framework_version = ?1,
@@ -818,9 +968,11 @@ fn upsert_finding_and_history(
                     remediation = ?6,
                     evidence_ids = ?7,
                     details = ?8,
-                    last_seen = ?9,
-                    updated_at = ?9
-                 WHERE id = ?10",
+                    evidence_expires_at = ?9,
+                    stale_at = NULL,
+                    last_seen = ?10,
+                    updated_at = ?10
+                 WHERE id = ?11",
                 params![
                     &control.framework_version,
                     &control.title,
@@ -830,6 +982,7 @@ fn upsert_finding_and_history(
                     &control.remediation,
                     &evidence_json,
                     &details_json,
+                    &evidence_expires_iso,
                     &now,
                     &id
                 ],
@@ -838,10 +991,12 @@ fn upsert_finding_and_history(
             (
                 id,
                 Some(prev_status),
+                prev_stale_at.is_some(),
                 owner,
                 note,
                 first,
                 due,
+                review_date,
                 rem_status,
                 rem_reason,
             )
@@ -849,8 +1004,8 @@ fn upsert_finding_and_history(
         None => {
             let id = Uuid::new_v4().to_string();
             conn.execute(
-                "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, '', ?15, ?15, ?15, ?15)",
+                "INSERT INTO findings (id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, evidence_expires_at, stale_at, first_seen, last_seen, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, '', ?15, NULL, ?16, ?16, ?16, ?16)",
                 params![
                     &id,
                     &scope.org_id,
@@ -866,6 +1021,7 @@ fn upsert_finding_and_history(
                     &control.remediation,
                     &evidence_json,
                     &details_json,
+                    &evidence_expires_iso,
                     &now
                 ],
             )
@@ -873,9 +1029,11 @@ fn upsert_finding_and_history(
             (
                 id,
                 None,
+                false,
                 None,
                 String::new(),
                 now.clone(),
+                None,
                 None,
                 "open".to_string(),
                 String::new(),
@@ -883,8 +1041,21 @@ fn upsert_finding_and_history(
         }
     };
 
-    if previous_status.as_deref() != Some(&status_str) {
+    if was_stale || previous_status.as_deref() != Some(&status_str) {
         let hist_id = Uuid::new_v4().to_string();
+        let (hist_prev, hist_reason) = if was_stale {
+            let trimmed = res.reason.trim();
+            let msg = if trimmed.is_empty() {
+                "Resource reappeared in latest collection (recovered from stale).".to_string()
+            } else {
+                format!(
+                    "Resource reappeared in latest collection (recovered from stale). {trimmed}"
+                )
+            };
+            (Some("stale".to_string()), msg)
+        } else {
+            (previous_status, res.reason.clone())
+        };
         conn.execute(
             "INSERT INTO finding_history (id, org_id, entity_id, finding_id, previous_status, new_status, reason, evidence_ids, actor_id, created_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
@@ -893,9 +1064,9 @@ fn upsert_finding_and_history(
                 &scope.org_id,
                 &scope.entity_id,
                 &finding_id,
-                &previous_status,
+                &hist_prev,
                 &status_str,
-                &res.reason,
+                &hist_reason,
                 &evidence_json,
                 actor,
                 &now
@@ -929,8 +1100,11 @@ fn upsert_finding_and_history(
         owner_user_id,
         triage_note,
         due_date,
+        decision_review_date,
         remediation_status,
         remediation_reason,
+        evidence_expires_at,
+        stale_at: None,
         first_seen: parse_dt(&first_seen),
         last_seen: parse_dt(&now),
     })
@@ -952,12 +1126,19 @@ fn upsert_common_control_finding(
             .collect(),
     );
     let details_json = serde_json::to_string(&details_value).unwrap_or_else(|_| "{}".to_string());
+    let evidence_expires_iso = if finding.status == EvaluationStatus::Pass {
+        finding.evidence_expires_at.map(|dt| dt.to_rfc3339())
+    } else {
+        None
+    };
     conn.execute(
-        "INSERT INTO common_control_findings (id, org_id, entity_id, common_control_id, title, resource_id, status, reason, evidence_ids, details, first_seen, last_seen, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11, ?11, ?11)
+        "INSERT INTO common_control_findings (id, org_id, entity_id, common_control_id, title, resource_id, status, reason, evidence_ids, details, evidence_expires_at, stale_at, first_seen, last_seen, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, NULL, ?12, ?12, ?12, ?12)
          ON CONFLICT(org_id, entity_id, common_control_id, resource_id) DO UPDATE SET
            title = excluded.title, status = excluded.status, reason = excluded.reason,
            evidence_ids = excluded.evidence_ids, details = excluded.details,
+           evidence_expires_at = excluded.evidence_expires_at,
+           stale_at = NULL,
            last_seen = excluded.last_seen, updated_at = excluded.updated_at",
         params![
             Uuid::new_v4().to_string(),
@@ -970,6 +1151,7 @@ fn upsert_common_control_finding(
             &finding.reason,
             &evidence_json,
             &details_json,
+            &evidence_expires_iso,
             &now,
         ],
     )
@@ -990,17 +1172,21 @@ fn common_control_status_for(
     common_control_id: &str,
     resource_id: &str,
     org_resource_id: &str,
-) -> (EvaluationStatus, Vec<String>) {
+) -> (EvaluationStatus, Vec<String>, Option<chrono::DateTime<Utc>>) {
     let mine: Vec<&CommonControlFinding> = findings
         .iter()
         .filter(|f| f.common_control_id == common_control_id)
         .collect();
     if mine.is_empty() {
-        return (EvaluationStatus::Unknown, vec![]);
+        return (EvaluationStatus::Unknown, vec![], None);
     }
     for wanted in [resource_id, org_resource_id] {
         if let Some(found) = mine.iter().find(|f| f.resource_id == wanted) {
-            return (found.status.clone(), found.evidence_ids.clone());
+            return (
+                found.status.clone(),
+                found.evidence_ids.clone(),
+                found.evidence_expires_at,
+            );
         }
     }
     let status = worst_status(mine.iter().map(|f| &f.status));
@@ -1008,7 +1194,12 @@ fn common_control_status_for(
         .iter()
         .flat_map(|f| f.evidence_ids.iter().cloned())
         .collect();
-    (status, evidence_ids)
+    let expires_at = if status == EvaluationStatus::Pass {
+        mine.iter().filter_map(|f| f.evidence_expires_at).min()
+    } else {
+        None
+    };
+    (status, evidence_ids, expires_at)
 }
 
 /// Delta status for a superset mapping. `direct_row` deltas are the
@@ -1019,17 +1210,18 @@ async fn delta_status_for(
     mapping: &FrameworkMapping,
     control: &ControlDefinition,
     direct: &EvaluationStatus,
+    direct_expires_at: Option<chrono::DateTime<Utc>>,
     scope: &TenantScope,
     evidence_by_type: &HashMap<String, Vec<EvidenceRow>>,
     manual_uploads: &[ManualEvidenceRow],
     executor: &dyn PluginExecutor,
     now: chrono::DateTime<Utc>,
-) -> EvaluationStatus {
+) -> (EvaluationStatus, Option<chrono::DateTime<Utc>>) {
     let Some(delta) = &mapping.delta else {
-        return direct.clone();
+        return (direct.clone(), direct_expires_at);
     };
     if delta.test.is_none() && delta.manual_evidence.is_none() {
-        return direct.clone();
+        return (direct.clone(), direct_expires_at);
     }
     let rule = delta.test.clone().unwrap_or(RuleSpec {
         engine: RuleEngine::Manual,
@@ -1056,7 +1248,182 @@ async fn delta_status_for(
         now,
     )
     .await;
-    worst_status(results.iter().map(|r| &r.status))
+    let st = worst_status(results.iter().map(|r| &r.status));
+    let exp = if st == EvaluationStatus::Pass {
+        results.iter().filter_map(|r| r.evidence_expires_at).min()
+    } else {
+        None
+    };
+    (st, exp)
+}
+
+/// Returns true when `resource_id` has been marked inactive (`active = 0`) in
+/// `collected_resource_inventory` for at least one of `evidence_types` within
+/// `scope` AND no other plugin instance still reports it `active = 1` for that
+/// evidence type.
+fn is_resource_confirmed_missing(
+    conn: &Connection,
+    scope: &TenantScope,
+    evidence_types: &[String],
+    resource_id: &str,
+) -> Result<bool, String> {
+    for ev_type in evidence_types {
+        let has_inactive: bool = conn
+            .query_row(
+                "SELECT EXISTS(
+                     SELECT 1 FROM collected_resource_inventory
+                     WHERE org_id = ?1 AND entity_id = ?2
+                       AND evidence_type = ?3 AND resource_id = ?4 AND active = 0
+                 )",
+                params![&scope.org_id, &scope.entity_id, ev_type, resource_id],
+                |r| r.get::<_, i64>(0),
+            )
+            .map(|v| v != 0)
+            .map_err(|e| format!("Failed checking inactive resource inventory: {e}"))?;
+        if !has_inactive {
+            continue;
+        }
+        let still_active_elsewhere: bool = conn
+            .query_row(
+                "SELECT EXISTS(
+                     SELECT 1 FROM collected_resource_inventory
+                     WHERE org_id = ?1 AND entity_id = ?2
+                       AND evidence_type = ?3 AND resource_id = ?4 AND active = 1
+                 )",
+                params![&scope.org_id, &scope.entity_id, ev_type, resource_id],
+                |r| r.get::<_, i64>(0),
+            )
+            .map(|v| v != 0)
+            .map_err(|e| format!("Failed checking active resource inventory: {e}"))?;
+        if !still_active_elsewhere {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Soft-mark active findings and common-control findings whose backing
+/// resource disappeared from the latest complete collection (`stale_at`).
+/// Preserves finding history and all user triage fields, and is idempotent
+/// (guarded by `stale_at IS NULL`).
+#[allow(clippy::too_many_arguments)]
+fn reconcile_stale_findings(
+    conn: &Connection,
+    scope: &TenantScope,
+    org_resource_id: &str,
+    control_specs: &[(String, String, Vec<String>, HashSet<String>)],
+    cc_specs: &[(String, Vec<String>, HashSet<String>)],
+    actor: &str,
+    now_iso_str: &str,
+) -> Result<usize, String> {
+    let mut marked = 0usize;
+    let stale_reason =
+        "Resource no longer present in latest complete collection; finding marked stale.";
+
+    for (framework, control_id, required_types, active_resources) in control_specs {
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, resource_id, status, evidence_ids FROM findings
+                 WHERE org_id = ?1 AND entity_id = ?2
+                   AND framework = ?3 AND control_id = ?4
+                   AND stale_at IS NULL AND resource_id != ?5",
+            )
+            .map_err(|e| format!("Failed querying active findings for reconciliation: {e}"))?;
+        let existing: Vec<(String, String, String, String)> = stmt
+            .query_map(
+                params![
+                    &scope.org_id,
+                    &scope.entity_id,
+                    framework,
+                    control_id,
+                    org_resource_id
+                ],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .map_err(|e| format!("Failed reading active findings for reconciliation: {e}"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("Failed collecting active findings for reconciliation: {e}"))?;
+        drop(stmt);
+
+        for (finding_id, resource_id, prev_status, evidence_json) in existing {
+            if active_resources.contains(&resource_id) {
+                continue;
+            }
+            if !is_resource_confirmed_missing(conn, scope, required_types, &resource_id)? {
+                continue;
+            }
+            let updated = conn
+                .execute(
+                    "UPDATE findings SET stale_at = ?1, updated_at = ?1
+                     WHERE id = ?2 AND stale_at IS NULL",
+                    params![now_iso_str, &finding_id],
+                )
+                .map_err(|e| format!("Failed marking finding '{finding_id}' stale: {e}"))?;
+            if updated > 0 {
+                conn.execute(
+                    "INSERT INTO finding_history (id, org_id, entity_id, finding_id, previous_status, new_status, reason, evidence_ids, actor_id, created_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, 'stale', ?6, ?7, ?8, ?9)",
+                    params![
+                        Uuid::new_v4().to_string(),
+                        &scope.org_id,
+                        &scope.entity_id,
+                        &finding_id,
+                        &prev_status,
+                        stale_reason,
+                        &evidence_json,
+                        actor,
+                        now_iso_str
+                    ],
+                )
+                .map_err(|e| format!("Failed recording stale finding history: {e}"))?;
+                marked += 1;
+            }
+        }
+    }
+
+    for (cc_id, evidence_types, active_resources) in cc_specs {
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, resource_id FROM common_control_findings
+                 WHERE org_id = ?1 AND entity_id = ?2
+                   AND common_control_id = ?3
+                   AND stale_at IS NULL AND resource_id != ?4",
+            )
+            .map_err(|e| {
+                format!("Failed querying common control findings for reconciliation: {e}")
+            })?;
+        let existing: Vec<(String, String)> = stmt
+            .query_map(
+                params![&scope.org_id, &scope.entity_id, cc_id, org_resource_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(|e| format!("Failed reading common control findings for reconciliation: {e}"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| {
+                format!("Failed collecting common control findings for reconciliation: {e}")
+            })?;
+        drop(stmt);
+
+        for (ccf_id, resource_id) in existing {
+            if active_resources.contains(&resource_id) {
+                continue;
+            }
+            if !is_resource_confirmed_missing(conn, scope, evidence_types, &resource_id)? {
+                continue;
+            }
+            let _ = conn
+                .execute(
+                    "UPDATE common_control_findings SET stale_at = ?1, updated_at = ?1
+                     WHERE id = ?2 AND stale_at IS NULL",
+                    params![now_iso_str, &ccf_id],
+                )
+                .map_err(|e| {
+                    format!("Failed marking common control finding '{ccf_id}' stale: {e}")
+                })?;
+        }
+    }
+
+    Ok(marked)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1158,6 +1525,8 @@ pub async fn evaluate_controls_for_tenant(
     let mut derived_findings = 0usize;
 
     let mut pending_writes: Vec<(ControlDefinition, CheckResult)> = Vec::new();
+    let mut evaluated_control_specs: Vec<(String, String, Vec<String>, HashSet<String>)> =
+        Vec::new();
     for (plugin_id, control) in controls {
         let comp_plugin: Option<&LoadedCompliancePlugin> =
             registry.compliance_plugins.get(&plugin_id);
@@ -1172,44 +1541,55 @@ pub async fn evaluate_controls_for_tenant(
         )
         .await;
         evaluated_controls += 1;
+        let mut active_resources_for_control: HashSet<String> = HashSet::new();
         let mappings = mappings_by_control
             .get(&(control.framework.clone(), control.control_id.clone()))
             .cloned()
             .unwrap_or_default();
         for mut res in results {
+            active_resources_for_control.insert(res.resource_id.clone());
             if !mappings.is_empty() {
                 let direct_status = res.status.clone();
+                let direct_expires_at = res.evidence_expires_at;
                 let mut evaluations = Vec::new();
                 let mut derivation_detail = Vec::new();
+                let mut derived_expiry: Option<chrono::DateTime<Utc>> = None;
                 for mapping in &mappings {
-                    let (cc_status, cc_evidence_ids) = common_control_status_for(
+                    let (cc_status, cc_evidence_ids, cc_expires_at) = common_control_status_for(
                         &common_control_findings,
                         &mapping.common_control_id,
                         &res.resource_id,
                         &org_resource_id,
                     );
-                    let delta_status = if mapping.mapping_type == MappingType::Superset {
-                        Some(
-                            delta_status_for(
+                    let (delta_status, delta_expires_at) =
+                        if mapping.mapping_type == MappingType::Superset {
+                            let (ds, de) = delta_status_for(
                                 mapping,
                                 &control,
                                 &direct_status,
+                                direct_expires_at,
                                 scope,
                                 &evidence_by_type,
                                 &manual_uploads,
                                 executor,
                                 now,
                             )
-                            .await,
-                        )
-                    } else {
-                        None
-                    };
+                            .await;
+                            (Some(ds), de)
+                        } else {
+                            (None, None)
+                        };
                     if mapping.mapping_type != MappingType::Related {
                         for evidence_id in cc_evidence_ids {
                             if !res.evidence_ids.contains(&evidence_id) {
                                 res.evidence_ids.push(evidence_id);
                             }
+                        }
+                        for exp in [cc_expires_at, delta_expires_at].into_iter().flatten() {
+                            derived_expiry = Some(match derived_expiry {
+                                Some(cur) => cur.min(exp),
+                                None => exp,
+                            });
                         }
                     }
                     derivation_detail.push(json!({
@@ -1242,6 +1622,15 @@ pub async fn evaluate_controls_for_tenant(
                     );
                 }
                 res.status = derived.status;
+                if res.status == EvaluationStatus::Pass {
+                    res.evidence_expires_at = if derived.derived {
+                        derived_expiry.or(direct_expires_at)
+                    } else {
+                        direct_expires_at.or(derived_expiry)
+                    };
+                } else {
+                    res.evidence_expires_at = None;
+                }
             }
             match res.status {
                 EvaluationStatus::Pass => pass_count += 1,
@@ -1252,7 +1641,28 @@ pub async fn evaluate_controls_for_tenant(
             total_findings += 1;
             pending_writes.push((control.clone(), res));
         }
+        if control.rule.engine != RuleEngine::Manual && !control.requires.is_empty() {
+            evaluated_control_specs.push((
+                control.framework.clone(),
+                control.control_id.clone(),
+                control.requires.clone(),
+                active_resources_for_control,
+            ));
+        }
     }
+
+    let cc_specs: Vec<(String, Vec<String>, HashSet<String>)> = controls_to_evaluate
+        .iter()
+        .filter(|cc| cc.test.engine != RuleEngine::Manual && !cc.evidence_types.is_empty())
+        .map(|cc| {
+            let active_res: HashSet<String> = common_control_findings
+                .iter()
+                .filter(|f| f.common_control_id == cc.id)
+                .map(|f| f.resource_id.clone())
+                .collect();
+            (cc.id.clone(), cc.evidence_types.clone(), active_res)
+        })
+        .collect();
 
     let conn = db.lock();
     conn.execute_batch("BEGIN IMMEDIATE")
@@ -1266,6 +1676,19 @@ pub async fn evaluate_controls_for_tenant(
             let finding = upsert_finding_and_history(&conn, scope, &control, &res, actor)?;
             recorded.push((control, finding));
         }
+        // Soft-mark findings whose resource disappeared from the latest
+        // Complete collection (issue #216). Preserves finding_history and
+        // all user triage fields; idempotent via `stale_at IS NULL`.
+        let stale_ts = now.to_rfc3339();
+        reconcile_stale_findings(
+            &conn,
+            scope,
+            &org_resource_id,
+            &evaluated_control_specs,
+            &cc_specs,
+            actor,
+            &stale_ts,
+        )?;
         record_posture_snapshot_filtered(&conn, scope, now, assigned_frameworks.as_deref())?;
         Ok(recorded)
     })();

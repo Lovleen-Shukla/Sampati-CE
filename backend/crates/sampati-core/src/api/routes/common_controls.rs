@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
+use chrono::Utc;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
@@ -20,9 +21,9 @@ use crate::core::common_controls::{
     CommonControl, CoverageCounts, coverage_percent, load_from_db, resolve_legacy_alias,
     sync_bundle, worst_status,
 };
-use crate::core::posture::posture_score;
+use crate::core::posture::{effective_finding_status, is_evidence_expired, posture_score};
 use crate::core::security::Role;
-use crate::db::TenantScope;
+use crate::db::{TenantScope, parse_opt_dt};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CommonControlSummary {
@@ -209,26 +210,28 @@ fn load_layer(
         controls.retain(|cc| !cc.mappings.is_empty());
     }
 
+    let now = Utc::now();
     let mut stmt = conn
         .prepare(
-            "SELECT framework, control_id, status FROM findings
-             WHERE org_id = ?1 AND entity_id = ?2",
+            "SELECT framework, control_id, status, evidence_expires_at FROM findings
+             WHERE org_id = ?1 AND entity_id = ?2 AND stale_at IS NULL",
         )
         .map_err(|e| format!("Failed preparing findings query: {e}"))?;
-    let finding_rows: Vec<(String, String, String)> = stmt
+    let finding_rows: Vec<(String, String, String, Option<String>)> = stmt
         .query_map(params![&scope.org_id, &scope.entity_id], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
         })
         .map_err(|e| format!("Failed querying findings: {e}"))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| format!("Failed collecting findings: {e}"))?;
     drop(stmt);
     let mut finding_status: HashMap<(String, String), Vec<EvaluationStatus>> = HashMap::new();
-    for (framework, control_id, status) in finding_rows {
+    for (framework, control_id, status, expires_raw) in finding_rows {
+        let eff = effective_finding_status(&status, parse_opt_dt(expires_raw), now);
         finding_status
             .entry((framework, control_id))
             .or_default()
-            .push(EvaluationStatus::from_str_lossy(&status));
+            .push(EvaluationStatus::from_str_lossy(eff));
     }
     let finding_status = finding_status
         .into_iter()
@@ -237,14 +240,22 @@ fn load_layer(
 
     let mut stmt = conn
         .prepare(
-            "SELECT common_control_id, status, reason, evidence_ids, last_seen
-             FROM common_control_findings WHERE org_id = ?1 AND entity_id = ?2
+            "SELECT common_control_id, status, reason, evidence_ids, last_seen, evidence_expires_at
+             FROM common_control_findings WHERE org_id = ?1 AND entity_id = ?2 AND stale_at IS NULL
              ORDER BY last_seen DESC",
         )
         .map_err(|e| format!("Failed preparing common control findings query: {e}"))?;
-    let cc_rows: Vec<(String, String, String, String, String)> = stmt
+    type CcFindingTuple = (String, String, String, String, String, Option<String>);
+    let cc_rows: Vec<CcFindingTuple> = stmt
         .query_map(params![&scope.org_id, &scope.entity_id], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
         })
         .map_err(|e| format!("Failed querying common control findings: {e}"))?
         .collect::<Result<Vec<_>, _>>()
@@ -252,8 +263,19 @@ fn load_layer(
     drop(stmt);
     let mut cc_findings: HashMap<String, (EvaluationStatus, String, Vec<String>, Option<String>)> =
         HashMap::new();
-    for (cc_id, status, reason, evidence_json, last_seen) in cc_rows {
-        let status = EvaluationStatus::from_str_lossy(&status);
+    for (cc_id, raw_status, raw_reason, evidence_json, last_seen, expires_raw) in cc_rows {
+        let exp = parse_opt_dt(expires_raw);
+        let (status, reason) = if is_evidence_expired(&raw_status, exp, now) {
+            (
+                EvaluationStatus::Unknown,
+                format!(
+                    "Evidence expired at {} — common control is unknown until fresh evidence is collected or re-attested.",
+                    exp.expect("expired checked").to_rfc3339()
+                ),
+            )
+        } else {
+            (EvaluationStatus::from_str_lossy(&raw_status), raw_reason)
+        };
         let evidence_ids: Vec<String> = serde_json::from_str(&evidence_json).unwrap_or_default();
         cc_findings
             .entry(cc_id)
