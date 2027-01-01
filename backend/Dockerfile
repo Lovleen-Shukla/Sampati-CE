@@ -31,7 +31,14 @@ ENV SAMPATI_ENV=production \
     SAMPATI_STORAGE_DIR=/app/data/evidence_blobs \
     SAMPATI_PLUGINS_DIR=/app/plugins
 
-RUN groupadd -r -g 1001 sampati \
+# The runtime needs Node.js itself to run JavaScript plugins and the
+# healthcheck, but nothing at runtime uses npm or corepack. Removing them
+# drops the bundled npm dependency tree (including node-tar) from the
+# published image instead of shipping it as attack surface.
+RUN rm -rf /usr/local/lib/node_modules/npm \
+      /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+    && groupadd -r -g 1001 sampati \
     && useradd -r -u 1001 -g sampati -d /app -s /usr/sbin/nologin sampati \
     && mkdir -p /app/data/evidence_blobs /app/plugins /app/evals \
     && chown -R sampati:sampati /app
