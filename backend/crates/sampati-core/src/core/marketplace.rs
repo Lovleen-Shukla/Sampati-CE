@@ -1699,13 +1699,13 @@ mod cache_tests {
     #[test]
     fn archive_must_be_bound_to_claimed_source() {
         let commit = "a".repeat(40);
-        let repo = "https://github.com/VayuX-Systems/sampati-plugin-aws";
+        let repo = "https://github.com/Sampati-Plugins/sampati-plugin-aws";
         for ok in [
-            "https://github.com/VayuX-Systems/sampati-plugin-aws/releases/download/v0.1.0/aws.account-v0.1.0.tgz".to_string(),
-            "https://github.com/vayux-systems/SAMPATI-PLUGIN-AWS/releases/download/0.1.0/aws.tgz".to_string(),
-            format!("https://github.com/VayuX-Systems/sampati-plugin-aws/archive/{commit}.tar.gz"),
-            format!("https://codeload.github.com/VayuX-Systems/sampati-plugin-aws/tar.gz/{commit}"),
-            format!("https://raw.githubusercontent.com/VayuX-Systems/sampati-plugin-aws/{commit}/plugin.tgz"),
+            "https://github.com/Sampati-Plugins/sampati-plugin-aws/releases/download/v0.1.0/aws.account-v0.1.0.tgz".to_string(),
+            "https://github.com/sampati-plugins/SAMPATI-PLUGIN-AWS/releases/download/0.1.0/aws.tgz".to_string(),
+            format!("https://github.com/Sampati-Plugins/sampati-plugin-aws/archive/{commit}.tar.gz"),
+            format!("https://codeload.github.com/Sampati-Plugins/sampati-plugin-aws/tar.gz/{commit}"),
+            format!("https://raw.githubusercontent.com/Sampati-Plugins/sampati-plugin-aws/{commit}/plugin.tgz"),
         ] {
             assert!(
                 verify_archive_source_binding(repo, &ok, "0.1.0", &commit, false).is_ok(),
@@ -1716,16 +1716,16 @@ mod cache_tests {
             // Different repository borrowing the claimed name.
             "https://github.com/attacker/sampati-plugin-aws/releases/download/v0.1.0/aws.tgz".to_string(),
             // Unrelated host.
-            "https://example.com/VayuX-Systems/sampati-plugin-aws/releases/download/v0.1.0/aws.tgz".to_string(),
+            "https://example.com/Sampati-Plugins/sampati-plugin-aws/releases/download/v0.1.0/aws.tgz".to_string(),
             // Release tag that is not the approved version.
-            "https://github.com/VayuX-Systems/sampati-plugin-aws/releases/download/v9.9.9/aws.tgz".to_string(),
+            "https://github.com/Sampati-Plugins/sampati-plugin-aws/releases/download/v9.9.9/aws.tgz".to_string(),
             // Source archive of a different commit.
-            format!("https://github.com/VayuX-Systems/sampati-plugin-aws/archive/{}.tar.gz", "b".repeat(40)),
+            format!("https://github.com/Sampati-Plugins/sampati-plugin-aws/archive/{}.tar.gz", "b".repeat(40)),
             // Look-alike host and credential trickery.
-            "https://github.com.evil.example/VayuX-Systems/sampati-plugin-aws/releases/download/v0.1.0/aws.tgz".to_string(),
-            "https://github.com@evil.example/VayuX-Systems/sampati-plugin-aws/releases/download/v0.1.0/aws.tgz".to_string(),
+            "https://github.com.evil.example/Sampati-Plugins/sampati-plugin-aws/releases/download/v0.1.0/aws.tgz".to_string(),
+            "https://github.com@evil.example/Sampati-Plugins/sampati-plugin-aws/releases/download/v0.1.0/aws.tgz".to_string(),
             // Plain HTTP and local files from a remote registry.
-            "http://github.com/VayuX-Systems/sampati-plugin-aws/releases/download/v0.1.0/aws.tgz".to_string(),
+            "http://github.com/Sampati-Plugins/sampati-plugin-aws/releases/download/v0.1.0/aws.tgz".to_string(),
             "file:///tmp/aws.tgz".to_string(),
         ] {
             assert!(
