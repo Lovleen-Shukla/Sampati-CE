@@ -917,7 +917,7 @@ fn insert_manual_upload(
     let size_bytes = body.len() as i64;
     conn.execute(
         "INSERT INTO manual_evidence_uploads (id, org_id, entity_id, control_id, title, document_ref, file_type, summary, attestation, content_hash, submitted_by, expires_at, storage_key, original_filename, mime_type, size_bytes, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'txt', ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'text/plain', ?14, ?15)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, 'text/plain', ?15, ?16)",
         params![
             &id,
             &scope.org_id,
@@ -925,6 +925,9 @@ fn insert_manual_upload(
             &planned.control_id,
             &title,
             &document_ref,
+            // The planned type is one the control accepts; the stored
+            // sample itself stays a plain-text illustration.
+            &planned.file_type,
             &summary,
             "Demo data: fictional attestation for illustration only.",
             &content_hash,

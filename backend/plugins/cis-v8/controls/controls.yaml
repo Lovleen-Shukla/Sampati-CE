@@ -25,6 +25,12 @@ controls:
     - field: hardware_inventory_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 1.1 (IG1)
@@ -47,7 +53,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: enterprise-assets
-  severity: medium
+  severity: high
   owner_role_hint: it_admin
   requires:
   - asset_inventory
@@ -95,6 +101,12 @@ controls:
     - field: cis_1_3_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 1.3 (IG2)
@@ -117,7 +129,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: enterprise-assets
-  severity: medium
+  severity: low
   owner_role_hint: it_admin
   requires:
   - asset_inventory
@@ -129,6 +141,12 @@ controls:
     - field: cis_1_4_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 1.4 (IG2)
@@ -151,7 +169,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: enterprise-assets
-  severity: medium
+  severity: low
   owner_role_hint: security_engineer
   requires:
   - asset_inventory
@@ -163,6 +181,12 @@ controls:
     - field: cis_1_5_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 1.5 (IG3)
@@ -197,6 +221,12 @@ controls:
     - field: software_inventory_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 2.1 (IG1)
@@ -303,6 +333,12 @@ controls:
     - field: cis_2_4_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 2.4 (IG2)
@@ -325,7 +361,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: software-assets
-  severity: high
+  severity: medium
   owner_role_hint: it_admin
   requires:
   - endpoint_config
@@ -337,6 +373,12 @@ controls:
     - field: cis_2_5_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 2.5 (IG2)
@@ -359,7 +401,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: software-assets
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - endpoint_config
@@ -371,6 +413,12 @@ controls:
     - field: cis_2_6_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 2.6 (IG2)
@@ -393,7 +441,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: software-assets
-  severity: high
+  severity: low
   owner_role_hint: security_engineer
   requires:
   - endpoint_config
@@ -405,6 +453,12 @@ controls:
     - field: cis_2_7_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 2.7 (IG3)
@@ -440,6 +494,13 @@ controls:
     - field: data_management_process_defined
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.1 (IG1)
@@ -475,6 +536,13 @@ controls:
     - field: data_inventory_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.2 (IG1)
@@ -509,6 +577,13 @@ controls:
     - field: least_privilege_enforced
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.3 (IG1)
@@ -531,7 +606,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: data-protection
-  severity: medium
+  severity: high
   owner_role_hint: data_owner
   requires:
   - data_inventory
@@ -543,6 +618,13 @@ controls:
     - field: retention_policy_defined
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.4 (IG1)
@@ -565,7 +647,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: data-protection
-  severity: medium
+  severity: high
   owner_role_hint: data_owner
   requires:
   - data_inventory
@@ -577,6 +659,13 @@ controls:
     - field: secure_disposal_process_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.5 (IG1)
@@ -611,6 +700,13 @@ controls:
     - field: device_encryption_enforced
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.6 (IG1)
@@ -721,6 +817,13 @@ controls:
     - field: cis_3_9_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.9 (IG2)
@@ -755,6 +858,13 @@ controls:
     - field: cis_3_10_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.10 (IG2)
@@ -789,6 +899,13 @@ controls:
     - field: cis_3_11_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.11 (IG2)
@@ -811,7 +928,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: data-protection
-  severity: high
+  severity: medium
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -823,6 +940,13 @@ controls:
     - field: cis_3_12_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.12 (IG2)
@@ -845,7 +969,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: data-protection
-  severity: high
+  severity: low
   owner_role_hint: security_engineer
   requires:
   - security_config
@@ -857,6 +981,13 @@ controls:
     - field: cis_3_13_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.13 (IG3)
@@ -879,7 +1010,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: data-protection
-  severity: high
+  severity: low
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -891,6 +1022,13 @@ controls:
     - field: cis_3_14_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 3.14 (IG3)
@@ -925,6 +1063,12 @@ controls:
     - field: secure_baselines_applied
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.1 (IG1)
@@ -947,7 +1091,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: secure-configuration
-  severity: medium
+  severity: high
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -959,6 +1103,12 @@ controls:
     - field: network_baselines_applied
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.2 (IG1)
@@ -993,6 +1143,12 @@ controls:
     - field: session_lock_enforced
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.3 (IG1)
@@ -1015,7 +1171,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: secure-configuration
-  severity: medium
+  severity: high
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -1027,6 +1183,12 @@ controls:
     - field: server_firewall_enabled
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.4 (IG1)
@@ -1061,6 +1223,12 @@ controls:
     - field: endpoint_firewall_enabled
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.5 (IG1)
@@ -1083,7 +1251,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: secure-configuration
-  severity: medium
+  severity: high
   owner_role_hint: security_engineer
   requires:
   - security_config
@@ -1095,6 +1263,12 @@ controls:
     - field: secure_management_protocols_enforced
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.6 (IG1)
@@ -1129,6 +1303,12 @@ controls:
     - field: default_accounts_disabled
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.7 (IG1)
@@ -1163,6 +1343,12 @@ controls:
     - field: cis_4_8_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.8 (IG2)
@@ -1196,6 +1382,12 @@ controls:
     - field: cis_4_9_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.9 (IG2)
@@ -1230,6 +1422,12 @@ controls:
     - field: cis_4_10_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.10 (IG2)
@@ -1264,6 +1462,12 @@ controls:
     - field: cis_4_11_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.11 (IG2)
@@ -1286,7 +1490,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: secure-configuration
-  severity: medium
+  severity: low
   owner_role_hint: it_admin
   requires:
   - endpoint_config
@@ -1298,6 +1502,12 @@ controls:
     - field: cis_4_12_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 4.12 (IG3)
@@ -1320,7 +1530,7 @@ controls:
     or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values,
     unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: account-management
-  severity: high
+  severity: medium
   owner_role_hint: it_admin
   requires:
   - identity_config
@@ -1332,6 +1542,13 @@ controls:
     - field: account_inventory_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 5.1 (IG1)
@@ -1365,6 +1582,13 @@ controls:
     - field: unique_passphrases_enforced
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 5.2 (IG1)
@@ -1435,6 +1659,13 @@ controls:
     - field: privileged_access_restricted
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 5.4 (IG1)
@@ -1457,7 +1688,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: account-management
-  severity: medium
+  severity: low
   owner_role_hint: it_admin
   requires:
   - identity_config
@@ -1469,6 +1700,13 @@ controls:
     - field: cis_5_5_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 5.5 (IG2)
@@ -1503,6 +1741,13 @@ controls:
     - field: cis_5_6_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 5.6 (IG2)
@@ -1525,7 +1770,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: access-control
-  severity: high
+  severity: medium
   owner_role_hint: it_admin
   requires:
   - access_control_config
@@ -1562,7 +1807,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: access-control
-  severity: high
+  severity: medium
   owner_role_hint: it_admin
   requires:
   - access_control_config
@@ -1611,6 +1856,13 @@ controls:
     - field: mfa_externally_exposed_apps
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 6.3 (IG1)
@@ -1632,7 +1884,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: access-control
-  severity: high
+  severity: critical
   owner_role_hint: it_admin
   requires:
   - identity_config
@@ -1644,6 +1896,13 @@ controls:
     - field: mfa_remote_access
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 6.4 (IG1)
@@ -1677,6 +1936,13 @@ controls:
     - field: mfa_enabled_for_admins
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 6.5 (IG1)
@@ -1698,7 +1964,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: access-control
-  severity: medium
+  severity: high
   owner_role_hint: it_admin
   requires:
   - identity_config
@@ -1710,6 +1976,13 @@ controls:
     - field: cis_6_6_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 6.6 (IG2)
@@ -1732,7 +2005,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: access-control
-  severity: high
+  severity: medium
   owner_role_hint: it_admin
   requires:
   - access_control_config
@@ -1744,6 +2017,13 @@ controls:
     - field: cis_6_7_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 6.7 (IG2)
@@ -1766,7 +2046,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: access-control
-  severity: high
+  severity: low
   owner_role_hint: ciso
   requires:
   - access_control_config
@@ -1778,6 +2058,13 @@ controls:
     - field: cis_6_8_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 6.8 (IG3)
@@ -1812,6 +2099,13 @@ controls:
     - field: vulnerability_management_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 7.1 (IG1)
@@ -1846,6 +2140,13 @@ controls:
     - field: remediation_sla_defined
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 7.2 (IG1)
@@ -1880,6 +2181,13 @@ controls:
     - field: os_patching_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 7.3 (IG1)
@@ -1914,6 +2222,13 @@ controls:
     - field: app_patching_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 7.4 (IG1)
@@ -1936,7 +2251,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: vulnerability-management
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - vulnerability_scan
@@ -1948,6 +2263,13 @@ controls:
     - field: cis_7_5_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 7.5 (IG2)
@@ -1970,7 +2292,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: vulnerability-management
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - vulnerability_scan
@@ -1982,6 +2304,13 @@ controls:
     - field: cis_7_6_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 7.6 (IG2)
@@ -2004,7 +2333,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: vulnerability-management
-  severity: high
+  severity: medium
   owner_role_hint: it_admin
   requires:
   - vulnerability_scan
@@ -2016,6 +2345,13 @@ controls:
     - field: cis_7_7_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 7.7 (IG2)
@@ -2050,6 +2386,12 @@ controls:
     - field: log_management_process_defined
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.1 (IG1)
@@ -2071,7 +2413,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: audit-log-management
-  severity: medium
+  severity: high
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -2083,6 +2425,12 @@ controls:
     - field: central_logging_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.2 (IG1)
@@ -2105,7 +2453,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: audit-log-management
-  severity: medium
+  severity: high
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -2117,6 +2465,12 @@ controls:
     - field: log_storage_adequate
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.3 (IG1)
@@ -2151,6 +2505,12 @@ controls:
     - field: cis_8_4_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.4 (IG2)
@@ -2185,6 +2545,12 @@ controls:
     - field: cis_8_5_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.5 (IG2)
@@ -2219,6 +2585,12 @@ controls:
     - field: cis_8_6_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.6 (IG2)
@@ -2253,6 +2625,12 @@ controls:
     - field: cis_8_7_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.7 (IG2)
@@ -2286,6 +2664,12 @@ controls:
     - field: cis_8_8_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.8 (IG2)
@@ -2307,7 +2691,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: audit-log-management
-  severity: high
+  severity: medium
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -2319,6 +2703,12 @@ controls:
     - field: cis_8_9_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.9 (IG2)
@@ -2352,6 +2742,12 @@ controls:
     - field: cis_8_10_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.10 (IG2)
@@ -2373,7 +2769,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: audit-log-management
-  severity: high
+  severity: low
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -2385,6 +2781,12 @@ controls:
     - field: cis_8_11_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.11 (IG2)
@@ -2407,7 +2809,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: audit-log-management
-  severity: medium
+  severity: low
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -2419,6 +2821,12 @@ controls:
     - field: cis_8_12_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 8.12 (IG3)
@@ -2477,7 +2885,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: email-web-protections
-  severity: medium
+  severity: high
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -2489,6 +2897,13 @@ controls:
     - field: dns_filtering_active
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 9.2 (IG1)
@@ -2511,7 +2926,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: email-web-protections
-  severity: high
+  severity: medium
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -2523,6 +2938,13 @@ controls:
     - field: cis_9_3_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 9.3 (IG2)
@@ -2557,6 +2979,13 @@ controls:
     - field: cis_9_4_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 9.4 (IG2)
@@ -2591,6 +3020,13 @@ controls:
     - field: cis_9_5_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 9.5 (IG2)
@@ -2625,6 +3061,13 @@ controls:
     - field: cis_9_6_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 9.6 (IG2)
@@ -2646,7 +3089,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: email-web-protections
-  severity: high
+  severity: low
   owner_role_hint: security_engineer
   requires:
   - security_config
@@ -2658,6 +3101,13 @@ controls:
     - field: cis_9_7_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 9.7 (IG3)
@@ -2680,7 +3130,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: malware-defenses
-  severity: critical
+  severity: high
   owner_role_hint: it_admin
   requires:
   - endpoint_config
@@ -2692,6 +3142,13 @@ controls:
     - field: antimalware_coverage_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 10.1 (IG1)
@@ -2726,6 +3183,13 @@ controls:
     - field: antimalware_updates_automatic
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 10.2 (IG1)
@@ -2759,6 +3223,13 @@ controls:
     - field: autorun_disabled
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 10.3 (IG1)
@@ -2791,6 +3262,13 @@ controls:
     - field: cis_10_4_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 10.4 (IG2)
@@ -2812,7 +3290,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: malware-defenses
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - endpoint_config
@@ -2824,6 +3302,13 @@ controls:
     - field: cis_10_5_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 10.5 (IG2)
@@ -2857,6 +3342,13 @@ controls:
     - field: cis_10_6_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 10.6 (IG2)
@@ -2877,7 +3369,7 @@ controls:
     contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: malware-defenses
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - endpoint_config
@@ -2889,6 +3381,13 @@ controls:
     - field: cis_10_7_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 10.7 (IG2)
@@ -2910,7 +3409,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: data-recovery
-  severity: high
+  severity: medium
   owner_role_hint: it_admin
   requires:
   - backup_config
@@ -2922,6 +3421,13 @@ controls:
     - field: recovery_process_defined
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 11.1 (IG1)
@@ -2944,7 +3450,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: data-recovery
-  severity: critical
+  severity: medium
   owner_role_hint: it_admin
   requires:
   - backup_config
@@ -2956,6 +3462,13 @@ controls:
     - field: automated_backups_enabled
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 11.2 (IG1)
@@ -2990,6 +3503,13 @@ controls:
     - field: backup_access_restricted
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 11.3 (IG1)
@@ -3012,7 +3532,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: data-recovery
-  severity: critical
+  severity: high
   owner_role_hint: it_admin
   requires:
   - backup_config
@@ -3024,6 +3544,13 @@ controls:
     - field: isolated_backup_copy_exists
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 11.4 (IG1)
@@ -3045,7 +3572,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: data-recovery
-  severity: high
+  severity: medium
   owner_role_hint: it_admin
   requires:
   - backup_config
@@ -3057,6 +3584,13 @@ controls:
     - field: cis_11_5_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 11.5 (IG2)
@@ -3079,7 +3613,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: network-infrastructure
-  severity: medium
+  severity: high
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -3091,6 +3625,13 @@ controls:
     - field: network_devices_current
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 12.1 (IG1)
@@ -3113,7 +3654,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: network-infrastructure
-  severity: high
+  severity: medium
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -3151,7 +3692,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: network-infrastructure
-  severity: high
+  severity: medium
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -3163,6 +3704,13 @@ controls:
     - field: cis_12_3_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 12.3 (IG2)
@@ -3235,6 +3783,13 @@ controls:
     - field: cis_12_5_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 12.5 (IG2)
@@ -3257,7 +3812,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: network-infrastructure
-  severity: high
+  severity: medium
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -3269,6 +3824,13 @@ controls:
     - field: cis_12_6_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 12.6 (IG2)
@@ -3303,6 +3865,13 @@ controls:
     - field: cis_12_7_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 12.7 (IG2)
@@ -3325,7 +3894,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: network-infrastructure
-  severity: high
+  severity: low
   owner_role_hint: ciso
   requires:
   - endpoint_config
@@ -3337,6 +3906,13 @@ controls:
     - field: cis_12_8_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 12.8 (IG3)
@@ -3359,7 +3935,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: network-monitoring-defense
-  severity: high
+  severity: medium
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -3371,6 +3947,13 @@ controls:
     - field: cis_13_1_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 13.1 (IG2)
@@ -3392,7 +3975,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: network-monitoring-defense
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - endpoint_config
@@ -3404,6 +3987,13 @@ controls:
     - field: cis_13_2_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 13.2 (IG2)
@@ -3425,7 +4015,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: network-monitoring-defense
-  severity: high
+  severity: medium
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -3437,6 +4027,13 @@ controls:
     - field: cis_13_3_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 13.3 (IG2)
@@ -3458,7 +4055,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: network-monitoring-defense
-  severity: high
+  severity: medium
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -3470,6 +4067,13 @@ controls:
     - field: cis_13_4_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 13.4 (IG2)
@@ -3492,7 +4096,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: network-monitoring-defense
-  severity: high
+  severity: medium
   owner_role_hint: network_admin
   requires:
   - access_control_config
@@ -3504,6 +4108,13 @@ controls:
     - field: cis_13_5_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 13.5 (IG2)
@@ -3525,7 +4136,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: network-monitoring-defense
-  severity: medium
+  severity: low
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -3537,6 +4148,13 @@ controls:
     - field: cis_13_6_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 13.6 (IG2)
@@ -3557,7 +4175,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: network-monitoring-defense
-  severity: high
+  severity: low
   owner_role_hint: security_engineer
   requires:
   - endpoint_config
@@ -3569,6 +4187,13 @@ controls:
     - field: cis_13_7_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 13.7 (IG3)
@@ -3590,7 +4215,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: network-monitoring-defense
-  severity: high
+  severity: low
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -3602,6 +4227,13 @@ controls:
     - field: cis_13_8_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 13.8 (IG3)
@@ -3624,7 +4256,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: network-monitoring-defense
-  severity: high
+  severity: low
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -3636,6 +4268,13 @@ controls:
     - field: cis_13_9_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 13.9 (IG3)
@@ -3657,7 +4296,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: network-monitoring-defense
-  severity: high
+  severity: low
   owner_role_hint: network_admin
   requires:
   - network_config
@@ -3669,6 +4308,13 @@ controls:
     - field: cis_13_10_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 13.10 (IG3)
@@ -3691,7 +4337,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: network-monitoring-defense
-  severity: medium
+  severity: low
   owner_role_hint: soc_lead
   requires:
   - logging_config
@@ -3703,6 +4349,13 @@ controls:
     - field: cis_13_11_implemented
       op: eq
       value: true
+    - field: coverage_percent
+      op: gte
+      value: 100
+      description: Sampati default threshold - the safeguard must cover the whole in-scope
+        population (assets, accounts or records the evidence record represents),
+        not only exist somewhere. Collectors and register exports emit
+        coverage_percent; confirm the threshold with the assessor.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 13.11 (IG3)
@@ -3725,7 +4378,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: awareness-training
-  severity: medium
+  severity: high
   owner_role_hint: ciso
   requires:
   - training_record
@@ -3737,6 +4390,12 @@ controls:
     - field: training_completion_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 14.1 (IG1)
@@ -3759,7 +4418,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: awareness-training
-  severity: medium
+  severity: high
   owner_role_hint: ciso
   requires:
   - training_record
@@ -3796,7 +4455,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: awareness-training
-  severity: medium
+  severity: critical
   owner_role_hint: ciso
   requires:
   - training_record
@@ -3833,7 +4492,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: awareness-training
-  severity: medium
+  severity: high
   owner_role_hint: ciso
   requires:
   - training_record
@@ -3870,7 +4529,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: awareness-training
-  severity: medium
+  severity: high
   owner_role_hint: ciso
   requires:
   - training_record
@@ -3907,7 +4566,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: awareness-training
-  severity: medium
+  severity: high
   owner_role_hint: ciso
   requires:
   - training_record
@@ -3944,7 +4603,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: awareness-training
-  severity: medium
+  severity: high
   owner_role_hint: ciso
   requires:
   - training_record
@@ -3981,7 +4640,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: awareness-training
-  severity: medium
+  severity: high
   owner_role_hint: ciso
   requires:
   - training_record
@@ -4068,6 +4727,12 @@ controls:
     - field: supplier_inventory_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 15.1 (IG1)
@@ -4090,7 +4755,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: service-provider-management
-  severity: medium
+  severity: low
   owner_role_hint: vendor_manager
   requires:
   - vendor_register
@@ -4165,7 +4830,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: service-provider-management
-  severity: high
+  severity: medium
   owner_role_hint: vendor_manager
   requires:
   - vendor_register
@@ -4203,7 +4868,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: service-provider-management
-  severity: high
+  severity: low
   owner_role_hint: vendor_manager
   requires:
   - vendor_register
@@ -4241,7 +4906,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: service-provider-management
-  severity: high
+  severity: low
   owner_role_hint: vendor_manager
   requires:
   - vendor_register
@@ -4253,6 +4918,12 @@ controls:
     - field: cis_15_6_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 15.6 (IG3)
@@ -4275,7 +4946,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: service-provider-management
-  severity: medium
+  severity: low
   owner_role_hint: vendor_manager
   requires:
   - vendor_register
@@ -4313,7 +4984,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: application-software-security
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - security_config
@@ -4351,7 +5022,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: application-software-security
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - vulnerability_scan
@@ -4426,7 +5097,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: application-software-security
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - asset_inventory
@@ -4438,6 +5109,12 @@ controls:
     - field: cis_16_4_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 16.4 (IG2)
@@ -4460,7 +5137,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: application-software-security
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - asset_inventory
@@ -4472,6 +5149,12 @@ controls:
     - field: cis_16_5_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 16.5 (IG2)
@@ -4532,7 +5215,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: application-software-security
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - security_config
@@ -4544,6 +5227,12 @@ controls:
     - field: cis_16_7_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 16.7 (IG2)
@@ -4566,7 +5255,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: application-software-security
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - network_config
@@ -4578,6 +5267,12 @@ controls:
     - field: cis_16_8_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 16.8 (IG2)
@@ -4688,6 +5383,12 @@ controls:
     - field: cis_16_11_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 16.11 (IG2)
@@ -4709,7 +5410,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: application-software-security
-  severity: high
+  severity: low
   owner_role_hint: security_engineer
   requires:
   - security_config
@@ -4721,6 +5422,12 @@ controls:
     - field: cis_16_12_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 16.12 (IG3)
@@ -4742,7 +5449,7 @@ controls:
     contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: application-software-security
-  severity: high
+  severity: low
   owner_role_hint: security_engineer
   requires:
   - vulnerability_scan
@@ -4778,7 +5485,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: application-software-security
-  severity: medium
+  severity: low
   owner_role_hint: security_engineer
   requires:
   - security_config
@@ -4827,6 +5534,12 @@ controls:
     - field: incident_team_designated
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 17.1 (IG1)
@@ -4849,7 +5562,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: incident-response
-  severity: high
+  severity: critical
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -4861,6 +5574,12 @@ controls:
     - field: incident_contacts_current
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 17.2 (IG1)
@@ -4883,7 +5602,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: incident-response
-  severity: high
+  severity: medium
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -4895,6 +5614,12 @@ controls:
     - field: event_reporting_channel_active
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 17.3 (IG1)
@@ -4917,7 +5642,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: incident-response
-  severity: high
+  severity: medium
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -4955,7 +5680,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: incident-response
-  severity: medium
+  severity: low
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -5029,7 +5754,7 @@ controls:
     contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: incident-response
-  severity: high
+  severity: medium
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -5065,7 +5790,7 @@ controls:
     if adopted, contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults,
     not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: incident-response
-  severity: medium
+  severity: low
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -5103,7 +5828,7 @@ controls:
     are Sampati defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified
     assurance (see ../ASSURANCE_LABELING.md).'
   category: incident-response
-  severity: medium
+  severity: low
   owner_role_hint: soc_lead
   requires:
   - incident_register
@@ -5141,7 +5866,7 @@ controls:
     or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework values,
     unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: penetration-testing
-  severity: high
+  severity: medium
   owner_role_hint: ciso
   requires:
   - vulnerability_scan
@@ -5179,7 +5904,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: penetration-testing
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - vulnerability_scan
@@ -5216,7 +5941,7 @@ controls:
     contracted or required by a customer/regulator. Severity/owner/evidence-age are Sampati defaults, not framework
     values, unless stated otherwise. Attested/manual evidence is not verified assurance (see ../ASSURANCE_LABELING.md).'
   category: penetration-testing
-  severity: high
+  severity: medium
   owner_role_hint: security_engineer
   requires:
   - vulnerability_scan
@@ -5228,6 +5953,12 @@ controls:
     - field: cis_18_3_implemented
       op: eq
       value: true
+    - field: unapproved_exception_count
+      op: eq
+      value: 0
+      description: Sampati default threshold - no in-scope item may sit outside this control
+        without an approved exception. Register exports emit
+        unapproved_exception_count.
   citations:
   - source: CIS Controls v8.1
     clause: Safeguard 18.3 (IG2)
@@ -5249,7 +5980,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: penetration-testing
-  severity: medium
+  severity: low
   owner_role_hint: ciso
   requires:
   - vulnerability_scan
@@ -5287,7 +6018,7 @@ controls:
     defaults, not framework values, unless stated otherwise. Attested/manual evidence is not verified assurance
     (see ../ASSURANCE_LABELING.md).'
   category: penetration-testing
-  severity: high
+  severity: low
   owner_role_hint: security_engineer
   requires:
   - vulnerability_scan
