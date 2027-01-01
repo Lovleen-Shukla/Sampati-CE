@@ -163,7 +163,7 @@ export default function ReviewQueuePage() {
       <div className="mt-6 space-y-4">
         {loading ? (
           <div role="status" aria-live="polite" className="space-y-3">
-            <span className="sr-only">Loading review queue...</span>
+            <span className="sr-only">{t("reviewQueue.loading")}</span>
             {Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="h-32 animate-pulse rounded-2xl bg-card" />
             ))}
