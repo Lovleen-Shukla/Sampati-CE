@@ -37,16 +37,19 @@ Controls are mapped to official sources. Sampati helps you organise controls, ev
 
 ## Screenshots
 
-Taken from a fresh install with dummy data (no platform plugins connected yet, so every control is still `unknown`).
+Captured from the built-in Demo workspace with fictional sample data.
 
 ![Sampati Compliance Overview dashboard with the Monolith mark in the ink sidebar](docs/images/dashboard-overview.png)
-*Compliance Overview — Monolith mark in the ink sidebar, overall posture, control counts by status, per-framework progress and the findings severity breakdown.*
+*Compliance Overview — Monolith mark in the ink sidebar, common-control and framework-row posture, control counts by status and the 30-day posture trend.*
 
-![Sampati Plugins page listing the installed compliance packs](docs/images/compliance-plugins.png)
-*Plugins — the eight bundled compliance packs in the installed catalog, plus where platform connections are installed and configured.*
+![Sampati Plugins page showing the bundled compliance packs](docs/images/compliance-plugins.png)
+*Plugins — Platform Plugins and Compliance Controls tabs with the eight bundled compliance packs in the installed catalog.*
 
-![Sampati Findings table with status and severity badges](docs/images/findings.png)
-*Findings — every evaluated control with its status, severity, owner and last-seen time, filterable by status, severity and framework.*
+![Sampati Findings page with status and severity badges](docs/images/findings.png)
+*Findings — evaluated controls with status, severity, resource, owner and last-seen time, filterable by status, severity, framework and remediation state.*
+
+![Sampati Exports page with PDF, CSV and JSON report preview and history](docs/images/exports.png)
+*Exports — framework and status scope selection, live pre-export preview, one-click PDF/CSV/JSON downloads and checksum-verified export history.*
 
 > **Modularity principle:** *Plugins do the work. The core engine and dashboard never hard-code a platform (AWS, GitHub, Zoho…) or a law (DPDP, ISO 27001, SOC 2…).*
 
@@ -81,7 +84,7 @@ flowchart LR
 - **Subprocess JS/TS & Rust plugin host:** Platform and compliance plugins run as child processes (`env_clear()`, 30s timeout) over the frozen v1 stdin/stdout JSON protocol defined in [`VayuX-Systems/sampati-plugin-sdk`](https://github.com/VayuX-Systems/sampati-plugin-sdk). **Security note:** on Linux (kernel 6.7+, Landlock ABI 4+) plugins run in an OS sandbox — they cannot read the database, other plugins' data or host secrets, write only to a private scratch directory, and reach only their manifest-declared `allowed_hosts` over HTTPS through an egress proxy, under CPU/memory/output/time limits. On macOS/Windows native installs there is no OS sandbox yet. See [`docs/plugin-isolation.md`](docs/plugin-isolation.md).
 - **Deterministic rule evaluator:** Declarative YAML clauses (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `not_in`, `contains`, `not_contains`, `exists`, `not_exists`, `regex`) + subprocess `check_function` hooks + manual-evidence policy uploads. Missing, stale, `partial`, or `error` evidence **always** evaluates to `unknown` (never `pass`).
 - **Credential security:** AES-256-GCM envelope encryption via `KeyRing` in `encrypted_secrets`, zero-downtime key rotation (`sampati-ce rotate-encryption-keys`), and automatic secret redaction across evidence and audit logs.
-- **Dashboard ([`frontend/`](frontend/)):** Next.js 15 App Router, React 19, TypeScript, Tailwind CSS with VayuX tokens (`#1A3A6B`, `#F2A33A`, `Carlito`), dynamic plugin config forms rendered from manifests, and externalized i18n strings with locale plumbing (`frontend/src/i18n/`: cookie/Accept-Language resolution drives `<html lang>`, direction and Intl formatting; English UI today, translations welcome as reviewed `<locale>.json` catalogues with English fallback).
+- **Dashboard ([`frontend/`](frontend/)):** Next.js 15 App Router, React 19, TypeScript, Tailwind CSS with VayuX tokens (`#101014`, `#FAFAF7`, `#C8102E`, `Carlito`), dynamic plugin config forms rendered from manifests, and externalized i18n strings with locale plumbing (`frontend/src/i18n/`: cookie/Accept-Language resolution drives `<html lang>`, direction and Intl formatting; English UI today, translations welcome as reviewed `<locale>.json` catalogues with English fallback).
 - **Demo mode:** **Explore the demo** on the first-run screen (or in the sidebar once signed in) opens a separate sample workspace filled with fictional data, so you can see a posture, a failing control and an export before connecting anything. It is labelled on every page, kept in its own database, and can be reset or removed at any time.
 - **Observability (CE):** Request IDs, `/healthz` + `/readyz` health endpoints, and Prometheus `/metrics` (structured JSON log formatter and OTLP tracing export are planned).
 - **Applicability wizard:** A three-question page (**Which packs apply?**) that sorts the installed packs by how their declared scope fits your answers and shows the reasons. It is a starting point for scoping, not legal advice.
