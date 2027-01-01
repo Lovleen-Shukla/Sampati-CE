@@ -221,8 +221,14 @@ async fn escape_attempts_are_blocked() {
         "proxy_plain_http",
     ] {
         let value = attempts[label].as_str().unwrap_or_default();
+        // The egress proxy refuses undeclared hosts with 403 and
+        // plain HTTP with 405; newer Node versions surface that
+        // refusal as a response instead of throwing. Either way the
+        // request never reached the outside.
+        let blocked =
+            value.starts_with("blocked:") || value == "status:403" || value == "status:405";
         assert!(
-            value.starts_with("blocked:"),
+            blocked,
             "{label} was not blocked: {value} (all attempts: {attempts})"
         );
     }

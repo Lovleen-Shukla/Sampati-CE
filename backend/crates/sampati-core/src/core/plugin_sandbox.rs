@@ -53,9 +53,13 @@ pub struct PluginResourceLimits {
     /// Largest single file the plugin may write (scratch space).
     pub max_file_bytes: u64,
     pub max_open_files: u64,
-    /// Virtual address-space ceiling (RLIMIT_AS on Linux). Generous
-    /// because Node reserves over 1 GiB of virtual memory at startup;
-    /// the resident-memory monitor is the tight ceiling.
+    /// Virtual address-space ceiling (RLIMIT_AS on Linux). Very
+    /// generous because Node/V8 reserves many GiB of virtual memory
+    /// (pointer-compression cage plus Wasm guard regions; Node 22
+    /// fetch instantiates an llhttp Wasm module and dies with
+    /// "Cannot allocate Wasm memory" under an 8 GiB ceiling). This
+    /// is only a backstop against unbounded virtual allocation; the
+    /// resident-memory monitor above is the tight ceiling.
     pub max_address_space_bytes: u64,
 }
 
@@ -67,7 +71,7 @@ impl Default for PluginResourceLimits {
             max_stderr_bytes: 256 * 1024,
             max_file_bytes: 64 * 1024 * 1024,
             max_open_files: 256,
-            max_address_space_bytes: 8 * 1024 * 1024 * 1024,
+            max_address_space_bytes: 32 * 1024 * 1024 * 1024,
         }
     }
 }
