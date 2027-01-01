@@ -305,7 +305,7 @@ export default function OverviewPage() {
         <section className="mt-5 rounded-2xl border border-accent-line/80 bg-gradient-to-r from-navy-900 via-navy-800 to-navy-900 p-5 text-white shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-saffron-400 text-navy-950">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-saffron-400 text-white">
                 <Rocket className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
@@ -321,7 +321,7 @@ export default function OverviewPage() {
             </div>
             <Link
               href="/plugins#marketplace"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-saffron-400 px-3.5 py-2 text-xs font-bold text-navy-950 shadow-sm transition hover:bg-saffron-300"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-saffron-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-saffron-500"
             >
               {t("overview.openMarketplace")}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

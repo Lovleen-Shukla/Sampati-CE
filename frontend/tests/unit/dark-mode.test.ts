@@ -106,6 +106,16 @@ describe("theme contrast (WCAG AA, normal text)", () => {
     ["--info-strong", "--info-soft"],
     ["--action-text", "--action-bg"],
     ["--action-text", "--action-bg-hover"],
+    ["--text-faint", "--surface-bg"],
+    ["--text-faint", "--surface-muted"],
+    ["--text-faint", "--surface-strong"],
+    ["--text-muted", "--surface-strong"],
+    ["--text-primary", "--surface-strong"],
+    ["--accent-strong", "--surface-card"],
+    ["--danger-strong", "--surface-card"],
+    ["--success-strong", "--surface-card"],
+    ["--warning-strong", "--surface-card"],
+    ["--info-strong", "--surface-card"],
   ];
 
   for (const [name, tokens] of themes) {
@@ -117,4 +127,74 @@ describe("theme contrast (WCAG AA, normal text)", () => {
       }
     });
   }
+});
+
+describe("non-text contrast (WCAG AA, 3:1) and fixed palette pairs", () => {
+  const globals = readFileSync(join(srcRoot, "app/globals.css"), "utf8");
+  const themes: Array<[string, Record<string, string>]> = [
+    ["light", tokenBlock(globals, ":root {")],
+    ["dark", tokenBlock(globals, '[data-theme="dark"] {')],
+  ];
+
+  // Control boundaries and the focus indicator must stay visible
+  // against every surface they sit on (WCAG 1.4.11 / 2.4.7).
+  for (const [name, tokens] of themes) {
+    it(`${name} theme control borders and focus ring pass 3:1`, () => {
+      for (const fg of ["--border-strong", "--focus-ring"]) {
+        for (const bg of ["--surface-bg", "--surface-card", "--surface-muted"]) {
+          const ratio = contrast(tokens[fg], tokens[bg]);
+          assert.ok(ratio >= 3, `${name}: ${fg} on ${bg} is ${ratio.toFixed(2)}:1`);
+        }
+      }
+    });
+  }
+
+  it("placeholder text uses the AA faint token, not the UA default", () => {
+    assert.match(globals, /::placeholder\s*\{[^}]*color:\s*var\(--text-faint\)/);
+  });
+
+  // Fixed navy/saffron palette (tailwind.config.ts) as actually paired
+  // in the dashboard: sidebar, skip link, setup CTA, badges, code blocks.
+  const palette: Array<[string, string, string, number]> = [
+    ["white text on saffron-400 (skip link, badges)", "#ffffff", "#c8102e", 4.5],
+    ["white text on saffron-500 (CTA hover)", "#ffffff", "#a80d27", 4.5],
+    ["saffron-300 text on navy-900 (sidebar links)", "#e56b81", "#101014", 4.5],
+    ["saffron-300 text on navy-950 (login footer link)", "#e56b81", "#0a0a0d", 4.5],
+    ["navy-100 text on navy-950 (code blocks)", "#e7e7e3", "#0a0a0d", 4.5],
+    ["navy-200 text on navy-900 (sidebar)", "#cfcfc9", "#101014", 4.5],
+    ["navy-300 text on navy-900 (sidebar labels)", "#a8a8a2", "#101014", 4.5],
+    ["rose-100 text on rose-950 (critical badge)", "#ffe4e6", "#4c0519", 4.5],
+    ["white text on rose-600 (destructive buttons)", "#ffffff", "#e11d48", 4.5],
+    ["white text on amber-700 (warning buttons)", "#ffffff", "#b45309", 4.5],
+    ["focus outline #e5484d on navy-900", "#e5484d", "#101014", 3],
+    ["focus outline #e5484d on white", "#e5484d", "#ffffff", 3],
+    ["posture ring start (unevaluated) on white", "#7a8699", "#ffffff", 3],
+    ["posture ring start (healthy) on white", "#0e9f6e", "#ffffff", 3],
+    ["posture ring start (warning) on white", "#e5484d", "#ffffff", 3],
+    ["posture ring start (unevaluated) on dark card", "#7a8699", "#1c1c22", 3],
+    ["posture ring start (healthy) on dark card", "#0e9f6e", "#1c1c22", 3],
+    ["posture ring start (warning) on dark card", "#e5484d", "#1c1c22", 3],
+  ];
+  it("fixed palette pairs pass AA", () => {
+    for (const [label, fg, bg, min] of palette) {
+      const ratio = contrast(fg, bg);
+      assert.ok(ratio >= min, `${label}: ${ratio.toFixed(2)}:1 < ${min}:1`);
+    }
+  });
+
+  it("no screen pairs ink text with a vermilion fill (3.36:1)", () => {
+    const offenders: string[] = [];
+    for (const file of [...tsxFiles(join(srcRoot, "app")), ...tsxFiles(join(srcRoot, "components"))]) {
+      const source = readFileSync(file, "utf8");
+      source.split("\n").forEach((line, index) => {
+        if (/bg-saffron-400/.test(line) && /text-navy-950/.test(line)) {
+          offenders.push(`${file.slice(srcRoot.length)}:${index + 1}`);
+        }
+        if (/hover:bg-saffron-300/.test(line) && /text-white/.test(line)) {
+          offenders.push(`${file.slice(srcRoot.length)}:${index + 1} (white on saffron-300 hover)`);
+        }
+      });
+    }
+    assert.deepEqual(offenders, []);
+  });
 });

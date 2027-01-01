@@ -25,11 +25,11 @@ export function PostureRing({
   const isHealthy = !unevaluated && clamped >= 80;
   const isWarning = !unevaluated && clamped >= 50 && clamped < 80;
   const gradStart = unevaluated
-    ? "#94A3B8"
+    ? "#7A8699"
     : isHealthy
-      ? "#10B981"
+      ? "#0E9F6E"
       : isWarning
-        ? "#C8102E"
+        ? "#E5484D"
         : "#F43F5E";
   const gradEnd = unevaluated
     ? "#64748B"

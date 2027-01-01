@@ -91,7 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="text-lg font-extrabold leading-none tracking-tight text-white">
                 {t("brand.name")}
               </div>
-              <div className="mt-1.5 inline-flex items-center gap-1 rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-saffron-300">
+              <div className="mt-1.5 inline-flex items-center gap-1 rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-saffron-200">
                 {t("brand.edition")}
               </div>
               {demo && (
@@ -174,7 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="border-t border-white/10 bg-black/20 p-4">
         <div className="mb-3 flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-saffron-300 ring-1 ring-white/15">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-saffron-200 ring-1 ring-white/15">
             {initialsFrom(user.full_name)}
           </div>
           <div className="min-w-0 flex-1">
@@ -228,7 +228,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="surface-ambient flex min-h-screen flex-col bg-surface lg:flex-row">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-saffron-400 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-950"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-saffron-400 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
       >
         {t("brand.skipToContent")}
       </a>

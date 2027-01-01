@@ -171,7 +171,7 @@ export default function LoginPage() {
               <h1 className="text-xl font-extrabold leading-none tracking-tight">
                 {t("brand.name")}
               </h1>
-              <p className="mt-1.5 inline-flex rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-saffron-300">
+              <p className="mt-1.5 inline-flex rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-saffron-200">
                 {t("brand.edition")}
               </p>
             </div>

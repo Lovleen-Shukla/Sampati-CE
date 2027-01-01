@@ -18,11 +18,11 @@
   --surface-muted: #f1efe9;
   --surface-strong: #e7e4dc;
   --border-subtle: #e2ded4;
-  --border-strong: #c9c4b8;
+  --border-strong: #7d786c;
   /* Design-system tokens (issue #46): see docs/design-system.md. */
   --text-primary: #101014;
   --text-muted: #475569;
-  --text-faint: #5f6b7a;
+  --text-faint: #556270;
   --accent: var(--vayux-orange);
   --accent-soft: #fdf0f2;
   --accent-strong: #8c0a20;
@@ -60,7 +60,7 @@
     --surface-muted: #23232b;
     --surface-strong: #34343e;
     --border-subtle: #34343e;
-    --border-strong: #4a4a55;
+    --border-strong: #7a7a88;
     --text-primary: #fafaf7;
     --text-muted: #c9c9cf;
     --text-faint: #a8a8b3;
@@ -82,7 +82,7 @@
     --action-bg: #fafaf7;
     --action-bg-hover: #e7e4dc;
     --action-text: #101014;
-    --focus-ring: #c8102e;
+    --focus-ring: #e5484d;
     color-scheme: dark;
   }
 }
@@ -93,7 +93,7 @@
   --surface-muted: #23232b;
   --surface-strong: #34343e;
   --border-subtle: #34343e;
-  --border-strong: #4a4a55;
+  --border-strong: #7a7a88;
   --text-primary: #fafaf7;
   --text-muted: #c9c9cf;
   --text-faint: #a8a8b3;
@@ -115,7 +115,7 @@
   --action-bg: #fafaf7;
   --action-bg-hover: #e7e4dc;
   --action-text: #101014;
-  --focus-ring: #c8102e;
+  --focus-ring: #e5484d;
   color-scheme: dark;
 }
 
@@ -156,7 +156,7 @@ header *:focus-visible,
 .security-grid-bg *:focus-visible,
 [class*="from-navy-900"] *:focus-visible,
 [class*="from-navy-950"] *:focus-visible {
-  outline-color: #c8102e;
+  outline-color: #e5484d;
 }
 
 ::-webkit-scrollbar {
@@ -190,4 +190,11 @@ header *:focus-visible,
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Placeholder text is text: pin it to the faint token (AA on card and
+   muted surfaces in both themes) instead of the UA default. */
+::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
 }

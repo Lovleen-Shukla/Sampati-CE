@@ -738,7 +738,7 @@ function PluginsPageInner() {
         {([["platform", t("plugins.platformTab"), t("plugins.platformTabHint")], ["compliance", t("plugins.complianceTab"), t("plugins.complianceTabHint")]] as const).map(([id, label, hint]) => (
           <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => setActiveTab(id)} className={`rounded-2xl border px-4 py-3 text-left transition ${activeTab === id ? "border-action bg-action text-action-text" : "border-line bg-card text-primary hover:border-line"}`}>
             <span className="block text-sm font-bold">{label}</span>
-            <span className={`block text-xs ${activeTab === id ? "text-navy-100" : "text-muted"}`}>{hint}</span>
+            <span className={`block text-xs ${activeTab === id ? "text-action-text opacity-80" : "text-muted"}`}>{hint}</span>
           </button>
         ))}
       </div>
