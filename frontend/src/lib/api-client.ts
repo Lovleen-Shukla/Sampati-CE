@@ -463,7 +463,12 @@ export const api = {
     version?: string,
     allow_unverified = false,
     acknowledge_changes = false,
-    confirm_overwrite_local_edits = false
+    confirm_overwrite_local_edits = false,
+    approval?: {
+      expected_artifact_sha256?: string;
+      expected_commit_sha?: string;
+      allow_unsigned_registry?: boolean;
+    }
   ) =>
     request<{ installed: InstalledPluginRecord }>("/v1/marketplace/install", {
       method: "POST",
@@ -473,6 +478,11 @@ export const api = {
         allow_unverified,
         acknowledge_changes,
         confirm_overwrite_local_edits,
+        // Pin exactly what the user saw and approved: the backend refuses
+        // the install if the registry entry changed in between.
+        expected_artifact_sha256: approval?.expected_artifact_sha256,
+        expected_commit_sha: approval?.expected_commit_sha,
+        allow_unsigned_registry: approval?.allow_unsigned_registry ?? false,
       }),
     }),
   syncPlugins: () =>

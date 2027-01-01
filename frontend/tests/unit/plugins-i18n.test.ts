@@ -116,7 +116,7 @@ test("installation notices preserve literal names, versions and review wording",
       const installed = { name: unusual, version: "{name} $&", plugin_type: "platform", plugin_id: "vendor.{version}" };
       assert.equal(
         message("plugins.marketplaceInstalledNotice", { warning: { isReviewed }, res: { installed }, shortSha }),
-        `${isReviewed ? "Installed reviewed (unsigned) plugin" : "Installed unreviewed (unsigned) community plugin"} '${installed.name}' v${installed.version}${shortSha ? ` (@${shortSha})` : ""} persistently.`,
+        `${isReviewed ? "Installed reviewed plugin" : "Installed unreviewed community plugin"} '${installed.name}' v${installed.version}${shortSha ? ` (@${shortSha})` : ""} persistently.`,
       );
       assert.equal(message("plugins.archiveInstalledNotice", { res: { installed } }), `Installed platform plugin '${installed.name}' (${installed.plugin_id}) persistently to disk.`);
     }

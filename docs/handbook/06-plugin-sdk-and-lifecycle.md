@@ -20,7 +20,8 @@ Plugins can be installed directly from the **Plugins** dashboard UI cleanly with
 
 1. **Community Plugin Marketplace (`GET /v1/marketplace`, `POST /v1/marketplace/install`):** Discovers plugins registered in [`sampati-plugin-sdk/marketplace/`](https://github.com/VayuX-Systems/sampati-plugin-sdk/tree/main/marketplace).
    - Every release (whether maintainer-verified or pending community submission) pins an exact SemVer `version`, immutable 40-char Git `commit_sha`, `artifact_sha256`, and `manifest_sha256`.
-   - **Verified plugins** install cleanly after checksum verification; **unverified (`pending`) plugins** display prominent security warnings with upstream commit links and require explicit admin confirmation (`allow_unverified: true`); **revoked releases** are blocked and trigger alerts on existing installations.
+   - The registry itself is authenticated with a detached Ed25519 signature (`registry.json.sig`) verified before any entry is trusted; each archive must be served from the claimed source repository at the claimed version/commit, and the install pins the exact version, commit and SHA-256 the admin approved. See [Marketplace trust model](../marketplace-trust.md).
+   - **Verified plugins** from a signature-verified registry install cleanly after checksum verification; **unverified (`pending`) plugins**, and any install from a registry whose signature could not be verified, display prominent security warnings with upstream commit links and require explicit admin confirmation (`allow_unverified: true` / `allow_unsigned_registry: true`); **revoked releases** are blocked and trigger alerts on existing installations.
 2. **Private Package Upload (`POST /v1/plugins/install`):** Accepts `.tar.gz`, `.tgz`, or `.zip` platform/compliance plugin archives with path-traversal, symlink, and unpacked size guards.
 3. **Declarative YAML Compliance Pack (`POST /v1/plugins/install-yaml`):** Installs pure-YAML/manual compliance frameworks directly from `manifest.yaml` and `controls.yaml`.
 
@@ -89,7 +90,7 @@ npx sampati-sdk marketplace submit ../plugins/sampati-plugin-my-platform \
 
 ## Marketplace Quality Badges & Publisher Criteria
 
-Badges shown on `/plugins` are computed strictly from the marketplace registry (`frontend/src/lib/marketplace-badges.ts`), never from self-claimed text in `author.name` or `description`. If the registry does not attest a property (such as independent publisher identity or cryptographic signatures in v1), no badge is rendered for it.
+Badges shown on `/plugins` are computed strictly from the marketplace registry (`frontend/src/lib/marketplace-badges.ts`), never from self-claimed text in `author.name` or `description`. If the registry does not attest a property (such as independent publisher identity), no badge is rendered for it. Registry signature status is shown as a banner above the listings, not as a per-plugin badge, because it authenticates the whole registry.
 
 | Badge | Criteria in registry metadata |
 |---|---|
@@ -100,4 +101,4 @@ Badges shown on `/plugins` are computed strictly from the marketplace registry (
 | **SHA-256 pinned** | Both `artifact_sha256` and `manifest_sha256` are 64-character lowercase hex digests |
 | **Updated YYYY-MM-DD** | Valid `published_at` timestamp on the release entry |
 
-Publisher verification and cryptographic signature badges are intentionally omitted until registry metadata attests them; the install dialog still warns on every unsigned or unreviewed release before installation.
+Publisher verification badges are intentionally omitted until registry metadata attests them; the install dialog warns before installing an unreviewed release or anything from a registry whose Ed25519 signature could not be verified.

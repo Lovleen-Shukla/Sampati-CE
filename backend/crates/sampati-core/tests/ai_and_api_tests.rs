@@ -1370,6 +1370,35 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
                         }
                     }
                 ]
+            },
+            {
+                "schema_version": "1.0.0",
+                "plugin_id": "unit.unbound",
+                "name": "Unbound Archive Test",
+                "description": "Archive hosted away from the claimed source repository.",
+                "plugin_type": "platform",
+                "license": "MIT",
+                "repository": "https://github.com/vendor/unbound",
+                "author": {"name": "Vendor"},
+                "latest_verified_version": "0.1.0",
+                "provides_evidence_types": ["unit.identity_mfa"],
+                "versions": [
+                    {
+                        "version": "0.1.0",
+                        "commit_sha": "3333333333333333333333333333333333333333",
+                        "archive_url": "https://example.com/vendor/unbound/releases/download/v0.1.0/unbound.tgz",
+                        "artifact_sha256": archive_sha,
+                        "manifest_sha256": manifest_sha,
+                        "sdk_version": ">=0.1.0,<0.2.0",
+                        "runtime": "node",
+                        "published_at": "2026-12-26T00:00:00Z",
+                        "verification": {
+                            "status": "verified",
+                            "reviewed_by": "PragneshKumar S. Singh",
+                            "reviewed_at": "2026-12-26T01:00:00Z"
+                        }
+                    }
+                ]
             }
         ]
     });
@@ -1434,6 +1463,17 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
             mkt_json["plugins"][0]["versions"].as_array().unwrap().len(),
             2
         );
+        // Local mirror registry is labelled unsigned, never verified, and
+        // the listing whose archive is not bound to its claimed source
+        // repository is not shown as installable.
+        assert_eq!(mkt_json["signature_status"], "unsigned");
+        assert!(
+            mkt_json["plugins"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|plugin| plugin["plugin_id"] != "unit.unbound")
+        );
 
         // 2a. Pending version (0.2.0) refused WITHOUT explicit allow_unverified acknowledgment
         let pend = app
@@ -1470,6 +1510,56 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
             .await
             .unwrap();
         assert_eq!(revoked.status(), StatusCode::BAD_REQUEST);
+
+        // 2c. Approval pinning: if the registry entry changed after the
+        // user reviewed it (different archive hash than approved), the
+        // install is refused instead of installing the changed release.
+        let pin_mismatch = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/marketplace/install")
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({
+                            "plugin_id": "unit.platform",
+                            "version": "0.1.0",
+                            "expected_artifact_sha256": "0".repeat(64),
+                            "expected_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(pin_mismatch.status(), StatusCode::BAD_REQUEST);
+        assert!(
+            body_json(pin_mismatch)
+                .await
+                .to_string()
+                .contains("changed since you reviewed"),
+            "approval pin mismatch must be explained"
+        );
+
+        // 2d. Archive not bound to the claimed source repository is refused.
+        let unbound = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/marketplace/install")
+                    .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(json!({"plugin_id": "unit.unbound"}).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(unbound.status(), StatusCode::BAD_REQUEST);
+        assert!(!plugins_dir.join("unit.unbound").exists());
 
         // 3. Upstream tampered tarball rejected by SHA-256 check, nothing written to disk
         let tamper = app
@@ -1528,7 +1618,13 @@ async fn test_marketplace_verified_install_tamper_rejection_and_restart() {
                     .header(header::AUTHORIZATION, format!("Bearer {token}"))
                     .header(header::CONTENT_TYPE, "application/json")
                     .body(Body::from(
-                        json!({"plugin_id": "unit.platform"}).to_string(),
+                        json!({
+                            "plugin_id": "unit.platform",
+                            "version": "0.1.0",
+                            "expected_artifact_sha256": archive_sha,
+                            "expected_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+                        })
+                        .to_string(),
                     ))
                     .unwrap(),
             )

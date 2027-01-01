@@ -29,9 +29,13 @@ A review covers, at the pinned commit:
   only sent to the provider's own API (or an admin-configured base URL), and
   are redacted from evidence and error messages.
 
-Verified is a point-in-time review, not a guarantee. Registry releases are
-not cryptographically signed yet; installs still verify the pinned commit and
-the SHA-256 artifact and manifest checksums. If a version is revoked in the
+Verified is a point-in-time review, not a guarantee. The registry is
+authenticated with a detached Ed25519 signature when a trusted key is
+pinned or embedded (until then it is shown as unsigned and installs ask for
+explicit acknowledgement); installs always verify the archive is served
+from the claimed source repository and matches the approved pinned commit
+and SHA-256 artifact and manifest checksums. See
+[Marketplace trust model](marketplace-trust.md). If a version is revoked in the
 registry, it cannot be installed, and an already-installed copy of that
 version stops collecting (collection and health checks refuse before any
 secret is decrypted). Revocations are synced on every successful registry

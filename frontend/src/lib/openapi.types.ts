@@ -690,4 +690,16 @@ export interface MarketplaceFetchResponse {
   /** True when listings come from the offline cache of the last good fetch. */
   cached?: boolean;
   cached_at?: string | null;
+  /**
+   * "verified" when the registry's detached Ed25519 signature checked out
+   * against a trusted key, "unsigned" when it could not be verified. A
+   * registry whose signature fails is never listed.
+   */
+  signature_status?: string;
+  /** Fingerprint of the trusted key that signed the registry, if verified. */
+  signing_key_id?: string | null;
+  /** SHA-256 of the exact registry bytes that were authenticated. */
+  registry_sha256?: string | null;
+  /** Plain-language trust explanation for the install UI. */
+  signature_detail?: string | null;
 }

@@ -12,3 +12,4 @@ Welcome to the documentation hub for **`sampati-ce`** ([`../README.md`](../READM
 - **[Threat Model (`threat-model.md`)](threat-model.md)** — Security mitigations & local-first guarantees.
 - **[Contributor & Open-Core Licensing Guide](contributor-licensing.md)** — Repo split (`AGPL-3.0-or-later` / `MIT` / `PCL`), one-way [CLA](../CONTRIBUTOR_LICENSE_AGREEMENT.md), and DCO rules.
 - **[Supply Chain, Secrets and Container Hardening](supply-chain.md)** — Pinned actions and toolchains, image scanning/SBOM/attestation, required checks, secret files and compose hardening.
+- **[Marketplace Trust Model](marketplace-trust.md)** — Signed registry, archive-to-source binding, approval pinning, streamed downloads, and the maintainer signing runbook.

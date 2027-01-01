@@ -257,13 +257,13 @@ fn paths_overview_and_plugins() -> Value {
         },
         "/v1/marketplace": {
             "get": {
-                "summary": "Fetch Sampati Plugin Marketplace index (verified & commit-pinned unverified listings)",
+                "summary": "Fetch Sampati Plugin Marketplace index (signature-authenticated registry, verified & commit-pinned unverified listings)",
                 "responses": { "200": { "description": "Marketplace index" } }
             }
         },
         "/v1/marketplace/install": {
             "post": {
-                "summary": "Verify SHA-256 + pinned commit SHA and atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes; overwriting pack files edited on disk requires confirm_overwrite_local_edits",
+                "summary": "Verify registry signature, archive source binding and approved version/commit/SHA-256 pin, then atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes; overwriting pack files edited on disk requires confirm_overwrite_local_edits",
                 "responses": { "201": { "description": "Installed Marketplace plugin" } }
             }
         },

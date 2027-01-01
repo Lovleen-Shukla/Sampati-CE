@@ -335,13 +335,17 @@ export function formatMarketplaceError(err: unknown): MarketplaceErrorInfo {
     lower.includes("sha-256 verification failed") ||
     lower.includes("manifest integrity mismatch") ||
     lower.includes("does not match expected plugin_id") ||
-    lower.includes("does not match pinned version")
+    lower.includes("does not match pinned version") ||
+    lower.includes("registry signature verification failed") ||
+    lower.includes("registry signature is missing") ||
+    lower.includes("not bound to the claimed source repository") ||
+    lower.includes("registry changed since you reviewed")
   ) {
     return {
       category: "integrity",
       title: "Integrity verification failed",
       guidance:
-        "Installation was aborted because the downloaded archive did not match the pinned checksum or manifest. Inspect the upstream repository before retrying.",
+        "Installation was aborted because the registry or the downloaded archive did not match the signature, source binding, or pinned checksum you approved. Reload the marketplace, inspect the upstream repository, and review the release again before retrying.",
       detail: rawDetail,
       retryable: false,
     };
@@ -401,6 +405,17 @@ export function formatMarketplaceError(err: unknown): MarketplaceErrorInfo {
         "This pack was modified on disk since it was installed. Back up those edits first, then confirm the overwrite to update.",
       detail: rawDetail,
       retryable: true,
+    };
+  }
+
+  if (lower.includes("allow_unsigned_registry")) {
+    return {
+      category: "unverified",
+      title: "Confirmation required",
+      guidance:
+        "The marketplace registry signature could not be verified. Review the pinned commit and checksum and confirm the unsigned-registry warning to proceed.",
+      detail: rawDetail,
+      retryable: false,
     };
   }
 

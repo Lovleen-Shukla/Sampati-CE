@@ -57,6 +57,13 @@ pub struct Settings {
     pub job_retention_days: i64,
     pub marketplace_enabled: bool,
     pub marketplace_index_url: String,
+    /// Trusted Ed25519 public keys (base64) for the marketplace registry
+    /// signature, pinned by the operator. Pinning any key makes a valid
+    /// detached registry signature mandatory.
+    pub marketplace_registry_public_keys: Vec<String>,
+    /// Reject a remote marketplace registry whose signature cannot be
+    /// verified, even when no key is pinned yet.
+    pub marketplace_require_signature: bool,
     /// Whether the demo workspace can be started on this instance.
     pub demo_mode_enabled: bool,
     /// Directory holding the demo workspace (its own database, blobs and packs).
@@ -105,6 +112,14 @@ impl std::fmt::Debug for Settings {
             .field("scheduler_enabled", &self.scheduler_enabled)
             .field("marketplace_enabled", &self.marketplace_enabled)
             .field("marketplace_index_url", &self.marketplace_index_url)
+            .field(
+                "marketplace_registry_public_keys",
+                &self.marketplace_registry_public_keys,
+            )
+            .field(
+                "marketplace_require_signature",
+                &self.marketplace_require_signature,
+            )
             .field("demo_mode_enabled", &self.demo_mode_enabled)
             .field("demo_dir", &self.demo_dir)
             .field("demo_workspace", &self.demo_workspace)
@@ -371,6 +386,15 @@ impl Settings {
                 "SAMPATI_MARKETPLACE_INDEX_URL",
                 "https://raw.githubusercontent.com/VayuX-Systems/sampati-plugin-sdk/main/marketplace/registry.json",
             ),
+            marketplace_registry_public_keys: env_or(
+                "SAMPATI_MARKETPLACE_REGISTRY_PUBLIC_KEYS",
+                "",
+            )
+            .split(',')
+            .map(|key| key.trim().to_string())
+            .filter(|key| !key.is_empty())
+            .collect(),
+            marketplace_require_signature: env_bool("SAMPATI_MARKETPLACE_REQUIRE_SIGNATURE", false),
             demo_mode_enabled: env_bool("SAMPATI_DEMO_MODE_ENABLED", true),
             demo_dir,
             demo_workspace: false,
@@ -418,6 +442,8 @@ impl Settings {
                 "file://{}",
                 temp_dir.join("marketplace/registry.json").display()
             ),
+            marketplace_registry_public_keys: Vec::new(),
+            marketplace_require_signature: false,
             demo_mode_enabled: true,
             demo_dir: temp_dir.join("demo-workspace"),
             demo_workspace: false,
@@ -443,6 +469,8 @@ const KNOWN_ENV_VARS: &[&str] = &[
     "SAMPATI_DEMO_MODE_ENABLED",
     "SAMPATI_MARKETPLACE_ENABLED",
     "SAMPATI_MARKETPLACE_INDEX_URL",
+    "SAMPATI_MARKETPLACE_REGISTRY_PUBLIC_KEYS",
+    "SAMPATI_MARKETPLACE_REQUIRE_SIGNATURE",
     "SAMPATI_ENCRYPTION_KEYS",
     "SAMPATI_JWT_SECRET",
     "SAMPATI_API_KEY_DIGEST_SECRET",
