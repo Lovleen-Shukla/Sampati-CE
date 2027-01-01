@@ -176,7 +176,7 @@ export default function CommonControlsPage() {
       <div className="mt-6 space-y-8">
         {loading ? (
           <div role="status" aria-live="polite" className="space-y-3">
-            <span className="sr-only">Loading common controls...</span>
+            <span className="sr-only">{t("commonControls.loading")}</span>
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="h-20 animate-pulse rounded-2xl bg-card" />
             ))}
