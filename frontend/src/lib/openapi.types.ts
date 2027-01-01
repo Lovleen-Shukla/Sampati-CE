@@ -608,6 +608,7 @@ export interface InstalledPluginRecord {
   removable: boolean;
   /** verified | baselined | mismatch (files changed since install; disabled) */
   integrity_status?: string;
+  warnings?: string[];
   update_changes?: {
     permissions_added?: string[];
     permissions_removed?: string[];

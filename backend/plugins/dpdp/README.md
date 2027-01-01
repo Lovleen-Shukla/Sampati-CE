@@ -33,3 +33,17 @@
 - **Assurance:** yaml-boolean = attested, manual upload = evidence submitted pending review; neither is verified assurance (../ASSURANCE_LABELING.md). Evidence synonyms: ../EVIDENCE_REGISTRY.md.
 - **Gaps:** see ../GAPS_AND_NEXT_STEPS.md (this pack) - licensed/restricted text, legal/CA/CS review, applicability enforcement and evidence-plugin field mapping remain.
 <!-- REVIEW-LESSONS:END -->
+
+## Review record
+
+- **Named expert review: none recorded yet.** No lawyer, CA, CS or auditor
+  review of this pack has been completed or signed off, and nothing in this
+  pack should be read as claiming one. The dated passes above are internal
+  self-review against public sources, which is not a substitute.
+- **Still needed before customer reliance:** a named reviewer who knows the
+  DPDP Act 2023 and DPDP Rules 2025 first-hand to check control wording,
+  citations and severity against the Act and Rules, including commencement
+  phasing, Significant Data Fiduciary duties and Rule 15 conditions when
+  notified. Record the reviewer name, qualification, date and pack version
+  reviewed here when that happens; until then this section stays as the
+  honest record.

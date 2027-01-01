@@ -411,6 +411,12 @@ describe("formatMarketplaceError", () => {
     assert.equal(unverified.category, "unverified");
     assert.equal(unverified.retryable, false);
 
+    const localEdits = formatMarketplaceError(
+      Object.assign(new Error("Pack 'x' has local edits on disk that this update would overwrite. Nothing was changed. Back up the pack directory if you need those edits, then retry with confirm_overwrite_local_edits set to true to replace them."), { status: 400 })
+    );
+    assert.equal(localEdits.category, "local_edits");
+    assert.equal(localEdits.retryable, true);
+
     const disabled = formatMarketplaceError(
       Object.assign(new Error("Marketplace integration is disabled (SAMPATI_MARKETPLACE_ENABLED=false)"), { status: 400 })
     );

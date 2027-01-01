@@ -114,6 +114,10 @@ function PluginsPageInner() {
   const [archiveFile, setArchiveFile] = useState<File | null>(null);
   const [archiveTrustAck, setArchiveTrustAck] = useState(false);
   const [yamlTrustAck, setYamlTrustAck] = useState(false);
+  const [overwriteLocalEdits, setOverwriteLocalEdits] = useState(false);
+  // Marketplace overwrite confirmation carried through the unverified
+  // warning dialog, so the two explicit consents compose.
+  const [pendingOverwritePluginId, setPendingOverwritePluginId] = useState<string | null>(null);
   const archiveInputRef = useRef<HTMLInputElement | null>(null);
   const [manifestYaml, setManifestYaml] = useState("");
   const [controlsYaml, setControlsYaml] = useState("");
@@ -226,13 +230,17 @@ function PluginsPageInner() {
     listing: MarketplaceListing,
     version?: string,
     acknowledged = false,
-    acknowledgeChanges = false
+    acknowledgeChanges = false,
+    confirmOverwriteLocalEdits = false
   ) => {
     if (mktInstallInFlightRef.current) return;
     const picked = pickMarketplaceVersion(listing, version);
     if (!picked) return;
     const warning = requiresInstallWarning(listing, picked);
     if (warning.required && !acknowledged) {
+      setPendingOverwritePluginId(
+        confirmOverwriteLocalEdits ? listing.plugin_id : null
+      );
       clearMktError(listing.plugin_id);
       setUnverifiedAccepted(false);
       setDetailTarget(null);
@@ -250,7 +258,8 @@ function PluginsPageInner() {
         listing.plugin_id,
         picked.version,
         allowUnverified,
-        acknowledgeChanges
+        acknowledgeChanges,
+        confirmOverwriteLocalEdits
       );
       setUnverifiedTarget(null);
       setUnverifiedAccepted(false);
@@ -279,7 +288,13 @@ function PluginsPageInner() {
           toVersion: ack.to_version,
           summary: ack.summary,
           retry: () =>
-            handleInstallFromMarketplace(listing, picked.version, true, true),
+            handleInstallFromMarketplace(
+              listing,
+              picked.version,
+              true,
+              true,
+              confirmOverwriteLocalEdits
+            ),
         });
         return;
       }
@@ -306,9 +321,14 @@ function PluginsPageInner() {
     setError(null);
     setMessage(null);
     try {
-      const res = await api.installPluginArchive(archiveFile, acknowledgeChanges);
+      const res = await api.installPluginArchive(
+        archiveFile,
+        acknowledgeChanges,
+        overwriteLocalEdits
+      );
       setArchiveFile(null);
       setArchiveTrustAck(false);
+      setOverwriteLocalEdits(false);
       if (archiveInputRef.current) archiveInputRef.current.value = "";
       setInstallOpen(false);
       await load();
@@ -357,10 +377,12 @@ function PluginsPageInner() {
         manifest_yaml: manifestYaml,
         controls_yaml: controlsYaml,
         acknowledge_changes: acknowledgeChanges,
+        confirm_overwrite_local_edits: overwriteLocalEdits,
       });
       setManifestYaml("");
       setControlsYaml("");
       setYamlTrustAck(false);
+      setOverwriteLocalEdits(false);
       setInstallOpen(false);
       await load();
       setMessage(
@@ -1014,6 +1036,18 @@ function PluginsPageInner() {
                   <p className="mt-2.5 flex-1 text-xs leading-relaxed text-muted">
                     {p.description}
                   </p>
+                  {meta?.warnings && meta.warnings.length > 0 && (
+                    <div
+                      role="alert"
+                      className="mt-2.5 space-y-1 rounded-lg border border-warning-line bg-warning-soft px-2.5 py-1.5 text-[11px] leading-relaxed text-warning-strong"
+                    >
+                      {meta.warnings.map((warning) => (
+                        <p key={warning}>
+                          <strong>{t("plugins.packWarningLabel")}:</strong> {warning}
+                        </p>
+                      ))}
+                    </div>
+                  )}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-muted px-2.5 py-1.5 font-mono text-[11px] text-muted">
                     <span className="min-w-0 break-words leading-relaxed">
                       {p.plugin_type === "platform"
@@ -1105,13 +1139,25 @@ function PluginsPageInner() {
                           type="button"
                           disabled={isUpdating || busyId !== null}
                           aria-busy={isUpdating}
-                          onClick={() => handleInstallFromMarketplace(mktListing, targetVer)}
+                          onClick={() =>
+                            handleInstallFromMarketplace(
+                              mktListing,
+                              targetVer,
+                              false,
+                              false,
+                              mktErrors[p.id]?.category === "local_edits"
+                            )
+                          }
                           className="inline-flex items-center gap-1.5 rounded-lg bg-action px-2.5 py-1 text-[11px] font-semibold text-action-text hover:bg-action-hover disabled:opacity-60"
                         >
                           {isUpdating && (
                             <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                           )}
-                          {isUpdating ? "Updating..." : `Update to v${targetVer}`}
+                          {isUpdating
+                            ? "Updating..."
+                            : mktErrors[p.id]?.category === "local_edits"
+                              ? t("plugins.overwriteLocalEditsAndUpdate")
+                              : `Update to v${targetVer}`}
                         </button>
                       </div>
                     );
@@ -1278,6 +1324,7 @@ function PluginsPageInner() {
               <ArchiveInstallSection
                 archiveFile={archiveFile}
                 archiveTrustAck={archiveTrustAck}
+                overwriteLocalEdits={overwriteLocalEdits}
                 busy={busyId === "install"}
                 archiveInputRef={archiveInputRef}
                 onFileChange={(file) => {
@@ -1285,6 +1332,7 @@ function PluginsPageInner() {
                   setArchiveTrustAck(false);
                 }}
                 onTrustAckChange={setArchiveTrustAck}
+                onOverwriteLocalEditsChange={setOverwriteLocalEdits}
                 onCancel={() => setInstallOpen(false)}
                 onSubmit={handleInstallArchive}
               />
@@ -1293,10 +1341,12 @@ function PluginsPageInner() {
                 manifestYaml={manifestYaml}
                 controlsYaml={controlsYaml}
                 yamlTrustAck={yamlTrustAck}
+                overwriteLocalEdits={overwriteLocalEdits}
                 busy={busyId === "install"}
                 onManifestChange={setManifestYaml}
                 onControlsChange={setControlsYaml}
                 onTrustAckChange={setYamlTrustAck}
+                onOverwriteLocalEditsChange={setOverwriteLocalEdits}
                 onCancel={() => setInstallOpen(false)}
                 onSubmit={handleInstallYaml}
               />
@@ -1660,7 +1710,9 @@ function PluginsPageInner() {
                   handleInstallFromMarketplace(
                     unverifiedTarget.listing,
                     unverifiedTarget.versionEntry.version,
-                    true
+                    true,
+                    false,
+                    pendingOverwritePluginId === unverifiedTarget.listing.plugin_id
                   )
                 }
                 className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50"

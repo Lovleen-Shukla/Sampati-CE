@@ -60,6 +60,19 @@ pub struct LoadedCompliancePlugin {
     pub declared_mappings: Vec<DeclaredMapping>,
 }
 
+impl LoadedCompliancePlugin {
+    /// The one framework version this pack carries: the manifest value
+    /// when declared, otherwise the version every control shares (the
+    /// loader rejects packs whose controls disagree).
+    pub fn effective_framework_version(&self) -> String {
+        self.manifest
+            .framework_version
+            .clone()
+            .or_else(|| self.controls.first().map(|c| c.framework_version.clone()))
+            .unwrap_or_default()
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct PluginRegistry {
     pub platform_plugins: HashMap<String, LoadedPlatformPlugin>,
@@ -464,6 +477,7 @@ fn load_controls_for_plugin(
 
     let mut out = Vec::new();
     let mut seen_ids = HashSet::new();
+    let mut pack_framework_version: Option<String> = manifest.framework_version.clone();
     for path in yaml_paths {
         let val = parse_yaml_file_to_json(&path)?;
         let controls_arr = val
@@ -488,6 +502,30 @@ fn load_controls_for_plugin(
                     ctrl.control_id, ctrl.framework, framework
                 ));
             }
+            if ctrl.control_id.trim().is_empty() || ctrl.control_id.trim() != ctrl.control_id {
+                return Err(format!(
+                    "Compliance plugin '{}' has a control with an empty or whitespace-padded control_id",
+                    manifest.id
+                ));
+            }
+            if ctrl.framework_version.trim().is_empty()
+                || ctrl.framework_version.trim() != ctrl.framework_version
+            {
+                return Err(format!(
+                    "Control '{}' framework_version must be non-empty without surrounding whitespace",
+                    ctrl.control_id
+                ));
+            }
+            match &pack_framework_version {
+                Some(expected) if *expected != ctrl.framework_version => {
+                    return Err(format!(
+                        "Control '{}' framework_version '{}' does not match pack framework_version '{}' declared for framework '{}'; a pack carries exactly one framework version",
+                        ctrl.control_id, ctrl.framework_version, expected, framework
+                    ));
+                }
+                None => pack_framework_version = Some(ctrl.framework_version.clone()),
+                _ => {}
+            }
             if !seen_ids.insert(ctrl.control_id.clone()) {
                 return Err(format!(
                     "Duplicate control_id '{}' in compliance plugin '{}'",
@@ -496,6 +534,12 @@ fn load_controls_for_plugin(
             }
             out.push(ctrl);
         }
+    }
+    if out.is_empty() {
+        return Err(format!(
+            "Compliance pack '{}' contains no controls; add controls/controls.yaml with at least one control before installing",
+            manifest.id
+        ));
     }
     Ok(out)
 }
@@ -602,6 +646,7 @@ fn load_law_chunks_for_plugin(
 fn load_declared_mappings(
     plugin_dir: &Path,
     manifest: &PluginManifest,
+    controls: &[ControlDefinition],
 ) -> Result<Vec<DeclaredMapping>, String> {
     let Some(mapping_file) = &manifest.mapping_file else {
         return Ok(vec![]);
@@ -625,6 +670,8 @@ fn load_declared_mappings(
         .get("mappings")
         .and_then(|m| m.as_array())
         .ok_or_else(|| format!("mapping_file '{mapping_file}' must contain a 'mappings' list"))?;
+    let known_control_ids: HashSet<&str> = controls.iter().map(|c| c.control_id.as_str()).collect();
+    let mut seen_pairs: HashSet<(String, String)> = HashSet::new();
     let mut out = Vec::new();
     for entry in entries {
         let control_id = entry
@@ -653,6 +700,17 @@ fn load_declared_mappings(
                 ));
             }
         };
+        if !known_control_ids.contains(control_id) {
+            return Err(format!(
+                "mapping_file '{mapping_file}' declares a mapping for control '{control_id}', which is not a control in pack '{}'; fix the control_id or remove the entry",
+                manifest.id
+            ));
+        }
+        if !seen_pairs.insert((control_id.to_string(), common_control_id.to_string())) {
+            return Err(format!(
+                "mapping_file '{mapping_file}' declares control '{control_id}' -> '{common_control_id}' more than once"
+            ));
+        }
         out.push(DeclaredMapping {
             control_id: control_id.to_string(),
             common_control_id: common_control_id.to_string(),
@@ -711,8 +769,12 @@ pub fn discover_plugins(plugins_dir: &Path) -> PluginRegistry {
                     let cmd = resolve_command(&dir, &manifest, true)?.ok_or_else(|| {
                         "Platform plugin must define an executable command".to_string()
                     })?;
-                    if registry.platform_plugins.contains_key(&id) {
-                        return Err(format!("Duplicate platform plugin id '{id}'"));
+                    if registry.platform_plugins.contains_key(&id)
+                        || registry.compliance_plugins.contains_key(&id)
+                    {
+                        return Err(format!(
+                            "Duplicate plugin id '{id}': another installed plugin already uses this id; uninstall it before installing a different plugin with the same id"
+                        ));
                     }
                     registry.platform_plugins.insert(
                         id,
@@ -724,6 +786,7 @@ pub fn discover_plugins(plugins_dir: &Path) -> PluginRegistry {
                     );
                 }
                 PluginType::Compliance => {
+                    crate::core::applicability::validate_pack_sidecar(&dir)?;
                     let controls = load_controls_for_plugin(&dir, &manifest)?;
                     let needs_subprocess = controls
                         .iter()
@@ -731,10 +794,53 @@ pub fn discover_plugins(plugins_dir: &Path) -> PluginRegistry {
                     let cmd = resolve_command(&dir, &manifest, needs_subprocess)?;
                     let fw = manifest.framework.as_deref().unwrap_or("");
                     let law_chunks = load_law_chunks_for_plugin(&dir, fw, &controls);
-                    if registry.compliance_plugins.contains_key(&id) {
-                        return Err(format!("Duplicate compliance plugin id '{id}'"));
+                    if registry.compliance_plugins.contains_key(&id)
+                        || registry.platform_plugins.contains_key(&id)
+                    {
+                        return Err(format!(
+                            "Duplicate plugin id '{id}': another installed plugin already uses this id; uninstall it before installing a different plugin with the same id"
+                        ));
                     }
-                    let declared_mappings = load_declared_mappings(&dir, &manifest)?;
+                    // A second pack for the same framework + version, or
+                    // re-declaring an installed control identifier, must
+                    // never silently overwrite the first pack's controls
+                    // during reconcile. The later pack is rejected with
+                    // a load error naming the pack it collides with.
+                    let framework = manifest.framework.clone().unwrap_or_default();
+                    let framework_version = manifest
+                        .framework_version
+                        .clone()
+                        .or_else(|| controls.first().map(|c| c.framework_version.clone()))
+                        .unwrap_or_default();
+                    for existing in registry.compliance_plugins.values() {
+                        let existing_framework =
+                            existing.manifest.framework.clone().unwrap_or_default();
+                        if existing_framework == framework
+                            && existing.effective_framework_version() == framework_version
+                        {
+                            return Err(format!(
+                                "Duplicate framework pack: '{}' already provides framework '{}' version '{}', so '{}' was not loaded; uninstall the existing pack before installing another pack for the same framework version",
+                                existing.manifest.id, framework, framework_version, id
+                            ));
+                        }
+                        for ctrl in &controls {
+                            if existing.controls.iter().any(|other| {
+                                other.framework == ctrl.framework
+                                    && other.framework_version == ctrl.framework_version
+                                    && other.control_id == ctrl.control_id
+                            }) {
+                                return Err(format!(
+                                    "Duplicate control identifier: control '{}' (framework '{}' version '{}') is already provided by pack '{}', so '{}' was not loaded instead of silently overwriting it",
+                                    ctrl.control_id,
+                                    ctrl.framework,
+                                    ctrl.framework_version,
+                                    existing.manifest.id,
+                                    id
+                                ));
+                            }
+                        }
+                    }
+                    let declared_mappings = load_declared_mappings(&dir, &manifest, &controls)?;
                     registry.compliance_plugins.insert(
                         id,
                         LoadedCompliancePlugin {
@@ -829,14 +935,24 @@ fn reconcile_compliance_plugins_inner(
             active_frameworks.insert(fw.clone());
         }
         for ctrl in &plugin.controls {
-            active_controls.insert(
-                (
-                    ctrl.framework.clone(),
-                    ctrl.framework_version.clone(),
-                    ctrl.control_id.clone(),
-                ),
-                (plugin_id.as_str(), ctrl),
+            let key = (
+                ctrl.framework.clone(),
+                ctrl.framework_version.clone(),
+                ctrl.control_id.clone(),
             );
+            if let Some((other_plugin, _)) = active_controls.get(&key)
+                && *other_plugin != plugin_id.as_str()
+            {
+                return Err(format!(
+                    "Duplicate control identifier: control '{}' (framework '{}' version '{}') is provided by both '{}' and '{}'; disable or uninstall one pack instead of silently overwriting controls",
+                    ctrl.control_id,
+                    ctrl.framework,
+                    ctrl.framework_version,
+                    other_plugin,
+                    plugin_id
+                ));
+            }
+            active_controls.insert(key, (plugin_id.as_str(), ctrl));
         }
         for chunk in &plugin.law_chunks {
             chunks_by_framework

@@ -67,6 +67,11 @@ pub struct InstalledPluginRecord {
     /// install was an update that changed them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update_changes: Option<PluginUpdateChanges>,
+    /// Non-fatal pack-integrity warnings for the user, for example local
+    /// edits detected on disk or an update that preserved a disabled
+    /// state. Empty when nothing needs attention.
+    #[serde(default)]
+    pub warnings: Vec<String>,
     #[serde(flatten, default)]
     pub provenance: PluginProvenance,
 }
@@ -351,6 +356,7 @@ fn upsert_installed_plugin_row(
     provenance: &PluginProvenance,
     existing: Option<&ExistingInstallRow>,
     update_changes: Option<PluginUpdateChanges>,
+    warnings: Vec<String>,
 ) -> Result<InstalledPluginRecord, String> {
     let now = now_iso();
     // An update keeps the previous enabled state: a disabled plugin stays
@@ -420,6 +426,7 @@ fn upsert_installed_plugin_row(
         removable: true,
         integrity_status: "verified".to_string(),
         update_changes,
+        warnings,
         provenance: provenance.clone(),
     })
 }
@@ -523,6 +530,7 @@ struct StageInstallConstraints<'a> {
     expected_version: Option<&'a str>,
     expected_manifest_sha256: Option<&'a str>,
     acknowledge_changes: bool,
+    confirm_overwrite_local_edits: bool,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -557,13 +565,13 @@ fn commit_staged_plugin(
         return Err(format!("Plugin package validation failed: {err}"));
     }
 
-    let (manifest, plugin_type, control_count) = if let Some(p) =
+    let (manifest, plugin_type, control_count, candidate_framework) = if let Some(p) =
         staged_registry.platform_plugins.values().next()
     {
         if constraints.require_pure_yaml {
             return Err("YAML installer accepts compliance plugins only; use Archive Upload for platform plugins".to_string());
         }
-        (p.manifest.clone(), "platform".to_string(), 0usize)
+        (p.manifest.clone(), "platform".to_string(), 0usize, None)
     } else if let Some(c) = staged_registry.compliance_plugins.values().next() {
         if constraints.require_pure_yaml
             && (c.manifest.runtime == Some(RuntimeKind::Node)
@@ -581,6 +589,20 @@ fn commit_staged_plugin(
             c.manifest.clone(),
             "compliance".to_string(),
             c.controls.len(),
+            Some((
+                c.manifest.framework.clone().unwrap_or_default(),
+                c.effective_framework_version(),
+                c.controls
+                    .iter()
+                    .map(|ctrl| {
+                        (
+                            ctrl.framework.clone(),
+                            ctrl.framework_version.clone(),
+                            ctrl.control_id.clone(),
+                        )
+                    })
+                    .collect::<Vec<_>>(),
+            )),
         )
     } else {
         return Err("No valid platform or compliance plugin found in package".to_string());
@@ -663,6 +685,127 @@ fn commit_staged_plugin(
 
     let dir_name = sanitize_plugin_dir_name(&plugin_id)?;
     let target_dir = plugins_dir.join(&dir_name);
+
+    // Collision checks against what is already installed, before any
+    // file is replaced: same id with a different plugin type or from a
+    // different directory, another pack for the same framework +
+    // version, or a control identifier another pack already provides.
+    // None of these may silently overwrite the existing pack.
+    for existing in current_registry.platform_plugins.values() {
+        let existing_dir = existing
+            .plugin_dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        if existing.manifest.id == plugin_id && plugin_type != "platform" {
+            return Err(format!(
+                "Plugin id '{plugin_id}' is already installed as a platform plugin; uninstall it before installing a {plugin_type} plugin with the same id"
+            ));
+        }
+        if existing_dir == dir_name && existing.manifest.id != plugin_id {
+            return Err(format!(
+                "Plugin directory '{dir_name}' already contains plugin '{}'; uninstall it before installing '{plugin_id}'",
+                existing.manifest.id
+            ));
+        }
+        if existing.manifest.id == plugin_id && existing_dir != dir_name {
+            return Err(format!(
+                "Plugin '{plugin_id}' is already installed from directory '{existing_dir}'; uninstall that copy before installing it into '{dir_name}', so two copies never compete"
+            ));
+        }
+    }
+    for existing in current_registry.compliance_plugins.values() {
+        let existing_dir = existing
+            .plugin_dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        if existing.manifest.id == plugin_id && plugin_type != "compliance" {
+            return Err(format!(
+                "Plugin id '{plugin_id}' is already installed as a compliance pack; uninstall it before installing a {plugin_type} plugin with the same id"
+            ));
+        }
+        if existing_dir == dir_name && existing.manifest.id != plugin_id {
+            return Err(format!(
+                "Plugin directory '{dir_name}' already contains pack '{}'; uninstall it before installing '{plugin_id}'",
+                existing.manifest.id
+            ));
+        }
+        if existing.manifest.id == plugin_id && existing_dir != dir_name {
+            return Err(format!(
+                "Pack '{plugin_id}' is already installed from directory '{existing_dir}'; uninstall that copy before installing it into '{dir_name}', so two copies never compete"
+            ));
+        }
+        if existing.manifest.id != plugin_id
+            && let Some((framework, framework_version, control_keys)) = &candidate_framework
+        {
+            let existing_framework = existing.manifest.framework.clone().unwrap_or_default();
+            if existing_framework == *framework
+                && existing.effective_framework_version() == *framework_version
+            {
+                return Err(format!(
+                    "Duplicate framework pack: '{}' already provides framework '{}' version '{}'. Installing '{}' would overwrite its controls, so nothing was installed; uninstall the existing pack first if you want to replace it",
+                    existing.manifest.id, framework, framework_version, plugin_id
+                ));
+            }
+            for (fw, fw_version, control_id) in control_keys {
+                if existing.controls.iter().any(|other| {
+                    other.framework == *fw
+                        && other.framework_version == *fw_version
+                        && other.control_id == *control_id
+                }) {
+                    return Err(format!(
+                        "Duplicate control identifier: control '{control_id}' (framework '{fw}' version '{fw_version}') is already provided by pack '{}'. Installing '{plugin_id}' would silently overwrite it, so nothing was installed",
+                        existing.manifest.id
+                    ));
+                }
+            }
+        }
+    }
+
+    let mut warnings: Vec<String> = Vec::new();
+    if let Some(row) = &existing_row {
+        if row.version != version {
+            warnings.push(format!(
+                "Updated '{plugin_id}' from version {} to {version}; source and provenance now describe the new install.",
+                row.version
+            ));
+        }
+        if !row.enabled {
+            warnings.push(format!(
+                "'{plugin_id}' was disabled before this update and stays disabled; enable it explicitly when you are ready."
+            ));
+        }
+    }
+
+    // Local-edit guard: replacing a pack directory whose current files
+    // differ from the recorded install hash (or whose contents were
+    // never recorded) would destroy local edits without a trace.
+    if target_dir.exists() {
+        let current_hash = plugin_tree_sha256_hex(&target_dir).ok();
+        let recorded_hash = existing_row
+            .as_ref()
+            .and_then(|row| row.provenance.tree_sha256.clone());
+        let differs_from_candidate = current_hash.as_deref() != Some(candidate_tree_hash.as_str());
+        let local_edits = differs_from_candidate
+            && match (&recorded_hash, &current_hash) {
+                (Some(recorded), Some(current)) => !recorded.eq_ignore_ascii_case(current),
+                // No recorded baseline, or the directory can no longer
+                // be hashed: the contents cannot be proven unedited.
+                _ => true,
+            };
+        if local_edits {
+            if !constraints.confirm_overwrite_local_edits {
+                return Err(format!(
+                    "Pack '{plugin_id}' has local edits on disk that this update would overwrite. Nothing was changed. Back up the pack directory if you need those edits, then retry with confirm_overwrite_local_edits set to true to replace them."
+                ));
+            }
+            warnings.push(format!(
+                "Local edits to '{plugin_id}' on disk were overwritten after explicit confirmation."
+            ));
+        }
+    }
+
     // Staging and backup live inside the plugins directory (same
     // filesystem, so renames are atomic) and start with a dot so plugin
     // discovery skips them.
@@ -710,6 +853,7 @@ fn commit_staged_plugin(
             &final_provenance,
             existing_row.as_ref(),
             update_changes.clone(),
+            warnings,
         )?;
         let registry = discover_plugins(plugins_dir);
         if registry.load_errors.contains_key(&dir_name) {
@@ -744,6 +888,7 @@ fn commit_staged_plugin(
                     "artifact_sha256": final_provenance.artifact_sha256,
                     "manifest_sha256": final_provenance.manifest_sha256,
                     "tree_sha256": final_provenance.tree_sha256,
+                    "warnings": rec.warnings,
                 }),
             )?;
         }
@@ -797,6 +942,7 @@ pub fn install_plugin_archive_from_source(
     expected_version: Option<&str>,
     expected_manifest_sha256: Option<&str>,
     acknowledge_changes: bool,
+    confirm_overwrite_local_edits: bool,
 ) -> Result<(PluginRegistry, InstalledPluginRecord), String> {
     if bytes.is_empty() {
         return Err("Plugin archive is empty".to_string());
@@ -841,6 +987,7 @@ pub fn install_plugin_archive_from_source(
             expected_version,
             expected_manifest_sha256,
             acknowledge_changes,
+            confirm_overwrite_local_edits,
         },
     )
 }
@@ -855,6 +1002,7 @@ pub fn install_plugin_archive(
     org_id: Option<&str>,
     entity_id: Option<&str>,
     acknowledge_changes: bool,
+    confirm_overwrite_local_edits: bool,
 ) -> Result<(PluginRegistry, InstalledPluginRecord), String> {
     install_plugin_archive_from_source(
         plugins_dir,
@@ -870,6 +1018,7 @@ pub fn install_plugin_archive(
         None,
         None,
         acknowledge_changes,
+        confirm_overwrite_local_edits,
     )
 }
 
@@ -884,6 +1033,7 @@ pub fn install_yaml_compliance_pack(
     org_id: Option<&str>,
     entity_id: Option<&str>,
     acknowledge_changes: bool,
+    confirm_overwrite_local_edits: bool,
 ) -> Result<(PluginRegistry, InstalledPluginRecord), String> {
     if manifest_yaml.trim().is_empty() || controls_yaml.trim().is_empty() {
         return Err("Both manifest.yaml and controls.yaml are required".to_string());
@@ -937,6 +1087,7 @@ pub fn install_yaml_compliance_pack(
         StageInstallConstraints {
             require_pure_yaml: true,
             acknowledge_changes,
+            confirm_overwrite_local_edits,
             ..Default::default()
         },
     )
@@ -944,6 +1095,7 @@ pub fn install_yaml_compliance_pack(
 
 #[derive(Debug, Clone)]
 struct ExistingInstalledMeta {
+    dir_name: String,
     source: String,
     enabled: bool,
     installed_by: String,
@@ -995,7 +1147,7 @@ pub fn sync_installed_plugins_table(
     {
         let mut stmt = conn
             .prepare(
-                "SELECT plugin_id, source, enabled, installed_by, installed_at, version,
+                "SELECT plugin_id, dir_name, source, enabled, installed_by, installed_at, version,
                         repository_url, commit_sha, artifact_sha256, manifest_sha256, tree_sha256,
                         verified_by, verified_at
                  FROM installed_plugins",
@@ -1006,19 +1158,20 @@ pub fn sync_installed_plugins_table(
                 Ok((
                     r.get::<_, String>(0)?,
                     ExistingInstalledMeta {
-                        source: r.get(1)?,
-                        enabled: r.get::<_, i64>(2)? != 0,
-                        installed_by: r.get(3)?,
-                        installed_at: r.get(4)?,
-                        version: r.get(5)?,
+                        dir_name: r.get(1)?,
+                        source: r.get(2)?,
+                        enabled: r.get::<_, i64>(3)? != 0,
+                        installed_by: r.get(4)?,
+                        installed_at: r.get(5)?,
+                        version: r.get(6)?,
                         provenance: PluginProvenance {
-                            repository_url: r.get(6)?,
-                            commit_sha: r.get(7)?,
-                            artifact_sha256: r.get(8)?,
-                            manifest_sha256: r.get(9)?,
-                            tree_sha256: r.get(10)?,
-                            verified_by: r.get(11)?,
-                            verified_at: r.get(12)?,
+                            repository_url: r.get(7)?,
+                            commit_sha: r.get(8)?,
+                            artifact_sha256: r.get(9)?,
+                            manifest_sha256: r.get(10)?,
+                            tree_sha256: r.get(11)?,
+                            verified_by: r.get(12)?,
+                            verified_at: r.get(13)?,
                         },
                     },
                 ))
@@ -1070,6 +1223,7 @@ pub fn sync_installed_plugins_table(
                 .get(&plugin_id)
                 .cloned()
                 .unwrap_or_else(|| ExistingInstalledMeta {
+                    dir_name: dir_name.clone(),
                     source: "filesystem".to_string(),
                     enabled: true,
                     installed_by: "system:discovery".to_string(),
@@ -1098,13 +1252,27 @@ pub fn sync_installed_plugins_table(
         };
         let mut provenance = meta.provenance.clone();
         let mut enabled = meta.enabled;
+        let mut warnings: Vec<String> = Vec::new();
         match verdict {
             "baselined" => {
+                if meta.source == "filesystem"
+                    && meta.version != version
+                    && (meta.provenance.manifest_sha256.is_some()
+                        || meta.provenance.tree_sha256.is_some())
+                {
+                    warnings.push(format!(
+                        "Pack '{plugin_id}' changed on disk from version {} to {version}; provenance was refreshed to the new contents.",
+                        meta.version
+                    ));
+                }
                 provenance.manifest_sha256 = Some(manifest_hash);
                 provenance.tree_sha256 = Some(tree_hash);
             }
             "mismatch" => {
                 enabled = false;
+                warnings.push(format!(
+                    "Pack '{plugin_id}' files on disk differ from the recorded install hash at version {version}: local edits or tampering. It stays disabled and the recorded provenance was kept; reinstall the pack (confirming the overwrite) or restore the original files to clear this warning."
+                ));
                 eprintln!(
                     "Sampati: WARNING plugin '{plugin_id}' files do not match the hashes recorded at install; disabling it until it is reinstalled."
                 );
@@ -1119,6 +1287,7 @@ pub fn sync_installed_plugins_table(
              )
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
              ON CONFLICT(plugin_id) DO UPDATE SET
+               plugin_type = excluded.plugin_type,
                dir_name = excluded.dir_name,
                enabled = excluded.enabled,
                version = excluded.version,
@@ -1163,12 +1332,17 @@ pub fn sync_installed_plugins_table(
             removable,
             integrity_status: verdict.to_string(),
             update_changes: None,
+            warnings,
             provenance,
         });
     }
 
-    for stale_id in existing_meta.keys() {
-        if !active_ids.contains(stale_id) {
+    for (stale_id, meta) in &existing_meta {
+        if !active_ids.contains(stale_id) && !plugins_dir.join(&meta.dir_name).exists() {
+            // The pack directory is gone, so the record is stale. A
+            // directory that still exists but failed to load keeps its
+            // record (and integrity baseline); the load error is
+            // surfaced separately instead of provenance being deleted.
             let _ = conn.execute(
                 "DELETE FROM installed_plugins WHERE plugin_id = ?1",
                 params![stale_id],
@@ -1268,7 +1442,18 @@ pub fn set_plugin_enabled(
             .map_err(|e| format!("Failed pausing plugin instances: {e}"))?;
     }
 
-    let summary = reconcile_compliance_plugins(conn, registry)?;
+    let summary = match reconcile_compliance_plugins(conn, registry) {
+        Ok(summary) => summary,
+        Err(err) => {
+            // Never leave the enabled flag flipped when the controls
+            // could not be reconciled to match it.
+            let _ = conn.execute(
+                "UPDATE installed_plugins SET enabled = ?1, updated_at = ?2 WHERE plugin_id = ?3",
+                params![if enabled { 0i64 } else { 1i64 }, now_iso(), plugin_id],
+            );
+            return Err(err);
+        }
+    };
     append_audit_event(
         conn,
         org_id,

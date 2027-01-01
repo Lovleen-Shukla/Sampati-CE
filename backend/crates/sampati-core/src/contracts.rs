@@ -786,8 +786,39 @@ pub fn validate_manifest(val: &Value) -> Result<PluginManifest, String> {
             return Err(format!("Secret field '{}' must not have a default", f.name));
         }
     }
-    if manifest.plugin_type == PluginType::Compliance && manifest.framework.is_none() {
-        return Err("Compliance plugin manifest must declare 'framework'".to_string());
+    if manifest.id.trim().is_empty() || manifest.id.trim() != manifest.id {
+        return Err(
+            "Plugin manifest 'id' must be non-empty without surrounding whitespace".to_string(),
+        );
+    }
+    if manifest.version.trim().is_empty() || manifest.version.trim() != manifest.version {
+        return Err(
+            "Plugin manifest 'version' must be non-empty without surrounding whitespace"
+                .to_string(),
+        );
+    }
+    if manifest.plugin_type == PluginType::Compliance {
+        match manifest.framework.as_deref() {
+            Some(framework) if !framework.trim().is_empty() && framework.trim() == framework => {}
+            _ => {
+                return Err(
+                    "Compliance plugin manifest must declare a non-empty 'framework' without surrounding whitespace"
+                        .to_string(),
+                );
+            }
+        }
+        // framework_version stays optional in the frozen schema for
+        // older packs; when declared it must be usable, and the loader
+        // checks it against every control (or, when absent, that all
+        // controls share one framework_version).
+        if let Some(version) = manifest.framework_version.as_deref()
+            && (version.trim().is_empty() || version.trim() != version)
+        {
+            return Err(
+                "Compliance plugin manifest 'framework_version' must be non-empty without surrounding whitespace"
+                    .to_string(),
+            );
+        }
     }
     let mut declared_ids = std::collections::HashSet::new();
     for control in &manifest.provides_controls {

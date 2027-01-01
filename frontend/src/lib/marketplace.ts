@@ -49,6 +49,7 @@ export type MarketplaceErrorCategory =
   | "integrity"
   | "revoked"
   | "unverified"
+  | "local_edits"
   | "disabled"
   | "insecure_url"
   | "network"
@@ -389,6 +390,17 @@ export function formatMarketplaceError(err: unknown): MarketplaceErrorInfo {
       guidance: "This plugin version has been revoked by maintainers and cannot be installed.",
       detail: rawDetail,
       retryable: false,
+    };
+  }
+
+  if (lower.includes("confirm_overwrite_local_edits")) {
+    return {
+      category: "local_edits",
+      title: "Local edits would be overwritten",
+      guidance:
+        "This pack was modified on disk since it was installed. Back up those edits first, then confirm the overwrite to update.",
+      detail: rawDetail,
+      retryable: true,
     };
   }
 

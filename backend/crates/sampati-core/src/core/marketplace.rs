@@ -550,6 +550,7 @@ pub async fn install_from_marketplace(
     requested_version: Option<&str>,
     allow_unverified: bool,
     acknowledge_changes: bool,
+    confirm_overwrite_local_edits: bool,
     actor: &str,
     org_id: &str,
     entity_id: &str,
@@ -744,6 +745,7 @@ pub async fn install_from_marketplace(
         Some(&version_entry.version),
         Some(&version_entry.manifest_sha256),
         acknowledge_changes,
+        confirm_overwrite_local_edits,
     )
 }
 

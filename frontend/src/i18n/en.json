@@ -675,7 +675,9 @@
     "updateChangesTitle": "Review update changes",
     "updateChangesBody": "Updating {plugin} from v{from} to v{to} changes what it can access or how it is configured:",
     "updateChangesAtomicNote": "The update is atomic: if anything fails, the previous working version is restored. A disabled plugin stays disabled.",
-    "updateChangesConfirm": "Apply update"
+    "updateChangesConfirm": "Apply update",
+    "packWarningLabel": "Pack warning",
+    "overwriteLocalEditsAndUpdate": "Overwrite local edits and update"
   },
   "evidence": {
     "title": "Evidence",
@@ -963,7 +965,8 @@
     "yamlTrustPrefix": "I understand uploaded compliance packs execute rule/subprocess definitions with the",
     "yamlTrustSuffix": "(no OS-level sandbox) and are reviewed by me before installation.",
     "validating": "Validating...",
-    "installYaml": "Install YAML Pack"
+    "installYaml": "Install YAML Pack",
+    "overwriteLocalEdits": "If this pack was edited on disk since it was installed, overwrite those local edits. Leave this off to be warned and keep them instead."
   },
   "schemaConfig": {
     "requiredField": "Field \"{label}\" is required.",
