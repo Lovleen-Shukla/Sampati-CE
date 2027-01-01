@@ -8,4 +8,4 @@ contact_links:
     about: Check the support guide and docs before opening an issue.
   - name: Contributing guide
     url: https://github.com/VayuX-Systems/Sampati-CE/blob/main/CONTRIBUTING.md
-    about: How to contribute code, compliance packs and docs (Development branch, DCO, CLA).
+    about: How to contribute code, compliance packs and docs (main branch, DCO, CLA).

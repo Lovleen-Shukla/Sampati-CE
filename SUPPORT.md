@@ -17,7 +17,7 @@ Thanks for using **Sampati Community Edition**, the open-source compliance tool 
 | Wrong/missing control mapping in a compliance pack | *Compliance Pack / Control Mapping* template — please cite the official source |
 | Documentation problem | *Documentation* template |
 | Security vulnerability | **Do not open a public issue.** Follow [`SECURITY.md`](SECURITY.md) |
-| Contributing code, packs or docs | Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first (target the `Development` branch, DCO sign-off, CLA) |
+| Contributing code, packs or docs | Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first (target the `main` branch, DCO sign-off, CLA) |
 
 ## Compliance packs
 

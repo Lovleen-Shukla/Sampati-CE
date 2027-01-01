@@ -3,7 +3,7 @@
 Thank you for helping build **Sampati**, the India-first open-core compliance automation platform by VayuX Systems LLP!
 
 
-> **Branch rule (important):** All pull requests must target the **`Development`** branch. `main` is maintainer-only and reserved for verified releases — PRs opened against `main` will be asked to retarget to `Development`. Maintainers merge `Development` into `main` for releases.
+> **Branch rule (important):** All pull requests must target the **`main`** branch. There is no long-lived development branch: work lands on `main` through a green pull request, and maintainers cut releases by tagging `main`.
 
 ---
 
@@ -23,7 +23,7 @@ git commit --amend --signoff --no-edit
 
 Submitting a pull request with DCO-signed commits and confirming the PR checklist confirms your acceptance of [`CONTRIBUTOR_LICENSE_AGREEMENT.md`](CONTRIBUTOR_LICENSE_AGREEMENT.md).
 
-> **Branching Policy:** Target development commits and pull requests at **`Development`**. `main` is reserved for verified releases.
+> **Branching Policy:** Target commits and pull requests at **`main`**. Releases are tags on `main`.
 
 ---
 
@@ -85,7 +85,7 @@ comment), Docker base images to digests (tag kept for readability), and the
 installers default to a pinned released version instead of `latest`.
 Pinning without an update path rots, so Dependabot
 (`.github/dependabot.yml`) proposes weekly bumps for Cargo, npm, GitHub
-Actions, Docker base images and Compose images against `Development`.
+Actions, Docker base images and Compose images against `main`.
 Review pin-bump PRs like any other change: CI must be green, and a bump that
 changes behaviour gets the same scrutiny as a code change. Never re-float a
 pin to a tag or `latest` to make a build pass.

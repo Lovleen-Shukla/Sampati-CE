@@ -21,4 +21,4 @@ body:
     id: suggestion
     attributes:
       label: Suggested correction
-      description: If you know the fix, describe it — or open a pull request against the Development branch.
+      description: If you know the fix, describe it — or open a pull request against the main branch.
