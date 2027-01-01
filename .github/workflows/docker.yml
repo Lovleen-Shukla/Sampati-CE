@@ -97,6 +97,20 @@ jobs:
           cache-to: type=gha,mode=max,scope=core-${{ matrix.arch_tag }}
 
 
+      - name: Scan pushed digest with Trivy (blocks the manifest on fixable HIGH/CRITICAL)
+        if: steps.push_gate.outputs.push_images == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ steps.owner.outputs.lc }}/sampati-ce@${{ steps.build.outputs.digest }}
+          format: table
+          exit-code: "1"
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          vuln-type: os,library
+
       - name: Export digest
         if: steps.push_gate.outputs.push_images == 'true'
         shell: bash
@@ -251,20 +265,6 @@ jobs:
           provenance: mode=max
           cache-from: type=gha,scope=web-${{ matrix.arch_tag }}
           cache-to: type=gha,mode=max,scope=web-${{ matrix.arch_tag }}
-
-      - name: Scan pushed digest with Trivy (blocks the manifest on fixable HIGH/CRITICAL)
-        if: steps.push_gate.outputs.push_images == 'true'
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        env:
-          TRIVY_USERNAME: ${{ github.actor }}
-          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          image-ref: ${{ env.REGISTRY }}/${{ steps.owner.outputs.lc }}/sampati-ce@${{ steps.build.outputs.digest }}
-          format: table
-          exit-code: "1"
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          vuln-type: os,library
 
       - name: Scan pushed digest with Trivy (blocks the manifest on fixable HIGH/CRITICAL)
         if: steps.push_gate.outputs.push_images == 'true'
