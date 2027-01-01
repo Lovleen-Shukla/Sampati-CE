@@ -980,6 +980,96 @@
         ],
         "type": "object"
       },
+      "ExportPreview": {
+        "properties": {
+          "accepted_risk_count": {
+            "type": "integer"
+          },
+          "citation_count": {
+            "type": "integer"
+          },
+          "evidence_reference_count": {
+            "type": "integer"
+          },
+          "excluded_control_count": {
+            "type": "integer"
+          },
+          "fail_count": {
+            "type": "integer"
+          },
+          "false_positive_count": {
+            "type": "integer"
+          },
+          "framework": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partial_count": {
+            "type": "integer"
+          },
+          "pass_count": {
+            "type": "integer"
+          },
+          "readiness": {
+            "type": "object"
+          },
+          "recommended_framework": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "row_count": {
+            "type": "integer"
+          },
+          "sample_rows": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_controls": {
+            "type": "integer"
+          },
+          "unevaluated_count": {
+            "type": "integer"
+          },
+          "unknown_count": {
+            "type": "integer"
+          },
+          "warning": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "row_count",
+          "total_controls",
+          "pass_count",
+          "fail_count",
+          "partial_count",
+          "unknown_count",
+          "unevaluated_count",
+          "accepted_risk_count",
+          "false_positive_count",
+          "excluded_control_count",
+          "evidence_reference_count",
+          "citation_count",
+          "readiness",
+          "sample_rows"
+        ],
+        "type": "object"
+      },
       "ExportRecord": {
         "properties": {
           "checksum": {
@@ -1036,6 +1126,14 @@
           "control_title": {
             "type": "string"
           },
+          "decision_review_date": {
+            "description": "Mandatory future review date (YYYY-MM-DD, at most 366 days out) for accepted_risk and false_positive decisions",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "details": {
             "type": "object"
           },
@@ -1048,6 +1146,14 @@
           },
           "entity_id": {
             "type": "string"
+          },
+          "evidence_expires_at": {
+            "description": "Earliest timestamp at which backing evidence for a pass finding expires or exceeds max_evidence_age_hours",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "evidence_ids": {
             "items": {
@@ -1109,6 +1215,14 @@
               "low"
             ],
             "type": "string"
+          },
+          "stale_at": {
+            "description": "Timestamp when this finding was soft-marked stale after its resource disappeared from a complete collection",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
             "enum": [
@@ -4161,7 +4275,14 @@
       "post": {
         "responses": {
           "200": {
-            "description": "Export preview with row counts, readiness and sample rows"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportPreview"
+                }
+              }
+            },
+            "description": "Export preview with row counts, active risk decision counts, readiness and sample rows"
           },
           "400": {
             "description": "Unknown framework or status"
@@ -4274,6 +4395,16 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Include findings soft-marked stale when their resource disappeared",
+            "in": "query",
+            "name": "include_stale",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           },
           {

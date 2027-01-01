@@ -697,6 +697,8 @@ pub struct CommonControlFinding {
     pub reason: String,
     pub evidence_ids: Vec<String>,
     pub details: crate::contracts::MapValue,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_expires_at: Option<DateTime<Utc>>,
 }
 
 /// Evaluate common controls from evidence with the same rule evaluator used
@@ -763,6 +765,7 @@ pub async fn evaluate_common_controls(
                 reason: res.reason,
                 evidence_ids: res.evidence_ids,
                 details,
+                evidence_expires_at: res.evidence_expires_at,
             });
         }
     }

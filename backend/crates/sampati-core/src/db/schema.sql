@@ -181,8 +181,11 @@ CREATE TABLE IF NOT EXISTS findings (
     owner_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
     triage_note TEXT NOT NULL DEFAULT '',
     due_date TEXT,
+    decision_review_date TEXT,
     remediation_status TEXT NOT NULL DEFAULT 'open',
     remediation_reason TEXT NOT NULL DEFAULT '',
+    evidence_expires_at TEXT,
+    stale_at TEXT,
     first_seen TEXT NOT NULL,
     last_seen TEXT NOT NULL,
     created_at TEXT NOT NULL,
@@ -196,6 +199,7 @@ CREATE INDEX IF NOT EXISTS ix_findings_tenant_last_seen ON findings(org_id, enti
 -- Posture aggregates group findings by framework/control/status (#145).
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_framework_control_status ON findings(org_id, entity_id, framework, control_id, status);
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_status_severity ON findings(org_id, entity_id, status, severity);
+CREATE INDEX IF NOT EXISTS ix_findings_tenant_expiry ON findings(org_id, entity_id, stale_at, status, evidence_expires_at);
 
 CREATE TABLE IF NOT EXISTS finding_history (
     id TEXT PRIMARY KEY,
@@ -210,6 +214,7 @@ CREATE TABLE IF NOT EXISTS finding_history (
     note TEXT NOT NULL DEFAULT '',
     remediation_status TEXT,
     due_date TEXT,
+    decision_review_date TEXT,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_finding_history_finding ON finding_history(org_id, entity_id, finding_id);
@@ -481,6 +486,8 @@ CREATE TABLE IF NOT EXISTS common_control_findings (
     reason TEXT NOT NULL,
     evidence_ids TEXT NOT NULL DEFAULT '[]',
     details TEXT NOT NULL DEFAULT '{}',
+    evidence_expires_at TEXT,
+    stale_at TEXT,
     first_seen TEXT NOT NULL,
     last_seen TEXT NOT NULL,
     created_at TEXT NOT NULL,
@@ -488,6 +495,7 @@ CREATE TABLE IF NOT EXISTS common_control_findings (
     UNIQUE(org_id, entity_id, common_control_id, resource_id)
 );
 CREATE INDEX IF NOT EXISTS ix_cc_findings_tenant_status ON common_control_findings(org_id, entity_id, status);
+CREATE INDEX IF NOT EXISTS ix_cc_findings_tenant_expiry ON common_control_findings(org_id, entity_id, stale_at, status, evidence_expires_at);
 
 -- Plugin auto-mapping review queue: incoming plugin controls whose match
 -- against the common control catalogue is uncertain. Strong text matches
@@ -600,3 +608,19 @@ CREATE TABLE IF NOT EXISTS applicability_answers (
 );
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_remediation ON findings(org_id, entity_id, remediation_status);
 CREATE INDEX IF NOT EXISTS ix_findings_tenant_due ON findings(org_id, entity_id, due_date);
+
+-- Active resource inventory per platform plugin instance and evidence type
+-- (issue #216). Updated only on Complete collections so disappeared resources
+-- can be reconciled without mutating the immutable evidence ledger.
+CREATE TABLE IF NOT EXISTS collected_resource_inventory (
+    org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    plugin_instance_id TEXT NOT NULL,
+    evidence_type TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY(org_id, entity_id, plugin_instance_id, evidence_type, resource_id)
+);
+CREATE INDEX IF NOT EXISTS ix_collected_resource_inventory_active
+    ON collected_resource_inventory(org_id, entity_id, evidence_type, resource_id, active);

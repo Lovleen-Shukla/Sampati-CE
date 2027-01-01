@@ -432,7 +432,7 @@ fn paths_evidence_findings_ai() -> Value {
         "/v1/findings": {
             "get": {
                 "summary": "List filtered compliance findings (one page; filters, search and sort apply across the whole dataset before paging)",
-                "parameters": [{"name": "status", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "control_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "remediation_status", "in": "query", "required": false, "schema": {"type": "string", "enum": ["open", "in_progress", "accepted_risk", "false_positive", "remediated"]}}, {"name": "owner_user_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..100", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
+                "parameters": [{"name": "status", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "severity", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "framework", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "control_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "remediation_status", "in": "query", "required": false, "schema": {"type": "string", "enum": ["open", "in_progress", "accepted_risk", "false_positive", "remediated"]}}, {"name": "owner_user_id", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "search", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "include_stale", "in": "query", "required": false, "description": "Include findings soft-marked stale when their resource disappeared", "schema": {"type": "boolean", "default": false}}, {"name": "limit", "in": "query", "required": false, "description": "Page size, default 50, clamped to 1..100", "schema": {"type": "integer", "default": 50}}, {"name": "per_page", "in": "query", "required": false, "description": "Alias for limit", "schema": {"type": "integer"}}, {"name": "offset", "in": "query", "required": false, "description": "Rows to skip", "schema": {"type": "integer", "default": 0}}, {"name": "page", "in": "query", "required": false, "description": "1-based page number (alternative to offset)", "schema": {"type": "integer", "minimum": 1}}, {"name": "sort", "in": "query", "required": false, "schema": {"type": "string"}}, {"name": "order", "in": "query", "required": false, "schema": {"type": "string", "enum": ["asc", "desc"]}}],
                 "responses": { "200": { "description": "One page of findings; X-Total-Count carries the full matching total. Supports gzip and ETag revalidation (private, no-cache).", "headers": {"X-Total-Count": {"description": "Rows matching the filters across the whole dataset", "schema": {"type": "integer"}}, "X-Limit": {"description": "Page size used", "schema": {"type": "integer"}}, "X-Offset": {"description": "Rows skipped", "schema": {"type": "integer"}}, "X-Total-Pages": {"description": "Pages at this page size", "schema": {"type": "integer"}}}, "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Finding" } } } } }, "400": { "description": "Invalid sort, order or page" } }
             }
         },
@@ -474,7 +474,13 @@ fn paths_evidence_findings_ai() -> Value {
         "/v1/exports/preview": {
             "post": {
                 "summary": "Preview what an export scope would contain without generating it",
-                "responses": { "200": { "description": "Export preview with row counts, readiness and sample rows" }, "400": { "description": "Unknown framework or status" } }
+                "responses": {
+                    "200": {
+                        "description": "Export preview with row counts, active risk decision counts, readiness and sample rows",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ExportPreview" } } }
+                    },
+                    "400": { "description": "Unknown framework or status" }
+                }
             }
         },
         "/v1/exports/{id}": {
@@ -1083,8 +1089,11 @@ fn schemas_plugins_and_findings() -> Value {
                 "owner_user_id": { "type": ["string", "null"] },
                 "triage_note": { "type": "string" },
                 "due_date": { "type": ["string", "null"], "format": "date" },
+                "decision_review_date": { "type": ["string", "null"], "format": "date", "description": "Mandatory future review date (YYYY-MM-DD, at most 366 days out) for accepted_risk and false_positive decisions" },
                 "remediation_status": { "type": "string", "enum": ["open", "in_progress", "accepted_risk", "false_positive", "remediated"] },
                 "remediation_reason": { "type": "string" },
+                "evidence_expires_at": { "type": ["string", "null"], "format": "date-time", "description": "Earliest timestamp at which backing evidence for a pass finding expires or exceeds max_evidence_age_hours" },
+                "stale_at": { "type": ["string", "null"], "format": "date-time", "description": "Timestamp when this finding was soft-marked stale after its resource disappeared from a complete collection" },
                 "first_seen": { "type": "string" },
                 "last_seen": { "type": "string" }
             }
@@ -1122,6 +1131,30 @@ fn schemas_exports_jobs_ai() -> Value {
                 "row_count": { "type": "integer" },
                 "created_at": { "type": "string" },
                 "expires_at": { "type": "string" }
+            }
+        },
+        "ExportPreview": {
+            "type": "object",
+            "required": ["row_count", "total_controls", "pass_count", "fail_count", "partial_count", "unknown_count", "unevaluated_count", "accepted_risk_count", "false_positive_count", "excluded_control_count", "evidence_reference_count", "citation_count", "readiness", "sample_rows"],
+            "properties": {
+                "framework": { "type": ["string", "null"] },
+                "status": { "type": ["string", "null"] },
+                "row_count": { "type": "integer" },
+                "total_controls": { "type": "integer" },
+                "pass_count": { "type": "integer" },
+                "fail_count": { "type": "integer" },
+                "partial_count": { "type": "integer" },
+                "unknown_count": { "type": "integer" },
+                "unevaluated_count": { "type": "integer" },
+                "accepted_risk_count": { "type": "integer" },
+                "false_positive_count": { "type": "integer" },
+                "excluded_control_count": { "type": "integer" },
+                "evidence_reference_count": { "type": "integer" },
+                "citation_count": { "type": "integer" },
+                "readiness": { "type": "object" },
+                "warning": { "type": ["string", "null"] },
+                "recommended_framework": { "type": ["string", "null"] },
+                "sample_rows": { "type": "array", "items": { "type": "object" } }
             }
         },
         "JobRun": {

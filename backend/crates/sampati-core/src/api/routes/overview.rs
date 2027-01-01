@@ -17,11 +17,11 @@ use crate::contracts::ControlDefinition;
 use crate::core::audit::append_audit_event;
 use crate::core::first_evidence::{ControlEvidenceGuidance, guidance_map, tenant_evidence_state};
 use crate::core::posture::{
-    FrameworkSummary, PostureHistory, compute_frameworks_summary_filtered, load_posture_history,
-    posture_score,
+    FrameworkSummary, PostureHistory, compute_frameworks_summary_filtered,
+    effective_finding_status, is_risk_decision_active, load_posture_history, posture_score,
 };
 use crate::core::security::Role;
-use crate::db::{AuditEventRow, ControlRow, parse_dt};
+use crate::db::{AuditEventRow, ControlRow, parse_dt, parse_opt_dt};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ControlOut {
@@ -414,11 +414,16 @@ pub async fn overview(
 
     // Aggregate counts in SQL (#145): the overview used to load every
     // finding row and count statuses/severities in Rust, so dashboard
-    // cost grew with the findings table.
+    // cost grew with the findings table. Stale findings are excluded and
+    // expired `pass` rows are degraded to `unknown` on the read path (#216).
+    let now_str = Utc::now().to_rfc3339();
     let (findings_where, findings_args) = {
-        let mut where_sql = String::from("org_id = ? AND entity_id = ?");
-        let mut args: Vec<rusqlite::types::Value> =
-            vec![user.org_id.clone().into(), user.entity_id.clone().into()];
+        let mut where_sql = String::from("org_id = ? AND entity_id = ? AND stale_at IS NULL");
+        let mut args: Vec<rusqlite::types::Value> = vec![
+            now_str.into(),
+            user.org_id.clone().into(),
+            user.entity_id.clone().into(),
+        ];
         if let Some(allowed) = &assigned {
             if allowed.is_empty() {
                 where_sql.push_str(" AND 1 = 0");
@@ -432,7 +437,9 @@ pub async fn overview(
     };
     let mut f_stmt = conn
         .prepare(&format!(
-            "SELECT status, severity, COUNT(*) FROM findings WHERE {findings_where} GROUP BY status, severity"
+            "SELECT CASE WHEN status = 'pass' AND evidence_expires_at IS NOT NULL AND evidence_expires_at <= ? THEN 'unknown' ELSE status END AS eff_status,
+                    severity, COUNT(*)
+             FROM findings WHERE {findings_where} GROUP BY eff_status, severity"
         ))
         .map_err(|e| ApiError::internal(format!("Failed reading overview findings: {e}")))?;
     let f_rows: Vec<(String, String, i64)> = f_stmt
@@ -844,18 +851,21 @@ fn control_workflow_state(
         (String, String),
         std::collections::HashSet<String>,
     > = std::collections::HashMap::new();
+    let now = Utc::now();
+    let today_utc = now.date_naive();
     for control in controls {
         let key = (control.framework.clone(), control.control_id.clone());
         let mut stmt = match conn.prepare(
-            "SELECT status, remediation_status, evidence_ids FROM findings
-             WHERE org_id = ?1 AND entity_id = ?2 AND framework = ?3 AND control_id = ?4",
+            "SELECT status, remediation_status, decision_review_date, evidence_expires_at, evidence_ids FROM findings
+             WHERE org_id = ?1 AND entity_id = ?2 AND framework = ?3 AND control_id = ?4 AND stale_at IS NULL",
         ) {
             Ok(stmt) => stmt,
             Err(_) => continue,
         };
-        let rows: Vec<(String, String, String)> = match stmt.query_map(
+        type ControlFindingTuple = (String, String, Option<String>, Option<String>, String);
+        let rows: Vec<ControlFindingTuple> = match stmt.query_map(
             params![org_id, entity_id, &control.framework, &control.control_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         ) {
             Ok(mapped) => mapped.filter_map(Result::ok).collect(),
             Err(_) => Vec::new(),
@@ -864,7 +874,7 @@ fn control_workflow_state(
         let entry = out.entry(key.clone()).or_default();
         entry.findings_count = rows.len();
         let mut worst: Option<&str> = None;
-        for (status, remediation_status, ev_json) in &rows {
+        for (status, remediation_status, review_date, expires_raw, ev_json) in &rows {
             if let Ok(ids) = serde_json::from_str::<Vec<String>>(ev_json) {
                 for id in ids {
                     if !id.starts_with("manual:") {
@@ -872,10 +882,7 @@ fn control_workflow_state(
                     }
                 }
             }
-            if matches!(
-                remediation_status.as_str(),
-                "accepted_risk" | "false_positive"
-            ) {
+            if is_risk_decision_active(remediation_status, review_date.as_deref(), today_utc) {
                 // Accepted risk outranks false positive as the label
                 // when a control carries both decisions.
                 let current = decided
@@ -886,8 +893,10 @@ fn control_workflow_state(
                 }
                 continue;
             }
-            if worst.is_none_or(|w| rank(status) > rank(w)) {
-                worst = Some(match status.as_str() {
+            let eff_status =
+                effective_finding_status(status, parse_opt_dt(expires_raw.clone()), now);
+            if worst.is_none_or(|w| rank(eff_status) > rank(w)) {
+                worst = Some(match eff_status {
                     "fail" => "fail",
                     "partial" => "partial",
                     "pass" => "pass",

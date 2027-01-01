@@ -720,6 +720,11 @@ pub struct CheckResult {
     pub evidence_ids: Vec<String>,
     #[serde(default)]
     pub details: MapValue,
+    /// Earliest timestamp at which backing evidence for a `Pass` result
+    /// expires or exceeds `max_evidence_age_hours`. `None` for non-passing
+    /// results or when not applicable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_expires_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

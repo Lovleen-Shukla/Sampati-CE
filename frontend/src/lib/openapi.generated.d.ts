@@ -1829,12 +1829,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Export preview with row counts, readiness and sample rows */
+                /** @description Export preview with row counts, active risk decision counts, readiness and sample rows */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ExportPreview"];
+                    };
                 };
                 /** @description Unknown framework or status */
                 400: {
@@ -1941,6 +1943,8 @@ export interface paths {
                     remediation_status?: "open" | "in_progress" | "accepted_risk" | "false_positive" | "remediated";
                     owner_user_id?: string;
                     search?: string;
+                    /** @description Include findings soft-marked stale when their resource disappeared */
+                    include_stale?: boolean;
                     /** @description Page size, default 50, clamped to 1..100 */
                     limit?: number;
                     /** @description Alias for limit */
@@ -2239,7 +2243,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify registry signature, archive source binding and approved version/commit/SHA-256 pin, then atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes */
+        /** Verify registry signature, archive source binding and approved version/commit/SHA-256 pin, then atomically install/update a Marketplace plugin (admin). Downgrades are blocked; permission/configuration changes require acknowledge_changes; overwriting pack files edited on disk requires confirm_overwrite_local_edits */
         post: {
             parameters: {
                 query?: never;
@@ -2532,7 +2536,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Install a platform or compliance plugin package archive (.tar.gz, .tgz, .zip) persistently (admin) */
+        /** Validate and install a platform or compliance plugin package archive (.tar.gz, .tgz, .zip) persistently (admin); multipart fields acknowledge_changes and confirm_overwrite_local_edits confirm update changes and overwriting local edits */
         post: {
             parameters: {
                 query?: never;
@@ -2566,7 +2570,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Install a declarative YAML compliance pack persistently (admin) */
+        /** Validate and install a declarative YAML compliance pack persistently (admin); acknowledge_changes and confirm_overwrite_local_edits confirm update changes and overwriting local edits */
         post: {
             parameters: {
                 query?: never;
@@ -2598,7 +2602,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List installed plugin records with persistence source and status */
+        /** List installed plugin records with persistence source, status, provenance hashes and pack-integrity warnings */
         get: {
             parameters: {
                 query?: never;
@@ -3973,6 +3977,26 @@ export interface components {
             };
             provider: string;
         };
+        ExportPreview: {
+            accepted_risk_count: number;
+            citation_count: number;
+            evidence_reference_count: number;
+            excluded_control_count: number;
+            fail_count: number;
+            false_positive_count: number;
+            framework?: string | null;
+            partial_count: number;
+            pass_count: number;
+            readiness: Record<string, never>;
+            recommended_framework?: string | null;
+            row_count: number;
+            sample_rows: Record<string, never>[];
+            status?: string | null;
+            total_controls: number;
+            unevaluated_count: number;
+            unknown_count: number;
+            warning?: string | null;
+        };
         ExportRecord: {
             checksum: string;
             created_at: string;
@@ -3988,10 +4012,20 @@ export interface components {
         Finding: {
             control_id: string;
             control_title: string;
+            /**
+             * Format: date
+             * @description Mandatory future review date (YYYY-MM-DD, at most 366 days out) for accepted_risk and false_positive decisions
+             */
+            decision_review_date?: string | null;
             details: Record<string, never>;
             /** Format: date */
             due_date: string | null;
             entity_id: string;
+            /**
+             * Format: date-time
+             * @description Earliest timestamp at which backing evidence for a pass finding expires or exceeds max_evidence_age_hours
+             */
+            evidence_expires_at?: string | null;
             evidence_ids: string[];
             first_seen: string;
             framework: string;
@@ -4008,6 +4042,11 @@ export interface components {
             resource_id: string;
             /** @enum {string} */
             severity: "critical" | "high" | "medium" | "low";
+            /**
+             * Format: date-time
+             * @description Timestamp when this finding was soft-marked stale after its resource disappeared from a complete collection
+             */
+            stale_at?: string | null;
             /** @enum {string} */
             status: "pass" | "fail" | "partial" | "unknown";
             triage_note: string;

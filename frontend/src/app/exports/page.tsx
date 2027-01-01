@@ -312,6 +312,12 @@ export default function ExportsPage() {
                   .replace("{unevaluated}", String(preview.unevaluated_count))}
               </p>
               <p className="mt-0.5 text-xs text-muted">
+                {t("exports.previewDecisions")
+                  .replace("{acceptedRisk}", String(preview.accepted_risk_count))
+                  .replace("{falsePositive}", String(preview.false_positive_count))
+                  .replace("{excluded}", String(preview.excluded_control_count))}
+              </p>
+              <p className="mt-0.5 text-xs text-muted">
                 {t("exports.previewEvidence")
                   .replace("{evidence}", String(preview.evidence_reference_count))
                   .replace("{citations}", String(preview.citation_count))}

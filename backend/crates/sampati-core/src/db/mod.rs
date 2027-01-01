@@ -402,7 +402,7 @@ impl Database {
         Ok(conn)
     }
 
-    pub const CURRENT_SCHEMA_VERSION: i64 = 13;
+    pub const CURRENT_SCHEMA_VERSION: i64 = 14;
 
     fn run_migrations(conn: &Connection, current: i64) -> Result<(), String> {
         if current < 1 {
@@ -608,6 +608,249 @@ impl Database {
                 }
             }
         }
+        if current < 14 {
+            // Evidence expiry, soft-stale resource reconciliation and
+            // mandatory review dates for risk decisions (issue #216).
+            conn.execute_batch("BEGIN IMMEDIATE;")
+                .map_err(|e| format!("Failed starting evidence expiry migration: {e}"))?;
+            let result = Self::migrate_evidence_expiry_v14(conn).and_then(|()| {
+                conn.execute_batch("PRAGMA user_version = 14;")
+                    .map_err(|e| format!("Failed updating SQLite user_version to 14: {e}"))
+            });
+            match result {
+                Ok(()) => {
+                    conn.execute_batch("COMMIT;")
+                        .map_err(|e| format!("Failed committing migration transaction: {e}"))?;
+                }
+                Err(err) => {
+                    let _ = conn.execute_batch("ROLLBACK;");
+                    return Err(err);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn migrate_evidence_expiry_v14(conn: &Connection) -> Result<(), String> {
+        for (table, columns) in [
+            (
+                "findings",
+                [
+                    ("evidence_expires_at", "TEXT"),
+                    ("decision_review_date", "TEXT"),
+                    ("stale_at", "TEXT"),
+                ]
+                .as_slice(),
+            ),
+            (
+                "finding_history",
+                [("decision_review_date", "TEXT")].as_slice(),
+            ),
+            (
+                "common_control_findings",
+                [("evidence_expires_at", "TEXT"), ("stale_at", "TEXT")].as_slice(),
+            ),
+        ] {
+            let mut stmt = conn
+                .prepare(&format!("PRAGMA table_info({table})"))
+                .map_err(|e| format!("Failed inspecting {table} columns: {e}"))?;
+            let existing: std::collections::HashSet<String> = stmt
+                .query_map([], |row| row.get::<_, String>(1))
+                .map_err(|e| format!("Failed listing {table} columns: {e}"))?
+                .filter_map(Result::ok)
+                .collect();
+            drop(stmt);
+            for (col, decl) in columns {
+                if !existing.contains(*col) {
+                    conn.execute(&format!("ALTER TABLE {table} ADD COLUMN {col} {decl}"), [])
+                        .map_err(|e| format!("Failed adding column '{col}' to {table}: {e}"))?;
+                }
+            }
+        }
+        conn.execute_batch(
+            "CREATE INDEX IF NOT EXISTS ix_findings_tenant_expiry
+                 ON findings(org_id, entity_id, stale_at, status, evidence_expires_at);
+             CREATE INDEX IF NOT EXISTS ix_cc_findings_tenant_expiry
+                 ON common_control_findings(org_id, entity_id, stale_at, status, evidence_expires_at);
+             CREATE TABLE IF NOT EXISTS collected_resource_inventory (
+                 org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+                 entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+                 plugin_instance_id TEXT NOT NULL,
+                 evidence_type TEXT NOT NULL,
+                 resource_id TEXT NOT NULL,
+                 last_seen_at TEXT NOT NULL,
+                 active INTEGER NOT NULL DEFAULT 1,
+                 PRIMARY KEY(org_id, entity_id, plugin_instance_id, evidence_type, resource_id)
+             );
+             CREATE INDEX IF NOT EXISTS ix_collected_resource_inventory_active
+                 ON collected_resource_inventory(org_id, entity_id, evidence_type, resource_id, active);",
+        )
+        .map_err(|e| format!("Failed creating v14 indexes/inventory table: {e}"))?;
+
+        Self::backfill_evidence_expiry_v14(conn)
+    }
+
+    /// Populate `evidence_expires_at` for existing `pass` rows in `findings`
+    /// and `common_control_findings` so upgraded databases immediately honour
+    /// read-path expiry without waiting for a manual re-evaluation.
+    fn backfill_evidence_expiry_v14(conn: &Connection) -> Result<(), String> {
+        let mut ctrl_stmt = conn
+            .prepare("SELECT framework, control_id, max_evidence_age_hours, manual_evidence FROM controls")
+            .map_err(|e| format!("Failed preparing controls backfill query: {e}"))?;
+        let mut control_limits: std::collections::HashMap<(String, String), (i64, Option<i64>)> =
+            std::collections::HashMap::new();
+        let ctrl_rows = ctrl_stmt
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, Option<String>>(3)?,
+                ))
+            })
+            .map_err(|e| format!("Failed reading controls for backfill: {e}"))?;
+        for row in ctrl_rows.flatten() {
+            let review_days = row
+                .3
+                .as_deref()
+                .and_then(|s| serde_json::from_str::<Value>(s).ok())
+                .and_then(|v| v.get("review_interval_days").and_then(|d| d.as_i64()))
+                .filter(|d| *d > 0);
+            control_limits.insert((row.0, row.1), (row.2.max(1), review_days));
+        }
+        drop(ctrl_stmt);
+
+        let compute_earliest_expiry = |org_id: &str,
+                                       entity_id: &str,
+                                       ev_ids: &[String],
+                                       max_age_hours: i64,
+                                       review_interval_days: Option<i64>|
+         -> Option<DateTime<Utc>> {
+            let mut earliest: Option<DateTime<Utc>> = None;
+            for ev_id in ev_ids {
+                let exp = if let Some(manual_id) = ev_id.strip_prefix("manual:") {
+                    conn.query_row(
+                        "SELECT expires_at, created_at FROM manual_evidence_uploads
+                         WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
+                        rusqlite::params![manual_id, org_id, entity_id],
+                        |r| Ok((parse_opt_dt(r.get(0)?), parse_dt(&r.get::<_, String>(1)?))),
+                    )
+                    .ok()
+                    .and_then(|(exp_opt, created)| {
+                        let exp = exp_opt?;
+                        Some(match review_interval_days {
+                            Some(days) if days > 0 => {
+                                exp.min(created + chrono::Duration::days(days))
+                            }
+                            _ => exp,
+                        })
+                    })
+                } else {
+                    conn.query_row(
+                        "SELECT collected_at FROM evidence
+                         WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
+                        rusqlite::params![ev_id, org_id, entity_id],
+                        |r| Ok(parse_dt(&r.get::<_, String>(0)?)),
+                    )
+                    .ok()
+                    .map(|collected| collected + chrono::Duration::hours(max_age_hours))
+                };
+                if let Some(dt) = exp {
+                    earliest = Some(match earliest {
+                        Some(cur) => cur.min(dt),
+                        None => dt,
+                    });
+                }
+            }
+            earliest
+        };
+
+        let mut f_stmt = conn
+            .prepare(
+                "SELECT id, org_id, entity_id, framework, control_id, evidence_ids
+                 FROM findings
+                 WHERE status = 'pass' AND evidence_expires_at IS NULL",
+            )
+            .map_err(|e| format!("Failed preparing findings backfill query: {e}"))?;
+        let f_rows: Vec<(String, String, String, String, String, String)> = f_stmt
+            .query_map([], |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            })
+            .map_err(|e| format!("Failed reading findings for backfill: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(f_stmt);
+
+        for (id, org_id, entity_id, framework, control_id, ev_json) in f_rows {
+            let ev_ids: Vec<String> = serde_json::from_str(&ev_json).unwrap_or_default();
+            let (max_age, review_days) = control_limits
+                .get(&(framework, control_id))
+                .copied()
+                .unwrap_or((168, None));
+            if let Some(exp) =
+                compute_earliest_expiry(&org_id, &entity_id, &ev_ids, max_age, review_days)
+            {
+                conn.execute(
+                    "UPDATE findings SET evidence_expires_at = ?1 WHERE id = ?2",
+                    rusqlite::params![exp.to_rfc3339(), &id],
+                )
+                .map_err(|e| format!("Failed backfilling finding expiry: {e}"))?;
+            }
+        }
+
+        let mut cc_limits: std::collections::HashMap<String, i64> =
+            std::collections::HashMap::new();
+        if let Ok(mut stmt) = conn.prepare("SELECT id, review_interval_days FROM common_controls")
+            && let Ok(rows) =
+                stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
+        {
+            for (id, days) in rows.flatten() {
+                cc_limits.insert(id, days.max(1));
+            }
+        }
+
+        let mut ccf_stmt = conn
+            .prepare(
+                "SELECT id, org_id, entity_id, common_control_id, evidence_ids
+                 FROM common_control_findings
+                 WHERE status = 'pass' AND evidence_expires_at IS NULL",
+            )
+            .map_err(|e| format!("Failed preparing common_control_findings backfill query: {e}"))?;
+        let ccf_rows: Vec<(String, String, String, String, String)> = ccf_stmt
+            .query_map([], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })
+            .map_err(|e| format!("Failed reading common_control_findings for backfill: {e}"))?
+            .filter_map(Result::ok)
+            .collect();
+        drop(ccf_stmt);
+
+        for (id, org_id, entity_id, cc_id, ev_json) in ccf_rows {
+            let ev_ids: Vec<String> = serde_json::from_str(&ev_json).unwrap_or_default();
+            let review_days = cc_limits.get(&cc_id).copied().unwrap_or(365);
+            let max_age_hours = review_days.saturating_mul(24).max(24);
+            if let Some(exp) = compute_earliest_expiry(
+                &org_id,
+                &entity_id,
+                &ev_ids,
+                max_age_hours,
+                Some(review_days),
+            ) {
+                conn.execute(
+                    "UPDATE common_control_findings SET evidence_expires_at = ?1 WHERE id = ?2",
+                    rusqlite::params![exp.to_rfc3339(), &id],
+                )
+                .map_err(|e| format!("Failed backfilling common control finding expiry: {e}"))?;
+            }
+        }
+
         Ok(())
     }
 
@@ -1096,6 +1339,11 @@ pub struct FindingRow {
     pub triage_note: String,
     /// Remediation due date as YYYY-MM-DD, when one is set.
     pub due_date: Option<String>,
+    /// Mandatory review date (YYYY-MM-DD) for accepted_risk and false_positive
+    /// decisions. Once this date passes, the finding returns to the posture
+    /// denominator until re-reviewed (issue #216).
+    #[serde(default)]
+    pub decision_review_date: Option<String>,
     /// open | in_progress | accepted_risk | false_positive | remediated.
     /// Separate from the evaluation `status`: a failing control can be
     /// an accepted risk, and re-evaluation never overwrites this.
@@ -1103,6 +1351,15 @@ pub struct FindingRow {
     /// Why the remediation status was chosen (required for
     /// accepted_risk and false_positive).
     pub remediation_reason: String,
+    /// Earliest timestamp at which backing evidence for a `pass` finding
+    /// becomes stale or expired. Used on read paths so stale passes are
+    /// immediately degraded to `unknown` (issue #216).
+    #[serde(default)]
+    pub evidence_expires_at: Option<DateTime<Utc>>,
+    /// Timestamp when this finding's resource disappeared from a complete
+    /// collection run (soft-stale; NULL while active).
+    #[serde(default)]
+    pub stale_at: Option<DateTime<Utc>>,
     pub first_seen: DateTime<Utc>,
     pub last_seen: DateTime<Utc>,
 }
@@ -1121,6 +1378,10 @@ pub struct FindingHistoryRow {
     pub remediation_status: Option<String>,
     /// Due date after this change (YYYY-MM-DD), when triage set one.
     pub due_date: Option<String>,
+    /// Review date after this change (YYYY-MM-DD), when triage set one for
+    /// accepted_risk / false_positive.
+    #[serde(default)]
+    pub decision_review_date: Option<String>,
     pub created_at: DateTime<Utc>,
 }
 

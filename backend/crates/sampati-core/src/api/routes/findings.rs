@@ -1,6 +1,7 @@
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
+use chrono::{Duration, Utc};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -11,8 +12,11 @@ use crate::api::error::ApiError;
 use crate::api::pagination::{MAX_LIMIT, clean, page_headers, resolve_page, search_clause};
 use crate::core::audit::append_audit_event;
 use crate::core::pipeline::evaluate_controls_for_tenant;
+use crate::core::posture::{MAX_DECISION_REVIEW_DAYS, apply_read_path_expiry};
 use crate::core::security::Role;
-use crate::db::{EvidenceRow, FindingHistoryRow, FindingRow, TenantScope, now_iso, parse_dt};
+use crate::db::{
+    EvidenceRow, FindingHistoryRow, FindingRow, TenantScope, now_iso, parse_dt, parse_opt_dt,
+};
 
 #[derive(Debug, Deserialize)]
 pub struct FindingsQuery {
@@ -24,6 +28,9 @@ pub struct FindingsQuery {
     pub remediation_status: Option<String>,
     pub owner_user_id: Option<String>,
     pub search: Option<String>,
+    /// Include findings soft-marked stale when their resource disappeared.
+    /// Defaults to false so active views show current resources only.
+    pub include_stale: Option<bool>,
     /// Page size (default 50, max 100). `per_page` is an alias.
     pub limit: Option<i64>,
     pub per_page: Option<i64>,
@@ -93,6 +100,9 @@ pub struct UpdateFindingRequest {
     pub triage_note: Option<String>,
     /// YYYY-MM-DD, or null to clear the due date.
     pub due_date: Option<Option<String>>,
+    /// Mandatory YYYY-MM-DD review date for accepted_risk and false_positive
+    /// decisions (must be in the future, at most 366 days out).
+    pub decision_review_date: Option<Option<String>>,
     pub remediation_status: Option<String>,
     pub remediation_reason: Option<String>,
 }
@@ -102,6 +112,25 @@ fn validate_due_date(raw: &str) -> Result<String, ApiError> {
     chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
         .map(|d| d.format("%Y-%m-%d").to_string())
         .map_err(|_| ApiError::bad_request("due_date must be a date as YYYY-MM-DD"))
+}
+
+fn validate_decision_review_date(raw: &str) -> Result<String, ApiError> {
+    let value = raw.trim();
+    let parsed = chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        .map_err(|_| ApiError::bad_request("decision_review_date must be a date as YYYY-MM-DD"))?;
+    let today = Utc::now().date_naive();
+    if parsed <= today {
+        return Err(ApiError::bad_request(
+            "decision_review_date must be in the future",
+        ));
+    }
+    let max_date = today + Duration::days(MAX_DECISION_REVIEW_DAYS);
+    if parsed > max_date {
+        return Err(ApiError::bad_request(format!(
+            "decision_review_date must be at most {MAX_DECISION_REVIEW_DAYS} days from today"
+        )));
+    }
+    Ok(parsed.format("%Y-%m-%d").to_string())
 }
 
 #[derive(Debug, Serialize)]
@@ -118,9 +147,9 @@ fn load_finding_detail(
     scope: &TenantScope,
     finding_id: &str,
 ) -> Result<FindingDetailOut, ApiError> {
-    let finding = conn
+    let mut finding = conn
         .query_row(
-            "SELECT id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, due_date, remediation_status, remediation_reason
+            "SELECT id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, due_date, remediation_status, remediation_reason, decision_review_date, evidence_expires_at, stale_at
              FROM findings WHERE id = ?1 AND org_id = ?2 AND entity_id = ?3",
             params![finding_id, &scope.org_id, &scope.entity_id],
             |r| {
@@ -144,8 +173,11 @@ fn load_finding_detail(
                     owner_user_id: r.get(14)?,
                     triage_note: r.get(15)?,
                     due_date: r.get(18)?,
+                    decision_review_date: r.get(21)?,
                     remediation_status: r.get(19)?,
                     remediation_reason: r.get(20)?,
+                    evidence_expires_at: parse_opt_dt(r.get(22)?),
+                    stale_at: parse_opt_dt(r.get(23)?),
                     first_seen: parse_dt(&r.get::<_, String>(16)?),
                     last_seen: parse_dt(&r.get::<_, String>(17)?),
                 })
@@ -154,10 +186,11 @@ fn load_finding_detail(
         .optional()
         .map_err(|e| ApiError::internal(format!("Failed querying finding: {e}")))?
         .ok_or_else(|| ApiError::not_found("Finding not found"))?;
+    apply_read_path_expiry(&mut finding, Utc::now());
 
     let mut h_stmt = conn
         .prepare(
-            "SELECT id, previous_status, new_status, reason, evidence_ids, actor_id, created_at, note, remediation_status, due_date
+            "SELECT id, previous_status, new_status, reason, evidence_ids, actor_id, created_at, note, remediation_status, due_date, decision_review_date
              FROM finding_history WHERE finding_id = ?1 AND org_id = ?2 AND entity_id = ?3 ORDER BY created_at DESC, rowid DESC",
         )
         .map_err(|e| ApiError::internal(format!("Failed querying finding history: {e}")))?;
@@ -174,6 +207,7 @@ fn load_finding_detail(
                 note: r.get(7)?,
                 remediation_status: r.get(8)?,
                 due_date: r.get(9)?,
+                decision_review_date: r.get(10)?,
                 created_at: parse_dt(&r.get::<_, String>(6)?),
             })
         })
@@ -259,11 +293,16 @@ pub async fn list_findings(
         .extensions
         .entity_framework_filter(&conn, &scope.entity_id);
 
+    let now = Utc::now();
+    let now_str = now.to_rfc3339();
     // Every filter is applied in SQL before LIMIT/OFFSET, so search and
     // filters see the whole dataset, not just the first page.
     let mut where_sql = String::from("org_id = ? AND entity_id = ?");
     let mut args: Vec<rusqlite::types::Value> =
         vec![scope.org_id.clone().into(), scope.entity_id.clone().into()];
+    if q.include_stale != Some(true) {
+        where_sql.push_str(" AND stale_at IS NULL");
+    }
     if let Some(remediation_status) = clean(&q.remediation_status)
         && !REMEDIATION_STATUSES.contains(&remediation_status.as_str())
     {
@@ -272,8 +311,16 @@ pub async fn list_findings(
             REMEDIATION_STATUSES.join(", ")
         )));
     }
+    // Filter by effective status so expired `pass` rows never appear under
+    // `?status=pass` and are properly included under `?status=unknown`.
+    if let Some(st) = clean(&q.status) {
+        where_sql.push_str(
+            " AND (CASE WHEN status = 'pass' AND evidence_expires_at IS NOT NULL AND evidence_expires_at <= ? THEN 'unknown' ELSE status END) = ?",
+        );
+        args.push(now_str.clone().into());
+        args.push(st.into());
+    }
     for (column, value) in [
-        ("status", clean(&q.status)),
         ("severity", clean(&q.severity)),
         ("framework", clean(&q.framework)),
         ("control_id", clean(&q.control_id)),
@@ -321,13 +368,13 @@ pub async fn list_findings(
 
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, due_date, remediation_status, remediation_reason
+            "SELECT id, org_id, entity_id, framework, framework_version, control_id, control_title, severity, resource_id, status, reason, remediation, evidence_ids, details, owner_user_id, triage_note, first_seen, last_seen, due_date, remediation_status, remediation_reason, decision_review_date, evidence_expires_at, stale_at
              FROM findings WHERE {where_sql} ORDER BY {order_by} LIMIT ? OFFSET ?"
         ))
         .map_err(|e| ApiError::internal(format!("Failed preparing findings query: {e}")))?;
     args.push(page.limit.into());
     args.push(page.offset.into());
-    let rows = stmt
+    let mut rows = stmt
         .query_map(rusqlite::params_from_iter(args.iter()), |r| {
             let ev_str: String = r.get(12)?;
             let det_str: String = r.get(13)?;
@@ -349,8 +396,11 @@ pub async fn list_findings(
                 owner_user_id: r.get(14)?,
                 triage_note: r.get(15)?,
                 due_date: r.get(18)?,
+                decision_review_date: r.get(21)?,
                 remediation_status: r.get(19)?,
                 remediation_reason: r.get(20)?,
+                evidence_expires_at: parse_opt_dt(r.get(22)?),
+                stale_at: parse_opt_dt(r.get(23)?),
                 first_seen: parse_dt(&r.get::<_, String>(16)?),
                 last_seen: parse_dt(&r.get::<_, String>(17)?),
             })
@@ -358,6 +408,9 @@ pub async fn list_findings(
         .map_err(|e| ApiError::internal(format!("Failed querying findings: {e}")))?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| ApiError::internal(format!("Failed collecting findings: {e}")))?;
+    for row in &mut rows {
+        apply_read_path_expiry(row, now);
+    }
     Ok((page_headers(total, page), Json(rows)))
 }
 
@@ -455,6 +508,11 @@ pub async fn update_finding(
         Some(_) => None,
         None => existing.due_date.clone(),
     };
+    let next_decision_review_date = match req.decision_review_date {
+        Some(Some(raw)) if !raw.trim().is_empty() => Some(validate_decision_review_date(&raw)?),
+        Some(_) => None,
+        None => existing.decision_review_date.clone(),
+    };
     let next_remediation_status = match req.remediation_status {
         Some(raw) => {
             let value = raw.trim().to_string();
@@ -477,28 +535,37 @@ pub async fn update_finding(
             "remediation_reason must be at most 2000 characters",
         ));
     }
-    // A risk decision without a recorded reason is not a decision an
-    // auditor can rely on, so accepted risk and false positive both
-    // require one.
+    // A risk decision without a recorded reason and future review date is
+    // not a decision an auditor can rely on, so accepted risk and false
+    // positive both require both (issue #216).
     if matches!(
         next_remediation_status.as_str(),
         "accepted_risk" | "false_positive"
-    ) && next_remediation_reason.is_empty()
-    {
-        return Err(ApiError::bad_request(
-            "remediation_reason is required when remediation_status is accepted_risk or false_positive",
-        ));
+    ) {
+        if next_remediation_reason.is_empty() {
+            return Err(ApiError::bad_request(
+                "remediation_reason is required when remediation_status is accepted_risk or false_positive",
+            ));
+        }
+        let Some(ref review_date) = next_decision_review_date else {
+            return Err(ApiError::bad_request(
+                "decision_review_date is required when remediation_status is accepted_risk or false_positive",
+            ));
+        };
+        validate_decision_review_date(review_date)?;
     }
     let now = now_iso();
 
     conn.execute(
         "UPDATE findings SET owner_user_id = ?1, triage_note = ?2, due_date = ?3,
-                remediation_status = ?4, remediation_reason = ?5, updated_at = ?6
-         WHERE id = ?7 AND org_id = ?8 AND entity_id = ?9",
+                decision_review_date = ?4, remediation_status = ?5, remediation_reason = ?6,
+                updated_at = ?7
+         WHERE id = ?8 AND org_id = ?9 AND entity_id = ?10",
         params![
             &next_owner,
             &next_note,
             &next_due_date,
+            &next_decision_review_date,
             &next_remediation_status,
             &next_remediation_reason,
             &now,
@@ -509,10 +576,12 @@ pub async fn update_finding(
     )
     .map_err(|e| ApiError::internal(format!("Failed updating finding: {e}")))?;
 
-    // Note, reason, status and due-date changes are history, not just
-    // current state: who decided what, and why, stays on the finding.
+    // Note, reason, status, due-date and decision review date changes are
+    // history, not just current state: who decided what, and why, stays
+    // on the finding.
     let triage_changed = next_note != existing.triage_note
         || next_due_date != existing.due_date
+        || next_decision_review_date != existing.decision_review_date
         || next_remediation_status != existing.remediation_status
         || next_remediation_reason != existing.remediation_reason;
     if triage_changed {
@@ -523,6 +592,11 @@ pub async fn update_finding(
                 "Remediation status changed from {} to {}",
                 existing.remediation_status, next_remediation_status
             )
+        } else if next_decision_review_date != existing.decision_review_date {
+            match &next_decision_review_date {
+                Some(rd) => format!("Decision review date set to {rd}"),
+                None => "Decision review date cleared".to_string(),
+            }
         } else if next_due_date != existing.due_date {
             match &next_due_date {
                 Some(due) => format!("Due date set to {due}"),
@@ -532,8 +606,8 @@ pub async fn update_finding(
             "Triage note updated".to_string()
         };
         conn.execute(
-            "INSERT INTO finding_history (id, org_id, entity_id, finding_id, previous_status, new_status, reason, evidence_ids, actor_id, note, remediation_status, due_date, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            "INSERT INTO finding_history (id, org_id, entity_id, finding_id, previous_status, new_status, reason, evidence_ids, actor_id, note, remediation_status, due_date, decision_review_date, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 uuid::Uuid::new_v4().to_string(),
                 &scope.org_id,
@@ -546,6 +620,7 @@ pub async fn update_finding(
                 &next_note,
                 &next_remediation_status,
                 &next_due_date,
+                &next_decision_review_date,
                 &now
             ],
         )
@@ -562,6 +637,7 @@ pub async fn update_finding(
         json!({
             "owner_user_id": next_owner,
             "due_date": next_due_date,
+            "decision_review_date": next_decision_review_date,
             "remediation_status": next_remediation_status,
         }),
     )

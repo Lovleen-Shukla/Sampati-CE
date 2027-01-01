@@ -434,6 +434,7 @@ pub fn evaluate_manual_control(
             reason,
             evidence_ids,
             details,
+            evidence_expires_at: None,
         }]
     };
     if uploads.is_empty() {
@@ -593,6 +594,7 @@ pub fn evaluate_manual_control(
             ("days_until_expiry".to_string(), json!(days_left)),
             ("expiring_soon".to_string(), json!(days_left <= 30)),
         ]),
+        evidence_expires_at: Some(expires_at),
     }]
 }
 
@@ -631,6 +633,7 @@ pub async fn evaluate_control(
             reason: err,
             evidence_ids: vec![],
             details: MapValue::from([("rule_error".to_string(), json!(true))]),
+            evidence_expires_at: None,
         }];
     }
     if control.rule.engine == RuleEngine::Manual {
@@ -660,6 +663,7 @@ pub async fn evaluate_control(
             reason: format!("Missing required evidence type(s): {joined}"),
             evidence_ids: vec![],
             details: MapValue::from([("missing_evidence_types".to_string(), json!(missing_types))]),
+            evidence_expires_at: None,
         }];
     }
 
@@ -675,6 +679,7 @@ pub async fn evaluate_control(
                 ),
                 evidence_ids: vec![],
                 details: MapValue::new(),
+                evidence_expires_at: None,
             }];
         };
 
@@ -713,13 +718,31 @@ pub async fn evaluate_control(
                         reason: "Subprocess check returned zero CheckResult entries".to_string(),
                         evidence_ids: vec![],
                         details: MapValue::new(),
+                        evidence_expires_at: None,
                     }];
                 }
+                let max_age = Duration::hours(i64::from(control.max_evidence_age_hours));
                 for res in &mut results {
                     res.control_id = control.control_id.clone();
                     if let Some(bad_reason) = stale_or_incomplete_reasons.get(&res.resource_id) {
                         res.status = EvaluationStatus::Unknown;
                         res.reason = bad_reason.clone();
+                        res.evidence_expires_at = None;
+                    } else if res.status == EvaluationStatus::Pass {
+                        let matching_expiry = all_row_refs
+                            .iter()
+                            .filter(|r| {
+                                r.resource_id == res.resource_id
+                                    || res.evidence_ids.iter().any(|id| id == &r.id)
+                            })
+                            .map(|r| r.collected_at + max_age)
+                            .min()
+                            .or_else(|| {
+                                all_row_refs.iter().map(|r| r.collected_at + max_age).min()
+                            });
+                        res.evidence_expires_at = matching_expiry;
+                    } else {
+                        res.evidence_expires_at = None;
                     }
                 }
                 return results;
@@ -732,6 +755,7 @@ pub async fn evaluate_control(
                     reason: format!("Subprocess check error (never defaulting to pass): {err}"),
                     evidence_ids: vec![],
                     details: MapValue::new(),
+                    evidence_expires_at: None,
                 }];
             }
         }
@@ -749,6 +773,7 @@ pub async fn evaluate_control(
             reason: "YAML control does not specify any required evidence_type".to_string(),
             evidence_ids: vec![],
             details: MapValue::new(),
+            evidence_expires_at: None,
         }];
     }
 
@@ -798,6 +823,7 @@ pub async fn evaluate_control(
                     "missing_evidence_types".to_string(),
                     json!(missing_for_resource),
                 )]),
+                evidence_expires_at: None,
             });
             continue;
         }
@@ -820,10 +846,17 @@ pub async fn evaluate_control(
                         json!(contributing.first().map(|r| r.collection_status.clone())),
                     ),
                 ]),
+                evidence_expires_at: None,
             });
             continue;
         }
         let (status, reason, details) = evaluate_rule_on_rows(contributing, &control.rule);
+        let max_age = Duration::hours(i64::from(control.max_evidence_age_hours));
+        let evidence_expires_at = if status == EvaluationStatus::Pass {
+            contributing.iter().map(|r| r.collected_at + max_age).min()
+        } else {
+            None
+        };
         out.push(CheckResult {
             control_id: control.control_id.clone(),
             resource_id: resource_id.clone(),
@@ -831,6 +864,7 @@ pub async fn evaluate_control(
             reason,
             evidence_ids,
             details,
+            evidence_expires_at,
         });
     }
 
@@ -898,6 +932,17 @@ pub async fn evaluate_control(
                 })
             })
             .collect();
+        // For `quantifier: any`, the control continues passing as long as at
+        // least one passing resource's evidence remains unexpired, so the
+        // aggregate expiry is the latest expiry among passing resources.
+        let any_expires_at = if status == EvaluationStatus::Pass {
+            out.iter()
+                .filter(|r| r.status == EvaluationStatus::Pass)
+                .filter_map(|r| r.evidence_expires_at)
+                .max()
+        } else {
+            None
+        };
         return vec![CheckResult {
             control_id: control.control_id.clone(),
             resource_id: format!("org:{}", scope.entity_id),
@@ -908,6 +953,7 @@ pub async fn evaluate_control(
                 ("quantifier".to_string(), json!("any")),
                 ("resource_statuses".to_string(), json!(resource_statuses)),
             ]),
+            evidence_expires_at: any_expires_at,
         }];
     }
 

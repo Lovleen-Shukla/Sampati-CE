@@ -460,6 +460,7 @@ export interface FindingHistory {
   note?: string;
   remediation_status?: RemediationStatus | null;
   due_date?: string | null;
+  decision_review_date?: string | null;
   created_at: string;
 }
 
@@ -481,8 +482,11 @@ export interface Finding {
   owner_user_id: string | null;
   triage_note: string;
   due_date?: string | null;
+  decision_review_date?: string | null;
   remediation_status?: RemediationStatus;
   remediation_reason?: string;
+  evidence_expires_at?: string | null;
+  stale_at?: string | null;
   first_seen: string;
   last_seen: string;
 }
@@ -526,6 +530,9 @@ export interface ExportPreview {
   partial_count: number;
   unknown_count: number;
   unevaluated_count: number;
+  accepted_risk_count: number;
+  false_positive_count: number;
+  excluded_control_count: number;
   evidence_reference_count: number;
   citation_count: number;
   readiness: {
